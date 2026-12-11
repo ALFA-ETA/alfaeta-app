@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ALT_SISTEMLER, birim, ESKI_UYELER, type BirimId, type Rol, type Uye } from '../data/demo'
 import { katilim } from '../hesap'
-import { useS } from '../store'
+import { sonGorulmeYazi, useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
@@ -92,7 +92,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         </div>
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>
-          <i style={{ width: 9, height: 9, borderRadius: 9, background: durum[1] }} />{durum[0]}{u.durum !== 'on' && <span className="etk">· {u.sonGorulme}</span>}
+          <i style={{ width: 9, height: 9, borderRadius: 9, background: durum[1] }} />{durum[0]}{u.durum !== 'on' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}
           {u.uygulama && u.durum === 'on' && <span className="etk">· {u.uygulama} kullanıyor</span>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>

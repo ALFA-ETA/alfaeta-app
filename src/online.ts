@@ -201,3 +201,31 @@ export function canliDinle(isle: (tablo: string, r: { id: string; veri: Nesne; a
   kanal = c.subscribe()
 }
 export function canliBirak() { if (kanal && sb) void sb.removeChannel(kanal); kanal = null }
+
+// ---------- Çevrimiçi durumu (Realtime Presence) ----------
+// Uygulaması açık olan herkes 'alfaeta-varlik' kanalına kendi id'siyle katılır; kapatınca kanaldan düşer ve
+// diğerleri onu çevrim dışı görür. bosta: 10 dakikadır klavye/fare hareketi yok. Görünmez (durum 'off') seçen
+// kişi kanala yazılmaz, sadece dinler. Veritabanına yazılmaz, kota dostu.
+let varlik: RealtimeChannel | null = null
+let varlikDurum: { bosta: boolean; gorunur: boolean } = { bosta: false, gorunur: true }
+export function varlikBaglan(id: string, degisti: (l: Record<string, boolean>) => void, gorunur: boolean) {
+  varlikBirak()
+  if (!sb) return
+  varlikDurum = { bosta: false, gorunur }
+  const c = sb.channel('alfaeta-varlik', { config: { presence: { key: id } } })
+  c.on('presence', { event: 'sync' }, () => {
+    const st = c.presenceState<{ bosta?: boolean }>()
+    const l: Record<string, boolean> = {}
+    for (const [k, metalar] of Object.entries(st)) l[k] = metalar.every((m) => m.bosta)   // birden çok cihazdan biri etkinse etkin
+    degisti(l)
+  })
+  c.subscribe((d) => { if (d === 'SUBSCRIBED' && varlikDurum.gorunur) void c.track({ bosta: varlikDurum.bosta }) })
+  varlik = c
+}
+export function varlikGuncelle(bosta: boolean, gorunur: boolean) {
+  const once = varlikDurum; varlikDurum = { bosta, gorunur }
+  if (!varlik || (once.bosta === bosta && once.gorunur === gorunur)) return
+  if (!gorunur) void varlik.untrack()
+  else void varlik.track({ bosta })
+}
+export function varlikBirak() { if (varlik && sb) void sb.removeChannel(varlik); varlik = null }
