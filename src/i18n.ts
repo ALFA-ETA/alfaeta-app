@@ -1,7 +1,8 @@
+import { EN_EK } from './ceviriEn'
 // Arayüz metinleri. Kullanıcı içeriği (mesaj, rapor, görev) çevrilmez.
 export type Dil = 'tr' | 'en'
 
-const en: Record<string, string> = {
+export const en: Record<string, string> = {
   'Elektrikli Araç Takımı': 'Electric Vehicle Team',
   'Sezonu': 'Season',
   'Ara': 'Search',
@@ -84,5 +85,5 @@ const en: Record<string, string> = {
 }
 
 export function ceviri(dil: Dil) {
-  return (s: string) => (dil === 'en' ? en[s] ?? s : s)
+  return (s: string) => (dil === 'en' ? en[s] ?? EN_EK[s] ?? s : s)
 }

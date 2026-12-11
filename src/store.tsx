@@ -5,6 +5,7 @@ import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
 import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, veriYukle } from './online'
 import { varsayilanRoller } from './roller'
+import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
 export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
@@ -224,6 +225,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     r.style.setProperty('--k-koyu', `${Math.round(6 + c * 0.34)}%`)
     r.style.setProperty('--ton2', tonKaydir(ayar.ton, 32))
     r.lang = ayar.dil
+    if (ayar.dil === 'en') domCeviriBaslat(); else domCeviriDurdur()
   }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil, ayar.canlilik])
 
   const tost = useCallback((metin: string) => {
