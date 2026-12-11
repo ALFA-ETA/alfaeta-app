@@ -82,36 +82,76 @@ export async function veriYukle(): Promise<DemoVeri> {
 }
 
 // ---------- Yazma ----------
-type Is = () => Promise<void>
-let kuyruk: Promise<void> = Promise.resolve()
+// ---------- Yazma kuyruğu ----------
+// Her değişiklik veri olarak (kapanış/closure değil) kuyruğa girer ve cihazda saklanır. Bağlantı yoksa iş
+// silinmez: bağlantı gelince (online olayı ya da artan aralıklı deneme) sırayla gönderilir, uygulama kapanıp
+// açılsa da kaybolmaz. Sunucu reddederse (yetki vb.) kullanıcıya söylenir ve sunucudaki doğru hâl yeniden yüklenir.
+type Is = { t: 'ekle'; tablo: string; satirlar: Nesne[] } | { t: 'guncelle'; tablo: string; id: string; deger: Nesne }
+const BEKLEYEN = 'alfaeta-bekleyen'
+let bekleyen: Is[] = (() => { try { return JSON.parse(localStorage.getItem(BEKLEYEN) || '[]') as Is[] } catch { return [] } })()
+let calisiyor = false, kopuk = false, deneme = 0, zaman = 0
 let hataBildir: (m: string) => void = () => {}
 let yenidenYukle: () => void = () => {}
+const dinleyiciler = new Set<(n: number, kopuk: boolean) => void>()
+const yayinla = () => { try { localStorage.setItem(BEKLEYEN, JSON.stringify(bekleyen)) } catch { /* dolu */ } dinleyiciler.forEach((f) => f(bekleyen.length, kopuk)) }
+/** Bekleyen yazma sayısını ve bağlantı kopukluğunu dinler (üstteki şerit için) */
+export function bekleyenDinle(f: (n: number, kopuk: boolean) => void) { dinleyiciler.add(f); f(bekleyen.length, kopuk); return () => { dinleyiciler.delete(f) } }
 export function onlineBaglan(hata: (m: string) => void, yenile: () => void) { hataBildir = hata; yenidenYukle = yenile }
 
-/** Yazmaları sırayla gönderir; biri reddedilirse (yetki vb.) kullanıcıya söyler ve sunucudaki doğru hâli yeniden yükler */
+class AgHatasi extends Error {}
+/** fetch hatası, zaman aşımı, 5xx: bağlantı sorunu sayılır (tekrar denenir); diğerleri sunucunun reddidir */
+function agMi(e: { message?: string; code?: string; status?: number } | null | undefined) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const m = e?.message ?? ''
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|abort/i.test(m) || (e?.status ?? 0) >= 500
+}
+async function calistir(is: Is) {
+  if (is.t === 'ekle') {
+    const { error } = await sb!.from(is.tablo).insert(is.satirlar)
+    if (error?.code === '23505') {   // önceki deneme sunucuya ulaşmış, cevabı kaybolmuş: aynı satırlar güncellenir
+      for (const r of is.satirlar) { const { id, ...d } = r; const { error: e2 } = await sb!.from(is.tablo).update(d).eq('id', id as string); if (e2) throw agMi(e2) ? new AgHatasi(e2.message) : new Error(e2.message) }
+    } else if (error) throw agMi(error) ? new AgHatasi(error.message) : new Error(error.message)
+    is.satirlar.forEach((r) => bilinen.add(im(is.tablo, String(r.id))))
+  } else {
+    const { error } = await sb!.from(is.tablo).update(is.deger).eq('id', is.id)
+    if (error) throw agMi(error) ? new AgHatasi(error.message) : new Error(error.message)
+  }
+}
+async function bosalt() {
+  if (calisiyor || !sb) return
+  calisiyor = true; clearTimeout(zaman)
+  const kopuktu = kopuk
+  let red = ''
+  while (bekleyen.length) {
+    try { await calistir(bekleyen[0]) } catch (e) {
+      if (e instanceof AgHatasi || (e instanceof TypeError)) {   // bağlantı yok: iş kuyrukta kalır, sonra tekrar
+        if (!kopuk) { kopuk = true; hataBildir('Bağlantı yok. Değişikliklerin saklandı, bağlantı gelince gönderilecek.') }
+        deneme++; zaman = window.setTimeout(() => void bosalt(), Math.min(60_000, 3000 * 2 ** Math.min(deneme, 5)))
+        calisiyor = false; yayinla(); return
+      }
+      red = e instanceof Error ? e.message : String(e)   // sunucu reddetti: bu iş atılır, diğerleri sürer
+    }
+    bekleyen.shift(); yayinla()
+  }
+  calisiyor = false; deneme = 0
+  if (red) {
+    if (kopuktu) { kopuk = false; yayinla() }
+    hataBildir(/row-level security|yetki|sadece/i.test(red) ? `Kaydedilemedi: ${red.includes('row-level') ? 'bunun için yetkin yok' : red}` : `Kaydedilemedi (${red})`)
+    yenidenYukle(); return
+  }
+  if (kopuktu) { kopuk = false; yayinla(); hataBildir('Bağlantı geri geldi, bekleyen değişiklikler gönderildi.'); yenidenYukle() }  // kopukken gelen değişiklikler de alınır
+}
+if (typeof window !== 'undefined') addEventListener('online', () => { deneme = 0; void bosalt() })
+/** Açılışta önceki oturumdan kalan yazmaları gönderir (veri yüklenmeden önce çağrılır) */
+export async function bekleyenleriGonder() { if (bekleyen.length) await bosalt() }
+
 function sirala(isler: Is[]) {
   if (!isler.length) return
-  kuyruk = kuyruk.then(async () => {
-    for (const is of isler) {
-      try { await is() } catch (e) {
-        const m = e instanceof Error ? e.message : String(e)
-        hataBildir(/row-level security|yetki|sadece/i.test(m) ? `Kaydedilemedi: ${m.includes('row-level') ? 'bunun için yetkin yok' : m}` : `Kaydedilemedi, bağlantını kontrol et (${m})`)
-        yenidenYukle()
-        return
-      }
-    }
-  })
+  bekleyen.push(...isler); yayinla()
+  void bosalt()
 }
-
-const ekle = (tablo: string, satirlar: Nesne[]): Is => async () => {
-  const { error } = await sb!.from(tablo).insert(satirlar)
-  if (error) throw new Error(error.message)
-  satirlar.forEach((s) => bilinen.add(im(tablo, String(s.id))))
-}
-const guncelle = (tablo: string, id: string, deger: Nesne): Is => async () => {
-  const { error } = await sb!.from(tablo).update(deger).eq('id', id)
-  if (error) throw new Error(error.message)
-}
+const ekle = (tablo: string, satirlar: Nesne[]): Is => ({ t: 'ekle', tablo, satirlar })
+const guncelle = (tablo: string, id: string, deger: Nesne): Is => ({ t: 'guncelle', tablo, id, deger })
 
 /** Eski ve yeni veri arasındaki farkı sunucuya yazar. Nesneler değişmez (immutable) güncellendiği için değişen kayıt yeni bir referanstır. */
 export function farkGonder(eski: DemoVeri, yeni: DemoVeri) {

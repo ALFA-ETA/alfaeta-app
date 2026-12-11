@@ -2,7 +2,7 @@
 // Tema takımın kendisi: YANKI pistte gidiyor, altında batarya hücre hücre şarj oluyor. İnternet yoksa araç durur ve uyarı çıkar.
 // Ayrıca BaglantiUyarisi: uygulama açıkken bağlantı koparsa üstte görünen şerit.
 import { useEffect, useRef, useState } from 'react'
-import { ONLINE } from './online'
+import { bekleyenDinle, ONLINE } from './online'
 import { useS } from './store'
 import { I } from './ui'
 import { TakimLogo } from './ozelGun'
@@ -126,11 +126,15 @@ export function BaglantiUyarisi() {
     addEventListener('offline', kop); addEventListener('online', gel)
     return () => { removeEventListener('offline', kop); removeEventListener('online', gel); clearTimeout(z) }
   }, [])
-  if (!yok && !geldi) return null
+  // Online: gönderilmeyi bekleyen değişiklik sayısı (bağlantı kopukken saklanır, gelince gönderilir)
+  const [bek, setBek] = useState({ n: 0, kopuk: false })
+  useEffect(() => (ONLINE ? bekleyenDinle((n, kopuk) => setBek({ n, kopuk })) : undefined), [])
+  const kopuk = yok || bek.kopuk
+  if (!kopuk && !geldi) return null
   return (
-    <div className={`baglanti-serit ${geldi ? 'geldi' : ''}`} role="status">
-      <I n={geldi ? 'wifi' : 'wifi-off'} s={14} />
-      {geldi ? 'Bağlantı geri geldi' : ONLINE ? 'İnternet bağlantısı yok. Yaptığın değişiklikler gönderilemiyor.' : 'İnternet bağlantısı yok. Demo sürümü çalışmaya devam ediyor.'}
+    <div className={`baglanti-serit ${geldi && !kopuk ? 'geldi' : ''}`} role="status">
+      <I n={geldi && !kopuk ? 'wifi' : 'wifi-off'} s={14} />
+      {geldi && !kopuk ? 'Bağlantı geri geldi' : ONLINE ? (bek.n ? `İnternet bağlantısı yok. ${bek.n} değişiklik saklandı, bağlantı gelince gönderilecek.` : 'İnternet bağlantısı yok. Değişikliklerin saklanır, bağlantı gelince gönderilir.') : 'İnternet bağlantısı yok. Demo sürümü çalışmaya devam ediyor.'}
     </div>
   )
 }

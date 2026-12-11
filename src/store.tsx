@@ -3,7 +3,7 @@ import { AKTIF_SEZON, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVe
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle } from './online'
+import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
@@ -203,6 +203,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const uid = data.session?.user.id ?? null
     if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
     try {
+      await bekleyenleriGonder()   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
       let v = eksikTamamla(await veriYukle())
       const benKayit = v.uyeler.find((u) => u.id === uid)
       setOturum(uid)
