@@ -8,6 +8,7 @@ import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
+import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
 import Gorevler from './pages/Gorevler'
 import Raporlar from './pages/Raporlar'
@@ -34,6 +35,9 @@ import { KMD } from './kisayol'
 
 export const rolAdi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : `${birim(u.birim).kisa} · ${u.etiketler[0] ?? 'Üye'}`)
 
+/** Açılış ekranı uygulama başına bir kez (çıkış yapıp girince tekrar gösterilmez) */
+let acilisGosterildi = false
+
 export default function Shell() {
   const s = useS()
   const { ben, ayar, katman, katmanAc } = s
@@ -52,8 +56,10 @@ export default function Shell() {
   const yanDegis = () => { s.ayarla({ yanGizli: !s.ayar.yanGizli }); setKayan(false) }
   const yanRef = useRef(yanDegis); yanRef.current = yanDegis
   const kaydirAc = () => { clearTimeout(kayanZaman.current); setKayan(true) }
+  const [acilis, setAcilis] = useState(!acilisGosterildi)
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
 
+  if (acilis) return <><Surukle /><Acilis bitti={() => { acilisGosterildi = true; setAcilis(false) }} /><Tostlar /></>
   if (s.baglanti === 'yukleniyor') return <><Surukle /><div className="acilis-yukleniyor"><img src="/logo-k.png" alt="" /><span>Takım verileri yükleniyor…</span></div><Tostlar /></>
   if (!ben || s.baglanti === 'giris') return <><Surukle /><Giris /><Tostlar /></>
   if (s.veri.kurulum && ben.rol === 'ana') return <><Surukle /><Kurulum /><Tostlar /></>
@@ -80,6 +86,7 @@ export default function Shell() {
       {s.sezon === AKTIF_SEZON && !katman && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
+      <BaglantiUyarisi />
       <Tostlar />
     </>
   )

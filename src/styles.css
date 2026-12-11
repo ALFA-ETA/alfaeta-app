@@ -1354,3 +1354,60 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .ml-ad-duzen:hover { border-bottom-color: var(--soluk); }
 .ml-bot-oneri { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 0 8px; font-size: 11.5px; color: #7C5CE0; }
 .ml-bot-oneri button { margin-left: 2px; color: var(--soluk); font-size: 11px; }
+
+/* Açılış ekranı (11.12.2026): YANKI pistte, batarya hücre hücre şarj oluyor */
+.acilis { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; overflow: hidden;
+  color: #e9e9ec; background: radial-gradient(120% 80% at 50% 38%, #26272d 0%, #141518 60%, #0c0c0e 100%); font-size: 13.5px; transition: opacity .38s ease, transform .38s ease; }
+.acilis.cikis { opacity: 0; transform: scale(1.03); }
+.acilis-ust { position: absolute; top: calc(22px + var(--ust-bosluk)); left: 26px; display: flex; align-items: center; gap: 10px; }
+.acilis-ust img { width: 30px; height: 30px; border-radius: 8px; background: #fff; }
+.acilis-ust b { font-size: 14.5px; }
+.acilis-ust span { color: #8d8e96; font-size: 12.5px; }
+.acilis-pist { position: relative; width: min(560px, 88vw); height: 190px; }
+.acilis-arac { position: absolute; left: 50%; bottom: -42px; z-index: 2; width: 230px; transform: translateX(-50%); animation: acilis-titre .32s ease-in-out infinite alternate; }
+.acilis-arac img { position: relative; z-index: 1; width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+.acilis-golge { position: absolute; left: 12%; right: 10%; bottom: 60px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); }
+@keyframes acilis-titre { from { transform: translateX(-50%) translateY(0) } to { transform: translateX(-50%) translateY(-1.5px) } }
+.acilis-yol { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(#2a2b31, #1d1e22); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.acilis-yol i { position: absolute; left: 0; right: -120px; top: 18px; height: 4px; background: repeating-linear-gradient(90deg, #e9e9ec 0 46px, transparent 46px 110px); opacity: .55; animation: acilis-yol .42s linear infinite; }
+.acilis-yol::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: repeating-linear-gradient(90deg, #E0313B 0 22px, #f2f2f2 22px 44px); opacity: .8; }
+@keyframes acilis-yol { to { transform: translateX(-110px) } }
+.acilis-hiz { position: absolute; inset: 0 0 40px; -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+.acilis-hiz i { position: absolute; right: -160px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35)); animation: acilis-hiz 1.1s linear infinite; }
+@keyframes acilis-hiz { to { transform: translateX(-760px) } }
+.acilis.durdu .acilis-yol i, .acilis.durdu .acilis-hiz i, .acilis.durdu .acilis-arac { animation-play-state: paused; }
+.acilis.durdu .acilis-hiz { opacity: 0; transition: opacity .4s; }
+.acilis-pil { position: relative; display: flex; align-items: center; gap: 12px; }
+.acilis-hucreler { display: grid; grid-template-columns: repeat(10, 22px); gap: 4px; padding: 5px; border: 2px solid #4a4b52; border-radius: 9px; }
+.acilis-hucreler i { height: 22px; border-radius: 3px; background: #2a2b30; transition: background .3s, box-shadow .3s; }
+.acilis-hucreler i.dolu { background: linear-gradient(#5be38e, #22b35e); box-shadow: 0 0 10px rgba(46, 200, 110, .45); }
+.acilis-hucreler i.sarj { animation: acilis-sarj .7s ease-in-out infinite alternate; }
+@keyframes acilis-sarj { from { opacity: .35 } to { opacity: 1 } }
+.acilis.durdu .acilis-hucreler i.dolu { background: linear-gradient(#ff6b6b, #d93838); box-shadow: 0 0 10px rgba(217, 56, 56, .5); }
+.acilis-uc { width: 6px; height: 16px; margin-left: -10px; border-radius: 0 3px 3px 0; background: #4a4b52; }
+.acilis-pil em { display: inline-flex; align-items: center; gap: 5px; min-width: 64px; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; color: #5be38e; }
+.acilis.durdu .acilis-pil em { color: #ff7a7a; }
+.acilis-adimlar { display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+.acilis-adim { display: flex; align-items: center; gap: 9px; color: #8d8e96; transition: color .2s; }
+.acilis-adim.suruyor { color: #e9e9ec; }
+.acilis-adim.tamam { color: #b9bac1; }
+.acilis-adim.hata { color: #ff7a7a; }
+.acilis-ik { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; }
+.acilis-adim.tamam .acilis-ik { background: rgba(46, 200, 110, .18); color: #5be38e; }
+.acilis-adim.hata .acilis-ik { background: rgba(217, 56, 56, .2); }
+.acilis-adim.bekliyor .acilis-ik { border: 1.5px solid #3a3b41; }
+.acilis-don { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.2); border-top-color: #fff; border-radius: 50%; animation: acilis-don .7s linear infinite; }
+@keyframes acilis-don { to { transform: rotate(360deg) } }
+.acilis-ipucu { position: absolute; bottom: 34px; max-width: min(520px, 88vw); text-align: center; color: #9b9ca4; font-size: 13px; line-height: 1.5; }
+.acilis-ipucu span { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #E0313B; }
+.acilis-uyari { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 380px; text-align: center; padding: 14px 18px; border-radius: 14px; background: rgba(217, 56, 56, .1); border: 1px solid rgba(217, 56, 56, .35); }
+.acilis-uyari b { font-size: 14.5px; }
+.acilis-uyari span { color: #b9bac1; line-height: 1.5; }
+.acilis-uyari div { display: flex; gap: 8px; margin-top: 6px; }
+.acilis-ince { background: rgba(255,255,255,.08) !important; color: #e9e9ec !important; }
+.baglanti-serit { position: fixed; top: calc(10px + var(--ust-bosluk)); left: 50%; transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+  background: #D93838; color: #fff; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: serit-gel .25s ease; }
+.baglanti-serit.geldi { background: #2E9E5B; }
+@keyframes serit-gel { from { opacity: 0; transform: translate(-50%, -8px) } }
+@media (prefers-reduced-motion: reduce) { .acilis-yol i, .acilis-hiz i, .acilis-arac, .acilis-hucreler i.sarj { animation: none; } }
