@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AKTIF_SEZON, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
+import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
@@ -135,7 +135,7 @@ interface Durum {
   ben: Uye | null; girisYap: (id: string) => void; cikisYap: () => void
   kaptan: boolean; ana: boolean; kapsam: BirimId[]
   konum: Konum; git: (k: Konum) => void
-  sezon: string; sezonSec: (s: string) => void
+  sezon: string; aktifSezonId: string; sezonSec: (s: string) => void
   t: (s: string) => string
   tost: (m: string) => void; tostlar: Tost[]
   katman: string | null; katmanAc: (k: string | null) => void
@@ -179,7 +179,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const [turGoruldu, setTur] = useState(ilk.turGoruldu)
   const [okunanKanal, setOkunan] = useState(ilk.okunanKanal)
   const [konum, setKonum] = useState<Konum>({ sayfa: 'bugun' })
-  const [sezon, setSezon] = useState(AKTIF_SEZON)
+  const [sezonSecim, setSezon] = useState<string | null>(null)   // null: aktif sezon (sezon kapanınca kendiliğinden yenisine geçer)
   const [tostlar, setTostlar] = useState<Tost[]>([])
   const [katman, katmanAc] = useState<string | null>(null)
   const [sistemKoyu, setSistemKoyu] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
@@ -204,11 +204,19 @@ export function Saglayici({ children }: { children: ReactNode }) {
     if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
     try {
       await bekleyenleriGonder()   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
+      // Hesabını kendisi devre dışı bıraktıysa tekrar girişte açılır (sunucu işi; sezon sonunda ayrılanlar açamaz)
+      const { data: acildi } = await sb.rpc('hesabimi_ac')
       let v = eksikTamamla(await veriYukle())
       const benKayit = v.uyeler.find((u) => u.id === uid)
       setOturum(uid)
       if (!benKayit) { setVeri(v); setBaglanti('giris'); return }   // mail doğrulandı ama davet kodu henüz girilmedi
       setVeri(v)
+      if (acildi) setTimeout(() => tostRef.current('Hesabın yeniden açıldı'), 400)
+      // Silme isteği verip 14 gün dolmadan giren: istek iptal olur
+      if (benKayit.silinecek) {
+        degistir((x) => ({ ...x, uyeler: x.uyeler.map((u) => (u.id === uid ? { ...u, silinecek: undefined } : u)) }))
+        setTimeout(() => tostRef.current('Hesap silme isteğin iptal edildi, hoş geldin'), 400)
+      }
       // Takım kaptanının ilk girişi: sunucu boşsa temel yapı kurulur ve kurulum sihirbazı açılır
       if (benKayit.rol === 'ana' && !v.sezonlar.length && !v.kanallar) {
         const b = bosVeri()
@@ -291,6 +299,8 @@ export function Saglayici({ children }: { children: ReactNode }) {
   }, [veri, oturum, bosta, acik])
 
   rollerAyarla(veri.roller, veri.alanlar)
+  const aktifSezonId = aktifSezon(veri).id
+  const sezon = sezonSecim && veri.sezonlar.some((z) => z.id === sezonSecim) ? sezonSecim : aktifSezonId
   const ben = veriG.uyeler.find((u) => u.id === oturum) ?? null
   const kaptan = !!ben && ben.rol !== 'uye'
   const ana = ben?.rol === 'ana'
@@ -299,10 +309,10 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const deger = useMemo<Durum>(() => ({
     ayar, ayarla: (p) => setAyar((a) => ({ ...a, ...p })),
     veri: veriG, guncelle: degistir,
-    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
+    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
     kaptan, ana, kapsam,
     konum, git: (k) => { setKonum(k); if (k.sayfa === 'kanal' && k.kanal) setOkunan((o) => ({ ...o, [k.kanal!]: Date.now() })) },
-    sezon, sezonSec: (s) => { setSezon(s); setKonum(s === AKTIF_SEZON ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
+    sezon, aktifSezonId, sezonSec: (s) => { setSezon(s === aktifSezonId ? null : s); setKonum(s === aktifSezonId ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
     t: ceviri(ayar.dil),
     tost, tostlar, katman, katmanAc,
     turGoruldu, turBitir: (id) => setTur((l) => [...new Set([...l, id])]), turYeniden: () => { setTur((l) => l.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))); katmanAc(null); setKonum({ sayfa: 'bugun' }) },
@@ -315,7 +325,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       return kanalGorur(k, ben)
     },
     sifirla: () => { if (ONLINE) return tost('Online sürümde örnek veri yüklenemez'); setVeri(demoVeri()); setTur([]); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
-    sifirdanBasla: () => { if (ONLINE) return; setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) },
+    sifirdanBasla: () => { if (ONLINE) return; setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(null) },
     koyuMu, baglanti, online: ONLINE, yenile,
     kaydet: (tur, metin, detay) => {
       if (!oturum) return
@@ -323,7 +333,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       degistir((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
     },
     durumSec: (d) => degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
-  }), [ayar, veri, veriG, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
+  }), [ayar, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
 
   return <Baglam.Provider value={deger}>{children}</Baglam.Provider>
 }

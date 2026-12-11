@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AKTIF_SEZON, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon } from '../data/demo'
+import { aktifSezon, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -24,7 +24,7 @@ function kucult(f: File): Promise<string> {
 // Geçmiş sezon ekleme / düzenleme (sadece takım kaptanı). Kapak ve fotoğraflar o sezonun galerisine eklenir.
 function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const s = useS()
-  const simdi = Number(AKTIF_SEZON.slice(0, 4))
+  const simdi = Number(aktifSezon(s.veri).id.slice(0, 4))
   const [yil, setYil] = useState(() => z ? Number(z.id.slice(0, 4)) : Array.from({ length: 12 }, (_, i) => simdi - 1 - i).find((y) => !s.veri.sezonlar.some((x) => x.id === `${y}-${String(y + 1).slice(2)}`)) ?? simdi - 1)
   const [f, setF] = useState({ kaptan: z?.kaptan === '—' ? '' : z?.kaptan ?? '', arac: z?.arac === '—' ? '' : z?.arac ?? '', sonuc: z?.sonuc ?? '', aciklama: z?.aciklama ?? '', uyeSayisi: z?.uyeSayisi ?? 0 })
   const [fotolar, setFotolar] = useState<File[]>([])
@@ -124,7 +124,7 @@ export default function Sezonlar() {
   const ekle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/'))
     if (!f.length) return
-    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: AKTIF_SEZON, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
+    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: s.aktifSezonId, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, galeri: [...yeni, ...v.galeri] }))
     s.tost(`${yeni.length} fotoğraf galeriye eklendi`)
   }
@@ -185,7 +185,7 @@ export function SezonSayfasi() {
       <Ust baslik={`${z.ad} ${s.t('Sezonu')}`} alt={<><I n="lock" s={12} /> {s.t('salt okunur arşiv')}</>}>
         <span className="sag" style={{ display: 'flex', gap: 8 }}>
           {ana && !z.aktif && <button className="btn ince" onClick={() => setForm(true)}><I n="pencil" s={14} /> Düzenle</button>}
-          {!z.aktif && <button className="btn ince" onClick={() => sezonSec(AKTIF_SEZON)}><I n="rotate" s={14} /> {s.t('Aktif sezona dön')}</button>}
+          {!z.aktif && <button className="btn ince" onClick={() => sezonSec(s.aktifSezonId)}><I n="rotate" s={14} /> {s.t('Aktif sezona dön')}</button>}
         </span>
       </Ust>
       {form && <SezonFormu z={z} kapat={() => setForm(false)} />}
@@ -199,6 +199,7 @@ export function SezonSayfasi() {
               <div className="satir"><span className="etk" style={{ width: 90 }}>Araç</span><b>{z.arac}</b></div>
               <div className="satir"><span className="etk" style={{ width: 90 }}>Sonuç</span>{z.sonuc}</div>
               {!!z.uyeSayisi && <div className="satir"><span className="etk" style={{ width: 90 }}>Üye sayısı</span>{z.uyeSayisi}</div>}
+              {z.ozet?.map((o) => <div key={o.ad} className="satir"><span className="etk" style={{ width: 90 }}>{o.ad}</span>{o.deger}</div>)}
               {z.aciklama && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{z.aciklama}</p>}
             </div>
             <div className="blok">

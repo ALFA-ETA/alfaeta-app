@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { birim, type Uye } from '../data/demo'
+import { aktifSezon, birim, type Uye } from '../data/demo'
 import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
+import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
@@ -173,7 +174,11 @@ const adGecerli = (ad: string) => {
   return ''
 }
 const buyukHarf = (ad: string) => ad.trim().split(/\s+/).map((x) => x.charAt(0).toLocaleUpperCase('tr') + x.slice(1).toLocaleLowerCase('tr')).join(' ')
-const sifreDogru = (mail: string, sifre: string) => { const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre) }
+const sifreDogru = async (mail: string, sifre: string) => {
+  // Online: şifre Supabase'de doğrulanır (oturum aynı kişiyle yenilenir); demo: cihazdaki kayıt
+  if (ONLINE && sb) return !(await sb.auth.signInWithPassword({ email: mail.trim().toLowerCase(), password: sifre })).error
+  const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre)
+}
 
 function HesapSatir({ ad, deger, children }: { ad: string; deger: React.ReactNode; children?: React.ReactNode }) {
   return <div className="hesap-satir"><div style={{ flex: 1, minWidth: 0 }}><div className="hs-ad">{ad}</div><div className="hs-deger">{deger}</div></div>{children}</div>
@@ -303,11 +308,13 @@ function SifrePenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
   const [yeni, setYeni] = useState('')
   const [yeni2, setYeni2] = useState('')
   const [hata, setHata] = useState('')
-  const kaydet = () => {
-    if (!sifreDogru(mail, eski)) return setHata('Mevcut şifren yanlış.')
+  const kaydet = async () => {
     if (!sifreUygun(yeni)) return setHata('Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli.')
     if (yeni !== yeni2) return setHata('Yeni şifreler aynı değil.')
-    sifreKaydet(mail, yeni); s.tost('Şifren değişti'); kapat()
+    if (!(await sifreDogru(mail, eski))) return setHata('Mevcut şifren yanlış.')
+    if (ONLINE && sb) { const { error } = await sb.auth.updateUser({ password: yeni }); if (error) return setHata(`Şifre değiştirilemedi: ${error.message}`) }
+    else sifreKaydet(mail, yeni)
+    s.tost('Şifren değişti'); kapat()
   }
   return (
     <Pencere kapat={kapat} genislik={440}>
@@ -354,9 +361,9 @@ function SilPenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
   const ana = u.rol === 'ana'
   const tarih = new Date(Date.now() + 14 * 864e5)
   const tarihYaz = `${tarih.getDate()} ${AYLAR[tarih.getMonth()]} ${tarih.getFullYear()}`
-  const sil = () => {
+  const sil = async () => {
     if (ad.trim().toLocaleLowerCase('tr') !== u.ad.toLocaleLowerCase('tr')) return setHata('Adını ve soyadını tam olarak yaz.')
-    if (!sifreDogru(mail, sifre)) return setHata('Şifren yanlış.')
+    if (!(await sifreDogru(mail, sifre))) return setHata('Şifren yanlış.')
     const z = `${tarih.getFullYear()}-${String(tarih.getMonth() + 1).padStart(2, '0')}-${String(tarih.getDate()).padStart(2, '0')}`
     s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: z, durum: 'off' } : x)) }))
     s.kaydet('hesap', 'hesabını silme isteği verdi', `${tarihYaz} tarihinde kalıcı olarak silinecek. Bu tarihten önce giriş yaparsa istek iptal olur.`)
@@ -420,7 +427,7 @@ function Hakkinda() {
         <TakimLogo alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
         <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
         <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
-        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} (demo) · 2026–27 sezonu</div>
+        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} {s.online ? '' : ' (demo)'} · {aktifSezon(s.veri).ad} sezonu</div>
         <button className="btn kucuk" style={{ marginTop: 12 }} disabled={bakiyor} onClick={() => { setBakiyor(true); setTimeout(() => { setBakiyor(false); s.tost('En güncel sürümü kullanıyorsun') }, 1200) }}><I n="rotate" s={14} /> {bakiyor ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
       </div>
       <div className="blok" style={{ marginTop: 22 }}>

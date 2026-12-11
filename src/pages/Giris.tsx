@@ -58,6 +58,7 @@ export default function Giris() {
   const gir = () => {
     try { localStorage.setItem('alfaeta-son-mail', mail.trim().toLowerCase()) } catch { /* */ }
     const u = kisi()
+    if (u?.donduruldu && u.ayrildi) return setHata('Bu sezon takım kadrosunda değilsin. Dönmek için kaptanına yaz.')
     if (u?.donduruldu) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, donduruldu: false } : x)) }))
     if (u?.silinecek) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: undefined } : x)) }))
     if (!u) {

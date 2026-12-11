@@ -10,7 +10,7 @@ export type Durum = 'on' | 'idle' | 'dnd' | 'off'
 export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
-  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
+  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
 }
 export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }
@@ -46,7 +46,7 @@ export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur'];
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum }
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
 // 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
@@ -145,6 +145,8 @@ const haftaGunu = (hafta: number, gunNo: number) => {
 
 export const AKTIF_SEZON = '2026-27'
 export const SEZON_YILI = 2026
+/** İçinde bulunulan sezonun başladığı yıl (sezon Eylül'de başlar); kıdem ve davet yılı bundan hesaplanır */
+export const sezonYili = (d = new Date()) => Math.max(SEZON_YILI, d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1)
 
 export const UYELER: Uye[] = [
   { id: 'yusuf', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: 2024, durum: 'on', sonGorulme: 'şimdi', aktifGun: 6, bio: 'Alfa Eta 2026–27 takım kaptanı.',

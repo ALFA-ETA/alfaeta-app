@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AKTIF_SEZON, birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
+import { birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
@@ -84,7 +84,7 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {katman?.startsWith('votol') && <Votol />}
-      {s.sezon === AKTIF_SEZON && !katman && (!s.turGoruldu.includes(ben.id)
+      {s.sezon === s.aktifSezonId && !katman && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
       <BaglantiUyarisi />
@@ -94,8 +94,8 @@ export default function Shell() {
 }
 
 function Icerik() {
-  const { konum, sezon } = useS()
-  if (sezon !== AKTIF_SEZON && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
+  const { konum, sezon, aktifSezonId } = useS()
+  if (sezon !== aktifSezonId && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
   switch (konum.sayfa) {
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
@@ -122,7 +122,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const [sagTik, setSagTik] = useState<{ id: string; x: number; y: number } | null>(null)
   const [duzenle, setDuzenle] = useState<KanalT | null>(null)
   const kt = useKanalTercih()
-  const aktif = sezon === AKTIF_SEZON
+  const aktif = sezon === s.aktifSezonId
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
   const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').length
 
@@ -185,7 +185,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         </button>) })()}
       <button className="ara-btn" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
       {!aktif && (
-        <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(AKTIF_SEZON)}>{t('Aktif sezona dön')}</button></div>
+        <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
       <div className="yan-kaydir">
         {aktif && kaptan && (

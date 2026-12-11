@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { depoOnbellek, depoRef, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
-import { birim, SEZON_YILI, type BirimId, type Ek, type Uye } from './data/demo'
+import { birim, sezonYili, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
 
 const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck,
@@ -66,7 +66,7 @@ export function Rozet({ c, children, style }: { c?: string; children: ReactNode;
 export const BirimRozet = ({ b }: { b: BirimId }) => <Rozet c={birim(b).renk}>{birim(b).kisa}</Rozet>
 
 /** Kıdem rozeti: katılış yılından sezon sayısı */
-export function kidem(u: Uye) { return Math.max(1, SEZON_YILI - u.katilis + 1) }
+export function kidem(u: Uye) { return Math.max(1, sezonYili() - u.katilis + 1) }
 export function KidemRozet({ u }: { u: Uye }) {
   const n = kidem(u)
   const [c, ik] = n >= 4 ? ['#B54AC4', 'trophy'] : n === 3 ? ['#C9A227', 'award'] : n === 2 ? ['#3E7BE0', 'medal'] : ['#8E8E93', 'star']

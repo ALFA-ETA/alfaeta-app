@@ -5,6 +5,9 @@ Takım maili sahibi projeyi açıp seni **Administrator** olarak ekledikten sonr
 ## 1. Şemayı kur
 1. supabase.com > `alfaeta` projesi > sol menü **SQL Editor** > **New query**.
 2. Bu repodaki `supabase/migrations/0001_sema.sql` dosyasının tamamını yapıştır, **Run**. "Success. No rows returned" görmelisin.
+3. Önce **Database > Extensions** sayfasında `pg_cron` eklentisini aç (hesap silme gece işi için).
+4. Aynı şekilde sırayla `0002_depo.sql` (dosya deposu: özel `dosyalar` kovası ve kuralları) ve `0003_sunucu_isleri.sql` (14 günü dolan hesapları her gece 03.00'te silen iş, hesabı geri açma) dosyalarını yapıştırıp **Run**.
+5. Kontrol: **Storage** sayfasında `dosyalar` kovası "Private" görünmeli; **Integrations > Cron** (ya da SQL Editor'de `select * from cron.job`) altında `alfaeta-hesap-sil` işi görünmeli.
 
 ## 2. Giriş ayarları
 **Authentication > Sign In / Providers > Email**

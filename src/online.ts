@@ -183,6 +183,8 @@ export function farkGonder(eski: DemoVeri, yeni: DemoVeri) {
   }
   if (eski.yoklama !== yeni.yoklama || eski.yoklamaDetay !== yeni.yoklamaDetay) {
     const idler = new Set([...Object.keys(yeni.yoklama ?? {}), ...Object.keys(yeni.yoklamaDetay ?? {})])
+    // Kaldırılan yoklama (ör. sezon kapanınca) silinmez, arşivlenir
+    for (const id of new Set([...Object.keys(eski.yoklama ?? {}), ...Object.keys(eski.yoklamaDetay ?? {})])) if (!idler.has(id) && bilinen.has(im('yoklamalar', id))) isler.push(guncelle('yoklamalar', id, { arsiv: true }))
     for (const id of idler) {
       if (eski.yoklama?.[id] === yeni.yoklama?.[id] && eski.yoklamaDetay?.[id] === yeni.yoklamaDetay?.[id]) continue
       const satir = { veri: { liste: yeni.yoklama?.[id] ?? [], detay: yeni.yoklamaDetay?.[id] ?? null }, arsiv: false }

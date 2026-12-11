@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ALT_SISTEMLER, birim, ESKI_UYELER, type BirimId, type Rol, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, ESKI_UYELER, type BirimId, type Rol, type Uye } from '../data/demo'
 import { katilim } from '../hesap'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -24,7 +24,7 @@ export default function Ekip() {
   )
   return (
     <>
-      <Ust baslik={t('Ekip')} alt={`${veri.uyeler.length} üye · 2026–27`}>
+      <Ust baslik={t('Ekip')} alt={`${veri.uyeler.length} üye · ${aktifSezon(veri).ad}`}>
         <div className="sag" style={{ display: 'flex', gap: 10 }}>
           <Sekme secenek={[['agac', t('Ekip ağacı')], ['eski', t('Eski üyeler')]]} deger={sekme} degis={setSekme} />
           <div className="yazma" style={{ padding: '3px 10px', width: 200 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="İsim ya da alan ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
@@ -103,7 +103,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         {u.gecmis && u.gecmis.length > 0 && (
           <>
             <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
-            {[{ sezon: '2026–27', birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...u.gecmis].map((g, i) => (
+            {[{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...u.gecmis].map((g, i) => (
               <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
             ))}
           </>
