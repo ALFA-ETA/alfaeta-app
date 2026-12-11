@@ -30,7 +30,6 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Sana verilen görevler'), baslik: 'Sana verilen görevler', metin: 'Kaptanların sana verdiği işler. Bitirince "Bitti"ye bas, kaptanın görür. Tümü\'ne basınca Görevlerim sayfası açılır.' },
     { hedef: { s: '[data-tur="rapor"]' }, baslik: 'Haftalık rapor', metin: 'Her hafta hangi çalışmada ne yaptığını bir iki cümleyle yaz. Fotoğraf ve dosya ekleyebilirsin, ekler Dosya Arşivi\'ne de düşer. 7 gün rapor yazmazsan Raporlarım\'da kırmızı nokta çıkar.' },
     { hedef: { s: '[data-tur="takvim-ozet"]' }, baslik: 'Bu hafta', metin: 'Bu haftaki birim çalışmaları ve toplantılar. Renk birimi gösterir, mor olanlar online toplantıdır. Birine tıklayınca yeri, saati ve bağlantısı açılır.' },
-    { hedef: blok('Şarjın'), baslik: 'Şarjın', metin: 'Son 5 haftadaki çalışmalara katılımın. Her çubuk bir haftadır, yüzde genel çalışmalara katılımını gösterir.' },
     { hedef: { s: '.ana .zil-sayi, .ana button:has(.zil-sayi), .ana .ust .ikon-btn' }, baslik: 'Bildirimler', metin: 'Yeni görev, duyuru, etiketlendiğin mesajlar ve geciken TTR bölümleri burada toplanır.' },
   ] },
   gorevler: { ad: 'Görevlerim', adimlar: [

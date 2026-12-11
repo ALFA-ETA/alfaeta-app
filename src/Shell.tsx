@@ -54,7 +54,8 @@ export default function Shell() {
   const kaydirAc = () => { clearTimeout(kayanZaman.current); setKayan(true) }
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
 
-  if (!ben) return <><Surukle /><Giris /><Tostlar /></>
+  if (s.baglanti === 'yukleniyor') return <><Surukle /><div className="acilis-yukleniyor"><img src="/logo-k.png" alt="" /><span>Takım verileri yükleniyor…</span></div><Tostlar /></>
+  if (!ben || s.baglanti === 'giris') return <><Surukle /><Giris /><Tostlar /></>
   if (s.veri.kurulum && ben.rol === 'ana') return <><Surukle /><Kurulum /><Tostlar /></>
 
   const turAd = sayfaTurAnahtari(s.konum.sayfa, s.konum.kanal)

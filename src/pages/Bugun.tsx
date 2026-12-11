@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { birim, bugunStr, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
-import { duyuruGorur, etkinlikGorur, katilim, takimEnerjisi, siraliEtkinlik, yeniId } from '../hesap'
+import { duyuruGorur, etkinlikGorur, takimEnerjisi, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
-import { Av, boyutYaz, dosyaTuru, EkKart, HucreCubuk, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
+import { Av, boyutYaz, dosyaTuru, EkKart, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
 
 export default function Bugun() {
   const s = useS()
@@ -14,7 +14,6 @@ export default function Bugun() {
   const gorevler = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').sort((a, b) => a.son.localeCompare(b.son))
   const b = bugunStr()
   const hafta = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(7) && etkinlikGorur(e, ben!))).slice(0, 5)
-  const k = katilim(veri, ben!)
   const sonDuyuru = veri.duyurular.filter((d) => duyuruGorur(d, ben!)).sort((a, c) => c.zaman.localeCompare(a.zaman))[0]
   const [okunan, setOkunan] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`alfaeta-bildirim-${ben!.id}`) || '[]') } catch { return [] } })
   const okundu = (ids: string[]) => { const y = [...new Set([...okunan, ...ids])]; setOkunan(y); try { localStorage.setItem(`alfaeta-bildirim-${ben!.id}`, JSON.stringify(y)) } catch { /* */ } }
@@ -89,18 +88,6 @@ export default function Bugun() {
                   <span className="sag">{e.toplanti ? <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Toplantı</Rozet> : <Rozet c={birim(e.birim).renk}>{birim(e.birim).kisa}</Rozet>}</span>
                 </button>
               ))}
-            </div>
-            <div className="blok">
-              <h3>{t('Şarjın')} <span className="a">katılımın · son 5 hafta</span></h3>
-              <div style={{ display: 'flex' }}>Genel<b className="sag">%{k.genel.yuzde}</b></div>
-              <HucreCubuk yuzde={k.genel.yuzde} renk="#E0313B" />
-              {ben!.birim !== 'genel' && (
-                <>
-                  <div style={{ display: 'flex' }}>{birim(ben!.birim).kisa}<b className="sag">%{k.birim.yuzde}</b></div>
-                  <HucreCubuk yuzde={k.birim.yuzde} renk={birim(ben!.birim).renk} />
-                </>
-              )}
-              <div className="etk">{k.genel.geldi + k.birim.geldi} / {k.genel.toplam + k.birim.toplam} çalışmaya katıldın</div>
             </div>
             {sonDuyuru && (
               <button className="blok" style={{ textAlign: 'left' }} onClick={() => s.git({ sayfa: 'kanal', kanal: 'duyurular' })}>

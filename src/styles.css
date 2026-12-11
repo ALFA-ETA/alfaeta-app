@@ -1325,3 +1325,8 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .ml-gecmis > div { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .ml-gecmis em { font-style: normal; font-weight: 600; } .ml-gecmis em.arti { color: #2E9E5B; } .ml-gecmis em.eksi { color: #D93838; }
 @media (max-width: 1000px) { .ml-ozet { grid-template-columns: repeat(3, 1fr); } }
+
+/* Online açılış: veriler sunucudan gelirken */
+.acilis-yukleniyor { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--etk, #8a8f98); font-size: 13.5px }
+.acilis-yukleniyor img { width: 56px; height: 56px; border-radius: 14px; animation: acilis-nefes 1.6s ease-in-out infinite }
+@keyframes acilis-nefes { 50% { opacity: .55; transform: scale(.96) } }

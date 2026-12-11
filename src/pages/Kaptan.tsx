@@ -1,3 +1,4 @@
+import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
 import { aktifSezon, birim, bugunStr, gun, KURALLAR, SEZON_YILI, TAKIM_BILGI, type BirimId, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
@@ -505,10 +506,10 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
           </div>
         ))}
       </div>
-      <div className="izgara" style={{ gap: 10 }}>
+      {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, Meet linkiyle katılımcılara bildirim gider.</div></button>
-      </div>
+      </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
     </div>
   )
