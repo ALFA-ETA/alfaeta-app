@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ONLINE } from './online'
 import { useS } from './store'
 import { I } from './ui'
+import { TakimLogo } from './ozelGun'
 
 type Adim = 'baglanti' | 'guncelleme' | 'veri'
 type Durum = 'bekliyor' | 'suruyor' | 'tamam' | 'hata'
@@ -81,7 +82,7 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
 
   return (
     <div className={`acilis ${cevrimdisi ? 'durdu' : ''} ${cikis ? 'cikis' : ''}`} data-tauri-drag-region>
-      <div className="acilis-ust"><img src="/logo-k.png" alt="" /><b>Alfa Eta</b><span>Elektrikli Araç Takımı</span></div>
+      <div className="acilis-ust"><TakimLogo alt="" /><b>Alfa Eta</b><span>Elektrikli Araç Takımı</span></div>
       <div className="acilis-pist" aria-hidden>
         <div className="acilis-hiz">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ top: `${12 + i * 11}%`, animationDelay: `${-i * 0.37}s`, width: `${60 + ((i * 37) % 90)}px` }} />)}</div>
         <div className="acilis-arac"><img src="/yanki.png" alt="" /><span className="acilis-golge" /></div>

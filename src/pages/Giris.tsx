@@ -5,6 +5,7 @@ import { yeniId } from '../hesap'
 import { Av, I } from '../ui'
 import { rolAdi } from '../Shell'
 import { ONLINE, sb } from '../online'
+import { TakimLogo } from '../ozelGun'
 
 // Demo hesapları: şifreler sadece bu bilgisayarda (localStorage) tutulur
 const HESAP = 'alfaeta-hesaplar'
@@ -203,7 +204,7 @@ export default function Giris() {
           </div>
         </div>
         <div style={{ padding: '34px 34px 26px', display: 'flex', flexDirection: 'column' }}>
-          <img src="/logo-k.png" alt="" style={{ width: 48, height: 48, borderRadius: 12, border: '1px solid var(--cizgi)' }} />
+          <TakimLogo alt="" style={{ width: 48, height: 48, borderRadius: 12, border: '1px solid var(--cizgi)' }} />
           <h2 style={{ margin: '14px 0 4px', fontSize: 22 }}>{baslik}</h2>
           {ilk && <div className="giris-adim">{['Mail', 'Kod', 'Davet', 'Şifre'].map((a, i) => <span key={a} className={i <= adimNo ? 'tamam' : ''}><i>{i < adimNo ? <I n="check" s={10} w={3} /> : i + 1}</i>{a}</span>)}</div>}
           <div className="etk" style={{ fontSize: 13, marginBottom: 16 }}>{aciklama[adim]}</div>

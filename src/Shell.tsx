@@ -32,6 +32,7 @@ import AracModu from './pages/AracModu'
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
 import { KMD } from './kisayol'
+import { TakimLogo } from './ozelGun'
 
 export const rolAdi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : `${birim(u.birim).kisa} · ${u.etiketler[0] ?? 'Üye'}`)
 
@@ -155,7 +156,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
       <button className="yan-gizle-btn" onClick={gizliDegis} data-ipucu={s.ayar.yanGizli ? `Kenar çubuğunu sabitle (${KMD}S)` : `Kenar çubuğunu gizle (${KMD}S)`}><I n={s.ayar.yanGizli ? 'panel-left-open' : 'panel-left'} s={16} /></button>
       {kanalEkle && <KanalAyar kapat={() => setKanalEkle(false)} />}
       <div className="tepe" data-tauri-drag-region>
-        <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><img src="/logo-k.png" alt="Alfa Eta" /></button>
+        <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><TakimLogo alt="Alfa Eta" /></button>
         <div style={{ minWidth: 0, position: 'relative' }}>
           <b>Alfa Eta</b>
           <span className="unvan">{t('Elektrikli Araç Takımı')}</span>

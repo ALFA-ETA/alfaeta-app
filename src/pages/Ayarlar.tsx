@@ -7,6 +7,7 @@ import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
+import { TakimLogo } from '../ozelGun'
 
 type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
 const TONLAR = ['#E8474F', '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
@@ -415,7 +416,7 @@ function Hakkinda() {
   return (
     <>
       <div style={{ textAlign: 'center', paddingTop: 20 }}>
-        <img src="/logo-k.png" alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
+        <TakimLogo alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
         <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
         <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
         <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} (demo) · 2026–27 sezonu</div>

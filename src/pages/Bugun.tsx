@@ -5,6 +5,7 @@ import { duyuruGorur, etkinlikGorur, takimEnerjisi, siraliEtkinlik, yeniId } fro
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
 import { Av, boyutYaz, dosyaTuru, EkKart, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
+import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
   const s = useS()
@@ -60,6 +61,7 @@ export default function Bugun() {
         </div>
       </Ust>
       <div className="icerik">
+        <OzelGunSerit />
         <PitDuvari />
         <div className="izgara" style={{ gridTemplateColumns: '1.35fr 1fr' }}>
           <div className="izgara">
