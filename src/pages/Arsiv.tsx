@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri, type Dosya } from '../data/demo'
 import { yeniId } from '../hesap'
+import { dosyaIndirRef, dosyaYukle } from '../depo'
 import { useS } from '../store'
 import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Sekme, Ust, useTarih } from '../ui'
 
@@ -19,6 +20,8 @@ export function dosyaYeri(v: DemoVeri, d: Dosya) {
   const alan = d.alan ?? (d.klasor === 'rapor' ? u?.etiketler.find((e) => alanlar.includes(e)) : undefined)
   return { sezon, birim: bi, alan }
 }
+
+const KOTA_MB = 1000
 
 export default function Arsiv() {
   const s = useS()
@@ -41,13 +44,36 @@ export default function Arsiv() {
   const yolYazi = (d: Dosya) => { const w = yerler.get(d.id)!; return [sezonAd(w.sezon), KISA[w.birim] ?? w.birim, w.alan].filter(Boolean).join(' › ') }
   // Yükleme: bir birim (ya da alan) klasörü seçiliyken. Geçmiş sezonlara sadece takım kaptanı yükler.
   const yuklenebilir = !!yol.sezon && !!yol.birim && (ana || ((yol.birim === ben!.birim || yol.birim === 'genel') && yol.sezon === aktif.id))
-  const yukle = (f: FileList | null) => {
+  const [yukleniyor, setYukleniyor] = useState(0)
+  // Kayıtlardaki boyut yazılarından toplam kullanım (MB). Ücretsiz Supabase Storage kotası 1 GB.
+  const kullanilan = veri.dosyalar.reduce((t, d) => {
+    const m = /([\d.,]+)\s*(KB|MB|GB)/i.exec(d.boyut ?? ''); if (!m) return t
+    const n = parseFloat(m[1].replace(',', '.')); const b = m[2].toUpperCase()
+    return t + (b === 'GB' ? n * 1000 : b === 'KB' ? n / 1000 : n)
+  }, 0)
+  const yukle = async (f: FileList | null) => {
     if (!yol.sezon || !yol.birim) return
-    const l: Dosya[] = [...(f ?? [])].map((x, i) => ({ id: yeniId('f') + i, ad: x.name, klasor: yol.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), yukleyen: ben!.id, tarih: bugunStr(), sezon: yol.sezon!, alan: yol.alan ?? undefined }))
+    const dosyalar = [...(f ?? [])]; if (!dosyalar.length) return
+    const y = { ...yol }
+    setYukleniyor(dosyalar.length)
+    const l: Dosya[] = []
+    for (const [i, x] of dosyalar.entries()) {
+      try {
+        const ref = await dosyaYukle(x, x.name, ['arsiv', y.sezon, y.birim, y.alan].filter(Boolean).join('/'))
+        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: y.sezon!, alan: y.alan ?? undefined })
+      } catch (e) { s.tost(`${x.name}: ${e instanceof Error ? e.message : String(e)}`) }
+      setYukleniyor(dosyalar.length - i - 1)
+    }
+    setYukleniyor(0)
     if (!l.length) return
     s.guncelle((v) => ({ ...v, dosyalar: [...l, ...v.dosyalar] }))
-    s.kaydet('uye', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(yol.sezon), KISA[yol.birim], yol.alan].filter(Boolean).join(' › '))
+    s.kaydet('uye', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(y.sezon!), KISA[y.birim!], y.alan].filter(Boolean).join(' › '))
     s.tost(`${l.length} dosya yüklendi`)
+  }
+  const dosyaAc = async (d: Dosya) => {
+    const r = await dosyaIndirRef(d.ref, d.ad)
+    if (r === 'yok') s.tost(d.ref ? `${d.ad} bulunamadı` : `${d.ad} örnek kayıt, dosyası yok`)
+    else s.tost(r === 'tamam' ? `${d.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
   }
   const ac = (k: string) => setAcik((a) => (a.includes(k) ? a : [...a, k]))
   const katla = (k: string) => setAcik((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]))
@@ -71,8 +97,8 @@ export default function Arsiv() {
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Tüm sezonlarda ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Sekme secenek={[['izgara', t('Kart')], ['liste', t('Liste')]]} deger={gorunum} degis={setGorunum} />
-          <button className="btn" disabled={!yuklenebilir} onClick={() => dosyaRef.current?.click()} title={yuklenebilir ? 'Seçili klasöre yükle' : 'Önce yetkin olan bir birim ya da çalışma alanı klasörü seç'}><I n="upload" s={15} /> {t('Yükle')}</button>
-          <input ref={dosyaRef} type="file" multiple hidden onChange={(e) => { yukle(e.target.files); e.target.value = '' }} />
+          <button className="btn" disabled={!yuklenebilir || yukleniyor > 0} onClick={() => dosyaRef.current?.click()} title={yuklenebilir ? 'Seçili klasöre yükle' : 'Önce yetkin olan bir birim ya da çalışma alanı klasörü seç'}><I n="upload" s={15} /> {yukleniyor ? `Yükleniyor (${yukleniyor})…` : t('Yükle')}</button>
+          <input ref={dosyaRef} type="file" multiple hidden onChange={(e) => { void yukle(e.target.files); e.target.value = '' }} />
         </div>
       </Ust>
       <div className="icerik">
@@ -96,8 +122,8 @@ export default function Arsiv() {
             </div>
             <div className="blok">
               <div className="etk" style={{ fontWeight: 600 }}>DEPOLAMA</div>
-              <div className="cubuk" style={{ margin: '8px 0 6px' }}><i style={{ width: '14%' }} /></div>
-              <div className="etk">2,1 GB / 15 GB kullanıldı. Videolar YouTube'a, fotoğraflar küçültülerek saklanır. Rapor ekleri yazanın birimine ve çalışma alanına kendiliğinden düşer.</div>
+              <div className="cubuk" style={{ margin: '8px 0 6px' }}><i style={{ width: `${Math.min(100, Math.max(1, (kullanilan / KOTA_MB) * 100))}%`, background: kullanilan > KOTA_MB * 0.85 ? '#E0313B' : undefined }} /></div>
+              <div className="etk">{kullanilan >= 1000 ? `${(kullanilan / 1000).toFixed(1).replace('.', ',')} GB` : `${Math.round(kullanilan)} MB`} / 1 GB kullanıldı. Dosya başına en çok 50 MB; videolar YouTube'a, fotoğraflar küçültülerek saklanır. Rapor ekleri yazanın birimine ve çalışma alanına kendiliğinden düşer.</div>
             </div>
           </div>
           <div>
@@ -113,7 +139,7 @@ export default function Arsiv() {
                 {liste.map((d) => {
                   const [ik, c] = DOSYA_IKON[d.tur]
                   return (
-                    <button key={d.id} className="dosya-kart" onClick={() => s.tost(`${d.ad} açılıyor (demo)`)}>
+                    <button key={d.id} className="dosya-kart" onClick={() => void dosyaAc(d)}>
                       <div style={{ height: 74, borderRadius: 9, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${c} 10%, var(--panel2))` }}><I n={ik} s={30} c={c} w={1.6} /></div>
                       <b style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
                       <div className="etk" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Av u={s.uye(d.yukleyen)} s={16} />{s.uye(d.yukleyen)?.ad.split(' ')[0]} · {tr.kisa(d.tarih)}<span style={{ marginLeft: 'auto' }}>{d.boyut}</span></div>
@@ -127,7 +153,7 @@ export default function Arsiv() {
               <div className="blok" style={{ padding: '4px 14px' }}>
                 <table className="tablo"><thead><tr><th>Ad</th><th>Klasör</th><th>Yükleyen</th><th>Tarih</th><th>Boyut</th></tr></thead>
                   <tbody>{liste.map((d) => { const [ik, c] = DOSYA_IKON[d.tur]; return (
-                    <tr key={d.id}><td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b></span></td><td className="etk">{yolYazi(d)}</td><td>{s.uye(d.yukleyen)?.ad}</td><td className="etk">{tr.kisa(d.tarih)}</td><td className="etk">{d.boyut}</td></tr>
+                    <tr key={d.id} onClick={() => void dosyaAc(d)} style={{ cursor: 'pointer' }}><td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b></span></td><td className="etk">{yolYazi(d)}</td><td>{s.uye(d.yukleyen)?.ad}</td><td className="etk">{tr.kisa(d.tarih)}</td><td className="etk">{d.boyut}</td></tr>
                   ) })}</tbody></table>
               </div>
             )}

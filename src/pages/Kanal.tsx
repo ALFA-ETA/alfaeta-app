@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ALT_SISTEMLER, birim, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
@@ -166,6 +166,12 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     if (!metin.trim() && !ek) return
     if (!kanalIzin(k, ben, 'herkes') && (/@(herkes|everyone)\b/i.test(metin) || roller().some((r) => metin.includes(`@${r.ad}`)))) return s.tost('Bu kanalda @herkes ve rol etiketi kullanma iznin yok')
     ekle({ metin: metin.trim(), ek })
+    // Sohbete yüklenen dosya Dosya Arşivi'ne de düşer (birim kanalıysa o birimin, değilse genel klasöre).
+    if (ek?.ref) {
+      const g = kanalGorenleri(k); const kb = g?.length === 1 && g[0] !== 'kaptanlar' ? g[0] : 'genel'
+      const e = ek
+      s.guncelle((v) => ({ ...v, dosyalar: [{ id: yeniId('f'), ad: e.ad, klasor: kb, tur: e.tur, boyut: e.boyut, ref: e.ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: aktifSezon(v).id }, ...v.dosyalar] }))
+    }
     setMetin(''); setEk(undefined)
   }
   const iptalEt = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.filter((x) => x.id !== m.id) })); s.tost('Zamanlanmış mesaj iptal edildi') }

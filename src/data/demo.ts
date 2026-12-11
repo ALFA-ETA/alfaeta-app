@@ -14,7 +14,7 @@ export interface Uye {
   gecmis?: { sezon: string; birim: string; rol: string }[]
 }
 export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }
-export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
@@ -42,7 +42,7 @@ export interface Test {
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
-export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
+export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }

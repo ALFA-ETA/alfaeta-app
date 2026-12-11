@@ -2,7 +2,7 @@
 import type { BirimId } from './demo'
 
 export type TDurum = 'baslamadi' | 'taslak' | 'inceleme' | 'duzeltme' | 'bitti'
-export interface Surum { no: number; yukleyen: string; zaman: string; dosya: string; sayfa: number; kelime: number; sekil: number; not?: string; notYazan?: string; boyut?: string }
+export interface Surum { no: number; yukleyen: string; zaman: string; dosya: string; sayfa: number; kelime: number; sekil: number; not?: string; notYazan?: string; boyut?: string; /** depo.ts referansı */ ref?: string }
 export interface Bolum { id: string; ad: string; puan: number; birim: BirimId; sorumlu: string[]; son: string; durum: TDurum; surumler: Surum[] }
 
 export const TTR_DURUM: Record<TDurum, [string, string]> = {

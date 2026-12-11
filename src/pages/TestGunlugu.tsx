@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, BirimRozet, birimSecenek, boyutYaz, dosyaTuru, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
 
 export const SONUC: Record<Test['sonuc'], [string, string]> = {
   basarili: ['Başarılı', '#2E9E5B'], sorunlu: ['Sorunlu', '#E0782E'], acik: ['Açık arıza', '#D93838'], inceleniyor: ['İnceleniyor', '#E5A11B'], cozuldu: ['Çözüldü', '#3E7BE0'],
@@ -232,7 +232,7 @@ function YeniKayit({ ilk, kapat, sec }: { ilk: Partial<Test>; kapat: () => void;
       </>}
       <div className="form-satir"><label>Dosya ve fotoğraf</label>
         <div className="etiket-satir">{ekler.map((x, i) => <EkKart key={i} e={x} />)}
-          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={(e) => { setEkler([...ekler, ...[...(e.target.files ?? [])].map((x) => ({ ad: x.name, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size) }))]); e.target.value = '' }} /></label>
+          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; const l = await ekleriYukle(f, 'test', s.tost); setEkler((x) => [...x, ...l]) }} /></label>
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Kaydet</button></div>

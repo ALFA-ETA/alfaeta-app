@@ -4,7 +4,7 @@ import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, takimEnerjisi, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
-import { Av, boyutYaz, dosyaTuru, EkKart, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
+import { Av, ekleriYukle, EkKart, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
@@ -113,15 +113,17 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
   const [calisma, setCalisma] = useState(calismalar[0]?.id ?? '')
   const [metin, setMetin] = useState('')
   const [ekler, setEkler] = useState<Ek[]>([])
+  const [yukleniyor, setYukleniyor] = useState(false)
   const dosyaRef = useRef<HTMLInputElement>(null)
   const gonder = () => {
     if (!metin.trim()) return s.tost('Önce ne yaptığını yaz')
+    if (yukleniyor) return s.tost('Dosyalar yükleniyor, birazdan tekrar dene')
     const id = yeniId('r')
     const e = veri.etkinlikler.find((x) => x.id === calisma)
     s.guncelle((v) => ({
       ...v,
       raporlar: [{ id, uye: ben!.id, tarih: b, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, yukleyen: ben!.id, tarih: b, rapor: id })), ...v.dosyalar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)
@@ -138,8 +140,8 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
       {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
-        <button className="btn ince" onClick={() => dosyaRef.current?.click()} title={t('Dosya ekle')}><I n="plus" s={15} /> {t('Dosya ekle')}</button>
-        <input ref={dosyaRef} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])].map((x) => ({ ad: x.name, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size) })); setEkler([...ekler, ...f]); e.target.value = '' }} />
+        <button className="btn ince" onClick={() => dosyaRef.current?.click()} title={t('Dosya ekle')}><I n="plus" s={15} /> {yukleniyor ? 'Yükleniyor…' : t('Dosya ekle')}</button>
+        <input ref={dosyaRef} type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setYukleniyor(true); const l = await ekleriYukle(f, `rapor/${ben!.id}`, s.tost); setYukleniyor(false); setEkler((x) => [...x, ...l]) }} />
         <span className="etk">Fotoğraflar küçültülerek saklanır</span>
         <button className="sag btn" onClick={gonder}><I n="send" s={14} /> {t('Gönder')}</button>
       </div>
