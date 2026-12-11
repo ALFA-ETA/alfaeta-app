@@ -1,0 +1,185 @@
+import { useState } from 'react'
+import { useS } from '../store'
+import { bugunStr, type Uye } from '../data/demo'
+import { yeniId } from '../hesap'
+import { Av, I } from '../ui'
+import { rolAdi } from '../Shell'
+
+// Demo hesapları: şifreler sadece bu bilgisayarda (localStorage) tutulur
+const HESAP = 'alfaeta-hesaplar'
+export const hesaplar = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(HESAP) ?? '{}') } catch { return {} } }
+export const sifreKaydet = (mail: string, sifre: string) => { try { localStorage.setItem(HESAP, JSON.stringify({ ...hesaplar(), [mail.toLowerCase()]: sifre })) } catch { /* */ } }
+export const sifreKurallari = (s: string): [string, boolean][] => [['En az 8 karakter', s.length >= 8], ['Harf ve rakam', /\p{L}/u.test(s) && /\d/.test(s)]]
+export const sifreUygun = (s: string) => sifreKurallari(s).every((x) => x[1])
+
+type Adim = 'giris' | 'ilk-mail' | 'ilk-kod' | 'ilk-davet' | 'ilk-sifre' | 'unut-mail' | 'unut-kod' | 'unut-sifre'
+
+export function SifreKurallari({ sifre }: { sifre: string }) {
+  return (
+    <div className="sifre-kural">
+      {sifreKurallari(sifre).map(([a, ok]) => <span key={a} className={ok ? 'ok' : ''}><I n={ok ? 'check' : 'x'} s={12} w={2.6} /> {a}</span>)}
+    </div>
+  )
+}
+
+export function SifreAlan({ deger, degis, yer, autoFocus, enter }: { deger: string; degis: (v: string) => void; yer: string; autoFocus?: boolean; enter?: () => void }) {
+  const [gor, setGor] = useState(false)
+  return (
+    <div className="sifre-alan">
+      <input className="alan" type={gor ? 'text' : 'password'} placeholder={yer} value={deger} onChange={(e) => degis(e.target.value)} autoFocus={autoFocus} onKeyDown={(e) => e.key === 'Enter' && enter?.()} />
+      <button type="button" className="ikon-btn" data-ipucu={gor ? 'Gizle' : 'Göster'} onClick={() => setGor(!gor)}><I n={gor ? 'eye-off' : 'eye'} s={16} /></button>
+    </div>
+  )
+}
+
+export default function Giris() {
+  const s = useS()
+  const sonMail = (() => { try { return localStorage.getItem('alfaeta-son-mail') ?? '' } catch { return '' } })()
+  const [adim, setAdim] = useState<Adim>(sonMail ? 'giris' : 'ilk-mail')
+  const [mail, setMail] = useState(sonMail)
+  const [sifre, setSifre] = useState('')
+  const [sifre2, setSifre2] = useState('')
+  const [kod, setKod] = useState('')
+  const [davet, setDavet] = useState('')
+  const [hata, setHata] = useState('')
+  const kisiler = ['enes', 'cengiz', 'yusuf'].map((id) => s.uye(id)!).filter(Boolean)
+
+  const git = (a: Adim) => { setAdim(a); setHata(''); setKod(''); setSifre(''); setSifre2('') }
+  const mailOk = () => /^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())
+  const kisi = () => s.veri.uyeler.find((u) => u.mail?.toLowerCase() === mail.trim().toLowerCase())
+  const gir = () => {
+    try { localStorage.setItem('alfaeta-son-mail', mail.trim().toLowerCase()) } catch { /* */ }
+    const u = kisi()
+    if (u?.donduruldu) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, donduruldu: false } : x)) }))
+    if (u?.silinecek) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: undefined } : x)) }))
+    if (!u) {
+      // Davetle ilk giriş: kişi davet kodundaki birim ve etiketlerle yeni üye olarak eklenir, kod kullanılmış sayılır.
+      const kod = davet.trim().toUpperCase()
+      const d = s.veri.davetler.find((x) => x.kod.toUpperCase() === kod)
+      const m = mail.trim().toLowerCase()
+      const ad = m.split('@')[0].split(/[._-]+/).filter(Boolean).map((p) => p.charAt(0).toLocaleUpperCase('tr-TR') + p.slice(1)).join(' ') || 'Yeni üye'
+      const yeni: Uye = { id: yeniId('u'), ad, birim: d?.birim ?? 'elektronik', rol: 'uye', etiketler: d?.etiketler ?? [], katilis: d?.yil ?? new Date().getFullYear(), durum: 'on', mail: m, sonGorulme: bugunStr(), aktifGun: 0 }
+      const n = new Date(); const z = `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+      s.guncelle((v) => ({ ...v, uyeler: [...v.uyeler, yeni], davetler: v.davetler.filter((x) => x.kod.toUpperCase() !== kod), kayitlar: [{ id: `k${Date.now()}`, kisi: yeni.id, tur: 'uye', metin: 'davet koduyla takıma katıldı', zaman: z }, ...(v.kayitlar ?? [])] }))
+      s.girisYap(yeni.id)
+      setTimeout(() => s.tost(`Hoş geldin ${ad.split(' ')[0]}`), 300)
+      return
+    }
+    s.girisYap(u.id)
+    if (u?.silinecek) setTimeout(() => s.tost('Hesap silme isteğin iptal edildi, hoş geldin'), 300)
+    else if (u?.donduruldu) setTimeout(() => s.tost('Hesabın yeniden açıldı'), 300)
+  }
+
+  const ileri = () => {
+    setHata('')
+    const m = mail.trim().toLowerCase()
+    switch (adim) {
+      case 'giris': {
+        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        if (!sifre) return setHata('Şifreni gir.')
+        const kayitli = hesaplar()[m]
+        if (kayitli ? kayitli !== sifre : !sifreUygun(sifre)) return setHata('Mail ya da şifre yanlış.')
+        return gir()
+      }
+      case 'ilk-mail': case 'unut-mail':
+        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        return git(adim === 'ilk-mail' ? 'ilk-kod' : 'unut-kod')
+      case 'ilk-kod': case 'unut-kod':
+        if (!/^\d{6}$/.test(kod.trim())) return setHata('Maile gelen 6 haneli kodu gir.')
+        return git(adim === 'ilk-kod' ? 'ilk-davet' : 'unut-sifre')
+      case 'ilk-davet':
+      {
+        if (!/^AE-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(davet.trim())) return setHata('Davet kodu AE-XXXX-XXXX biçiminde olmalı.')
+        if (!kisi()) {
+          const d = s.veri.davetler.find((x) => x.kod.toUpperCase() === davet.trim().toUpperCase())
+          if (d && d.mail.trim().toLowerCase() !== m) return setHata('Bu davet kodu başka bir okul mailine ait.')
+          if (!d && davet.trim().toUpperCase() !== 'AE-7K4P-92QX') return setHata('Davet kodu bulunamadı ya da kullanılmış.')
+        }
+        return git('ilk-sifre')
+      }
+      case 'ilk-sifre': case 'unut-sifre':
+        if (!sifreUygun(sifre)) return setHata('Şifre en az 8 karakter olmalı, harf ve rakam içermeli.')
+        if (sifre !== sifre2) return setHata('Şifreler aynı değil.')
+        sifreKaydet(m, sifre)
+        if (adim === 'unut-sifre') { s.tost('Şifren değişti'); setAdim('giris'); setSifre(''); setSifre2(''); return }
+        return gir()
+    }
+  }
+
+  const ilk = adim.startsWith('ilk')
+  const unut = adim.startsWith('unut')
+  const adimNo = ['ilk-mail', 'ilk-kod', 'ilk-davet', 'ilk-sifre'].indexOf(adim)
+  const baslik = adim === 'giris' ? 'Tekrar hoş geldin' : ilk ? 'Takıma katıl' : 'Şifreni sıfırla'
+  const aciklama: Record<Adim, React.ReactNode> = {
+    giris: 'Okul mailin ve şifrenle giriş yap.',
+    'ilk-mail': 'İlk girişin mi? Okul mailini yaz, sana bir doğrulama kodu gönderelim.',
+    'ilk-kod': <>{mail} adresine 6 haneli bir kod gönderdik. <b>Demo: herhangi 6 rakam.</b></>,
+    'ilk-davet': <>Kaptanının sana verdiği kişiye özel davet kodunu gir. <b>Demo: AE-7K4P-92QX</b></>,
+    'ilk-sifre': 'Son adım: bir şifre oluştur. Sonraki girişlerinde mailin ve bu şifreyle gireceksin.',
+    'unut-mail': 'Okul mailini yaz, şifreni sıfırlaman için bir kod gönderelim.',
+    'unut-kod': <>{mail} adresine 6 haneli bir kod gönderdik. <b>Demo: herhangi 6 rakam.</b></>,
+    'unut-sifre': 'Yeni şifreni belirle.',
+  }
+  const buton: Record<Adim, string> = { giris: 'Giriş yap', 'ilk-mail': 'Kod gönder', 'ilk-kod': 'Doğrula', 'ilk-davet': 'Devam', 'ilk-sifre': 'Takıma katıl', 'unut-mail': 'Kod gönder', 'unut-kod': 'Doğrula', 'unut-sifre': 'Şifreyi kaydet' }
+
+  return (
+    <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20 }}>
+      <div style={{ width: 860, maxWidth: '100%', background: 'var(--panel)', borderRadius: 18, boxShadow: 'var(--golge)', overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+        <div style={{ background: '#1d2346', color: '#fff', position: 'relative', minHeight: 600, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
+          <img src={s.veri.takim?.girisGorsel ?? '/giris.webp'} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          <div style={{ position: 'relative', padding: 26, background: 'linear-gradient(transparent, rgba(10,12,30,.85))' }}>
+            <div style={{ fontSize: 26, fontWeight: 800 }}>Alfa Eta</div>
+            <div style={{ opacity: 0.85 }}>Elektrikli Araç Takımı · Takım uygulaması</div>
+          </div>
+        </div>
+        <div style={{ padding: '34px 34px 26px', display: 'flex', flexDirection: 'column' }}>
+          <img src="/logo-k.png" alt="" style={{ width: 48, height: 48, borderRadius: 12, border: '1px solid var(--cizgi)' }} />
+          <h2 style={{ margin: '14px 0 4px', fontSize: 22 }}>{baslik}</h2>
+          {ilk && <div className="giris-adim">{['Mail', 'Kod', 'Davet', 'Şifre'].map((a, i) => <span key={a} className={i <= adimNo ? 'tamam' : ''}><i>{i < adimNo ? <I n="check" s={10} w={3} /> : i + 1}</i>{a}</span>)}</div>}
+          <div className="etk" style={{ fontSize: 13, marginBottom: 16 }}>{aciklama[adim]}</div>
+
+          {(adim === 'giris' || adim === 'ilk-mail' || adim === 'unut-mail') && (
+            <div className="form-satir" style={{ marginBottom: 10 }}><label>Okul maili</label><input className="alan" placeholder="ad.soyad@gtu.edu.tr" value={mail} onChange={(e) => setMail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus={adim !== 'giris' || !mail} /></div>
+          )}
+          {adim === 'giris' && (
+            <div className="form-satir" style={{ marginBottom: 4 }}>
+              <label style={{ display: 'flex' }}>Şifre<button className="etk sag giris-link" onClick={() => git('unut-mail')}>Şifremi unuttum</button></label>
+              <SifreAlan deger={sifre} degis={setSifre} yer="Şifren" autoFocus={!!mail} enter={ileri} />
+            </div>
+          )}
+          {(adim === 'ilk-kod' || adim === 'unut-kod') && <input className="alan" placeholder="000000" inputMode="numeric" maxLength={6} value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus style={{ letterSpacing: '.3em', fontSize: 18 }} />}
+          {adim === 'ilk-davet' && <input className="alan" placeholder="AE-XXXX-XXXX" value={davet} onChange={(e) => setDavet(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus style={{ letterSpacing: '.08em', fontSize: 17 }} />}
+          {(adim === 'ilk-sifre' || adim === 'unut-sifre') && <>
+            <div className="form-satir" style={{ marginBottom: 8 }}><label>{unut ? 'Yeni şifre' : 'Şifre'}</label><SifreAlan deger={sifre} degis={setSifre} yer="En az 8 karakter" autoFocus enter={ileri} /></div>
+            <div className="form-satir" style={{ marginBottom: 6 }}><label>Şifre tekrar</label><SifreAlan deger={sifre2} degis={setSifre2} yer="Aynı şifreyi yaz" enter={ileri} /></div>
+            <SifreKurallari sifre={sifre} />
+          </>}
+          {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 6 }}>{hata}</div>}
+          <button className="btn" style={{ marginTop: 12, padding: '10px 13px' }} onClick={ileri}>{buton[adim]} <I n="arrow-right" s={15} /></button>
+          {(adim === 'ilk-kod' || adim === 'unut-kod') && <button className="etk giris-link" style={{ marginTop: 10 }} onClick={() => s.tost('Kod yeniden gönderildi')}>Kodu tekrar gönder</button>}
+          <div className="etk" style={{ marginTop: 12, fontSize: 13, textAlign: 'center' }}>
+            {adim === 'giris' && <>İlk kez mi giriyorsun? <button className="giris-link" onClick={() => git('ilk-mail')}>Takıma katıl</button></>}
+            {ilk && <>Hesabın var mı? <button className="giris-link" onClick={() => git('giris')}>Giriş yap</button></>}
+            {unut && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
+          </div>
+
+          <div style={{ marginTop: 'auto', paddingTop: 20 }}>
+            <div className="etk" style={{ fontWeight: 600, marginBottom: 8 }}>DEMO · HIZLI GİRİŞ</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {kisiler.map((u) => (
+                <button key={u.id} className="agac-kart" style={{ ['--c' as string]: 'var(--ton)' }} onClick={() => s.girisYap(u.id)}>
+                  <Av u={u} s={30} /><div style={{ minWidth: 0 }}><b>{u.ad}</b><div className="etk">{rolAdi(u)} {u.rol === 'uye' ? '(üye görünümü)' : '(kaptan görünümü)'}</div></div>
+                  <I n="arrow-right" s={15} style={{ marginLeft: 'auto', opacity: 0.5 }} />
+                </button>
+              ))}
+              <button className="agac-kart" style={{ ['--c' as string]: 'var(--ton)' }} onClick={() => s.sifirdanBasla()}>
+                <span className="kurulum-mini"><I n="sparkles" s={15} /></span><div style={{ minWidth: 0 }}><b>Sıfırdan kurulum</b><div className="etk">Boş uygulama, kaptanın ilk kurulumu</div></div>
+                <I n="arrow-right" s={15} style={{ marginLeft: 'auto', opacity: 0.5 }} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

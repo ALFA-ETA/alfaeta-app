@@ -1,0 +1,404 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ALT_SISTEMLER, birim, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
+import KanalAyar from './KanalAyar'
+import { useS } from '../store'
+import { Av, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
+import { rolAdi } from '../Shell'
+import { UyeKarti } from './Ekip'
+import { beniEtiketliyor, EtiketGirdi, EtiketliMetin } from '../etiket'
+import { grupRolu, izinVar, isimRengi, roller } from '../roller'
+import { etkinlikFiltre, ProfilPopover } from '../profil'
+import { sessizMi, sessizYazi, useKanalTercih, type BildirimSecim } from '../kanalTercih'
+import { AnketKart, ArtiMenu, MesajArac, MesajMenu, SeciciKatman, SesKart, SesKayit, simdiStr, Tepkiler, useMesajIslem } from '../mesaj'
+
+export const yazarRenk = (u?: Uye) => isimRengi(u)
+
+export default function Kanal() {
+  const s = useS()
+  const l = kanalListesi(s.veri)
+  const k = l.find((x) => x.id === s.konum.kanal) ?? l.find((x) => x.id === 'genel') ?? l[0]
+  useEffect(() => { s.kanalOku(k.id) }, [k.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (k.tur === 'kurallar') return <Kurallar />
+  if (k.tur === 'duyuru') return <Duyurular />
+  return <Sohbet kanalId={k.id} />
+}
+
+function KanalUst({ id, children }: { id: string; children?: ReactNode }) {
+  const s = useS()
+  const k = kanalListesi(s.veri).find((x) => x.id === id)!
+  const [ayar, setAyar] = useState(false)
+  return <Ust baslik={k.ad} alt={k.aciklama || undefined} ikon={<span className="kanal" style={{ width: 'auto', padding: 0 }}><span className="ik" style={{ ['--c' as string]: k.renk, width: 28, height: 28, borderRadius: 8 }}><I n={k.ikon} s={15} /></span></span>}>
+    <div className="kanal-arac sag">
+      {children}
+      {kanalIzin(k, s.ben, 'yonet') && <button className="ikon-btn" data-ipucu="Kanalı düzenle" onClick={() => setAyar(true)}><I n="settings" s={18} /></button>}
+    </div>
+    {ayar && <KanalAyar kanal={k} kapat={() => setAyar(false)} />}
+  </Ust>
+}
+
+function Kurallar() {
+  const s = useS()
+  const { ben, veri, kaptan } = s
+  const okudu = veri.kurallarOkuyan.includes(ben!.id)
+  return (
+    <>
+      <KanalUst id="kurallar" />
+      <div className="icerik">
+        <div style={{ maxWidth: 720, margin: '0 auto' }}>
+          <div className="kural-giris">
+            <img src="/logo-k.png" alt="" />
+            <h2>Alfa Eta Elektrikli Araç Takımına hoş geldin!</h2>
+            <p>Burası takımın başlangıcı. Aşağıdaki kuralları oku ve en altta onayla.</p>
+          </div>
+          {(veri.kurallar ?? KURALLAR).length === 0 && <div className="blok bos" style={{ marginBottom: 10 }}>Takım kuralları henüz yazılmadı. {s.ana ? 'Kaptan Paneli > Kurallar\'dan ekleyebilirsin.' : 'Kaptan ekleyince burada görünecek.'}</div>}
+          {(veri.kurallar ?? KURALLAR).map((b, i) => (
+            <div key={i} className="blok" style={{ marginBottom: 10 }}>
+              <h3><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5 }}>{i + 1}</span>{b.baslik}</h3>
+              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
+            </div>
+          ))}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: kaptan ? undefined : 'center', gap: 12, marginTop: 14 }}>
+            {okudu ? <Rozet c="#2E9E5B" style={{ fontSize: 13, padding: '6px 12px' }}><I n="circle-check" s={14} /> Okudun ve onayladın</Rozet>
+              : <button className="btn" onClick={() => { s.guncelle((v) => ({ ...v, kurallarOkuyan: [...v.kurallarOkuyan, ben!.id] })); s.tost('Kuralları onayladın') }}><I n="check" s={15} /> Okudum, kabul ediyorum</button>}
+            {kaptan && <span className="etk">{veri.kurallarOkuyan.length} / {veri.uyeler.length} üye onayladı</span>}
+            {kaptan && <button className="btn ince kucuk sag" onClick={() => (s.ana ? s.katmanAc('sezon-ayar:kurallar') : s.git({ sayfa: 'kaptan', sekme: 'kurallar' }))}><I n="pencil" s={12} /> Kuralları düzenle</button>}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Duyurular() {
+  const s = useS()
+  const { veri } = s
+  const yazabilir = izinVar(s.ben, 'duyuru')
+  const tr = useTarih()
+  const liste = veri.duyurular.filter((d) => duyuruGorur(d, s.ben!)).sort((a, b) => b.zaman.localeCompare(a.zaman))
+  return (
+    <>
+      <KanalUst id="duyurular" />
+      <div className="icerik">
+        <div style={{ maxWidth: 760 }}>
+          {yazabilir ? <DuyuruYaz /> : <div className="blok etk" style={{ marginBottom: 14, display: 'flex', gap: 8, alignItems: 'center' }}><I n="lock" s={14} /> Bu kanala sadece duyuru izni olanlar (kaptanlar) yazabilir. Sen okuyup “Gördüm” diyebilirsin.</div>}
+          {liste.map((d) => <DuyuruKart key={d.id} d={d} tr={tr} />)}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function DuyuruKart({ d, tr }: { d: Duyuru; tr: ReturnType<typeof useTarih> }) {
+  const s = useS()
+  const { ben } = s
+  const y = s.uye(d.yazar)
+  const c = yazarRenk(y)
+  const gordu = d.gordum.includes(ben!.id) || d.yazar === ben!.id
+  const gordum = () => { s.guncelle((v) => ({ ...v, duyurular: v.duyurular.map((x) => (x.id === d.id ? { ...x, gordum: [...x.gordum, ben!.id] } : x)) })) }
+  return (
+    <div className="blok" style={{ marginBottom: 12, borderLeft: `4px solid ${c}`, background: `color-mix(in srgb, ${c} 5%, var(--panel))` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <Av u={y} s={34} />
+        <div style={{ minWidth: 0 }}><b>{y?.ad}</b> <Rozet c={c}>{y ? rolAdi(y) : ''}</Rozet><div className="etk">{tr.goreli(d.zaman)} · {d.zaman.slice(11, 16)}</div></div>
+        <Rozet c={d.hedef === 'genel' ? '#6B7280' : birim(d.hedef).renk} style={{ marginLeft: 'auto' }}><I n="users" s={11} /> {d.hedef === 'genel' ? 'Tüm takım' : birim(d.hedef).kisa}</Rozet>
+      </div>
+      <div style={{ fontWeight: 650, fontSize: 15.5, marginBottom: 3 }}>{d.baslik}</div>
+      <div className="secilebilir" style={{ lineHeight: 1.55 }}>{d.metin}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        {gordu ? <span className="etk" style={{ color: '#2E9E5B' }}><I n="check" s={13} /> Gördün</span> : <button className="btn ince kucuk" onClick={gordum}><I n="eye" s={13} /> Gördüm</button>}
+        <span className="etk sag"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span>
+      </div>
+    </div>
+  )
+}
+
+export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
+  const s = useS()
+  const { ben, ana } = s
+  const [baslik, setBaslik] = useState('')
+  const [metin, setMetin] = useState('')
+  const hedefler: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ['genel', ben!.birim]
+  const [hedef, setHedef] = useState<BirimId>(ana ? 'genel' : ben!.birim)
+  const c = yazarRenk(ben!)
+  const gonder = () => {
+    if (!baslik.trim() || !metin.trim()) return s.tost('Başlık ve metin yaz')
+    const now = new Date(); const z = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    s.guncelle((v) => ({ ...v, duyurular: [{ id: yeniId('d'), yazar: ben!.id, zaman: z, baslik: baslik.trim(), metin: metin.trim(), hedef, gordum: [] }, ...v.duyurular] }))
+    s.kaydet('duyuru', `${baslik.trim()} duyurusunu yaptı`, `Hedef: ${hedef === 'genel' ? 'Tüm takım' : birim(hedef).kisa}`); setBaslik(''); setMetin(''); s.tost('Duyuru yayınlandı, herkese bildirim gitti'); bitti?.()
+  }
+  return (
+    <div className="blok" style={{ marginBottom: 16, borderLeft: `4px solid ${c}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <Av u={ben!} s={26} /><b>Yeni duyuru</b><Rozet c={c}>{rolAdi(ben!)} rengiyle görünür</Rozet>
+        <Secici<BirimId> kucuk sagaYasla genislik={150} stil={{ marginLeft: 'auto' }} deger={hedef} degis={setHedef} secenekler={birimSecenek(hedefler)} />
+      </div>
+      <input className="alan" placeholder="Başlık" value={baslik} onChange={(e) => setBaslik(e.target.value)} style={{ marginBottom: 8 }} />
+      <textarea className="alan" placeholder="Duyuru metni" value={metin} onChange={(e) => setMetin(e.target.value)} style={{ minHeight: 70 }} />
+      <div style={{ display: 'flex', marginTop: 8 }}><button className="btn sag" onClick={gonder}><I n="megaphone" s={14} /> Yayınla</button></div>
+    </div>
+  )
+}
+
+function Sohbet({ kanalId }: { kanalId: string }) {
+  const s = useS()
+  const { ben, veri } = s
+  const tr = useTarih()
+  const k = kanalListesi(veri).find((x) => x.id === kanalId)!
+  const [metin, setMetin] = useState('')
+  const [ek, setEk] = useState<Ek | undefined>()
+  const [kart, setKart] = useState<Uye | null>(null)
+  const [menu, setMenu] = useState<{ m: Mesaj; x: number; y: number } | null>(null)
+  const [secici, setSecici] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [kayit, setKayit] = useState(false)
+  const girdi = useRef<HTMLInputElement>(null)
+  const { tepki } = useMesajIslem()
+  const emojiler = veri.emojiler ?? []
+  const alt = useRef<HTMLDivElement>(null)
+  const simdi = simdiStr()
+  const mesajlar = veri.mesajlar.filter((m) => m.kanal === kanalId && (!m.zamanli || m.zamanli <= simdi || m.yazar === ben!.id)).sort((a, b) => a.zaman.localeCompare(b.zaman))
+  const uyeler = veri.uyeler.filter((u) => kanalGorur(k, u)).map((u) => etkinlikFiltre(u, ben?.id, s.ayar))
+  const [uyeAcik, setUyeAcik] = useState(() => { try { return localStorage.getItem('alfaeta-uye-panel') !== 'kapali' } catch { return true } })
+  const uyeDegis = () => setUyeAcik((a) => { try { localStorage.setItem('alfaeta-uye-panel', a ? 'kapali' : 'acik') } catch { /* */ } return !a })
+  useEffect(() => { alt.current?.scrollIntoView() }, [mesajlar.length])
+  const ekle = (p: Partial<Mesaj>) => s.guncelle((v) => ({ ...v, mesajlar: [...v.mesajlar, { id: yeniId('m'), kanal: kanalId, yazar: ben!.id, zaman: simdiStr(), metin: '', ...p }] }))
+  const gonder = () => {
+    if (!metin.trim() && !ek) return
+    if (!kanalIzin(k, ben, 'herkes') && (/@(herkes|everyone)\b/i.test(metin) || roller().some((r) => metin.includes(`@${r.ad}`)))) return s.tost('Bu kanalda @herkes ve rol etiketi kullanma iznin yok')
+    ekle({ metin: metin.trim(), ek })
+    setMetin(''); setEk(undefined)
+  }
+  const iptalEt = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.filter((x) => x.id !== m.id) })); s.tost('Zamanlanmış mesaj iptal edildi') }
+  const hemenGonder = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.map((x) => (x.id === m.id ? { ...x, zaman: simdiStr(), zamanli: undefined } : x)) })); s.tost('Mesaj gönderildi') }
+  let sonGun = ''
+  const [pop, setPop] = useState<{ u: Uye; y: number } | null>(null)
+  const ada = (l: Uye[]) => [...l].sort((a, b) => a.ad.localeCompare(b.ad, 'tr'))
+  const acikUye = uyeler.filter((u) => u.durum !== 'off' && !u.donduruldu)
+  // Birim kanalı: kaptanlar üstte, üyeler çalışma alanına göre. Genel kanallar: birim kaptanları tek grupta (renkleri birimi gösterir).
+  const kBirim = kanalGorenleri(k)?.length === 1 && kanalGorenleri(k)![0] !== 'kaptanlar' ? (kanalGorenleri(k)![0] as BirimId) : undefined
+  const alanlar = kBirim ? (veri.alanlar ?? ALT_SISTEMLER)[kBirim] ?? [] : []
+  const SIRA_B: string[] = ['kompozit', 'mekanik', 'elektronik', 'sosyal']
+  const rolGrup = (r: RolTanim) => ada(acikUye.filter((u) => grupRolu(u)?.id === r.id))
+  const ayriRoller = roller().filter((r) => r.ayri)
+  const kaptanRolu = (r: RolTanim) => r.oto?.rol === 'kaptan'
+  const birimKaptanlari: [string, string, string | undefined, Uye[]] = ['Birim Kaptanları', '', undefined, acikUye.filter((u) => u.rol === 'kaptan').sort((a, b) => SIRA_B.indexOf(a.birim) - SIRA_B.indexOf(b.birim) || a.ad.localeCompare(b.ad, 'tr'))]
+  const gruplar: [string, string, string | undefined, Uye[]][] = kBirim
+    ? [
+        ...ayriRoller.filter((r) => r.oto?.rol === 'ana').map((r): [string, string, string | undefined, Uye[]] => [r.ad, r.renk, r.emoji, rolGrup(r)]),
+        birimKaptanlari,
+        ...alanlar.map((a): [string, string, string | undefined, Uye[]] => [a, birim(kBirim).renk, undefined, ada(acikUye.filter((u) => u.rol === 'uye' && u.birim === kBirim && u.etiketler.find((e) => alanlar.includes(e)) === a))]),
+        ['Diğer', '#8E8E93', undefined, ada(acikUye.filter((u) => u.rol === 'uye' && !(u.rol === 'uye' && u.birim === kBirim && u.etiketler.some((e) => alanlar.includes(e)))))],
+      ]
+    : [
+        ...ayriRoller.filter((r) => !kaptanRolu(r) && r.oto?.rol !== 'uye').map((r): [string, string, string | undefined, Uye[]] => [r.ad, r.renk, r.emoji, rolGrup(r)]),
+        birimKaptanlari,
+        ...ayriRoller.filter((r) => r.oto?.rol === 'uye').map((r): [string, string, string | undefined, Uye[]] => [r.ad, r.renk, r.emoji, rolGrup(r)]),
+        ['Çevrimiçi', '#2EB65E', undefined, ada(acikUye.filter((u) => !grupRolu(u)))],
+      ]
+  gruplar.push(
+
+    ['Çevrim dışı', '#8E8E93', undefined, ada(uyeler.filter((u) => u.durum === 'off' || u.donduruldu))],
+  )
+  const grup = (b: string, renk: string, emoji: string | undefined, l: Uye[]) => l.length > 0 && (
+    <div key={b}>
+      <div className="uye-grup">{emoji ? <span className="ug-emoji">{emoji}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{b} — {l.length}</div>
+      {l.map((u) => (
+        <button key={u.id} className={`oge uye-satir ${pop?.u.id === u.id ? 'secili' : ''}`} style={{ opacity: u.durum === 'off' || u.donduruldu ? 0.42 : 1 }} onClick={(e) => setPop(pop?.u.id === u.id ? null : { u, y: e.currentTarget.getBoundingClientRect().top })}>
+          <Av u={u} s={32} durum kenar="var(--panel2)" /><div style={{ minWidth: 0 }}><div className="us-ad" style={{ color: yazarRenk(u) }}>{u.ad}</div>{u.donduruldu ? <div className="etk" style={{ fontSize: 11 }}>Hesap dondurulmuş</div> : u.uygulama && u.durum !== 'off' && <div className="etk us-alt">{u.uygulama}{u.proje ? ` · ${u.proje}` : ''}</div>}</div>
+        </button>
+      ))}
+    </div>
+  )
+  return (
+    <>
+      <KanalUst id={kanalId}>
+        <KanalAraclari kanalId={kanalId} kanalAd={k.ad} mesajlar={mesajlar} uyeAcik={uyeAcik} uyeDegis={uyeDegis} />
+      </KanalUst>
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <div className="icerik" style={{ paddingBottom: 8 }}>
+            {mesajlar.length === 0 && <div className="bos">Henüz mesaj yok. İlk mesajı sen yaz.</div>}
+            {mesajlar.map((m) => {
+              const g = m.zaman.slice(0, 10); const ayr = g !== sonGun; sonGun = g
+              const u = s.uye(m.yazar)
+              const bekliyor = !!m.zamanli && m.zamanli > simdi
+              return (
+                <div key={m.id}>
+                  {ayr && <div className="ayrac"><i />{tr.goreli(g) === 'bugün' || tr.goreli(g) === 'dün' ? tr.goreli(g) : tr.uzun(g)}<i /></div>}
+                  <div id={`m-${m.id}`} className={`mesaj ${beniEtiketliyor(m.metin, ben!) ? 'sana' : ''} ${bekliyor ? 'zamanli' : ''} ${menu?.m.id === m.id || secici?.id === m.id ? 'aktif' : ''}`} onContextMenu={(e) => { if (bekliyor) return; e.preventDefault(); setMenu({ m, x: e.clientX, y: e.clientY }) }}>
+                    {m.yazar === 'alfaeta' ? <BotAv /> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      {m.yazar === 'alfaeta'
+                        ? <div><b>AlfaEta</b><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
+                        : <div><b style={{ color: u ? yazarRenk(u) : undefined }}>{u?.ad}</b><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>}
+                      {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
+                      {m.metin && <div className="metin"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}
+                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
+                      {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
+                      {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}
+                      {m.dogumGunu && <DogumKarti id={m.dogumGunu} tepki={m.tepki ?? 0} kisiTik={setKart} />}
+                      {!m.dogumGunu && <Tepkiler m={m} emojiler={emojiler} ekle={(x, y) => setSecici({ id: m.id, x: x + 360, y })} />}
+                    </div>
+                    {!bekliyor && <MesajArac m={m} emojiler={emojiler} secici={(x, y) => setSecici({ id: m.id, x, y })} menu={(x, y) => setMenu({ m, x, y })} />}
+                  </div>
+                </div>
+              )
+            })}
+            <div ref={alt} />
+          </div>
+          <div style={{ padding: '0 26px 18px' }}>
+            {ek && <div style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}><EkKart e={ek} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEk(undefined)}><I n="x" s={12} /></button></div>}
+            {!kanalIzin(k, ben, 'yaz') ? <div className="yazma kilitli"><I n="lock" s={15} /><span className="etk" style={{ flex: 1, padding: '9px 0' }}>Bu kanala mesaj gönderme iznin yok, sadece okuyabilirsin.</span></div> : <div className="yazma">
+              {kayit ? <SesKayit iptal={() => setKayit(false)} bitti={(sure, sesVeri, sesDalga) => { ekle({ ses: sure, sesVeri, sesDalga }); setKayit(false) }} /> : <>
+                <ArtiMenu kanalId={kanalId} metin={metin} setMetin={setMetin} setEk={setEk} sesBasla={() => setKayit(true)} />
+                <EtiketGirdi deger={metin} degis={setMetin} gonder={gonder} uyeler={uyeler} emojiler={emojiler} girdiRef={girdi} yer={`#${k.ad} kanalına yaz · @ ile etiketle`} />
+                <button className="ikon-btn" data-ipucu="Emoji" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSecici({ id: 'yaz', x: r.right, y: r.top - 430 }) }}><I n="smile-plus" s={18} /></button>
+                <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton)' : undefined }}><I n="send" s={17} /></button>
+              </>}
+            </div>}
+          </div>
+        </div>
+        {uyeAcik && <div className="uye-panel">
+          {gruplar.map(([b, r, e, l]) => grup(b, r, e, l))}
+        </div>}
+        {pop && uyeAcik && <ProfilPopover u={pop.u} y={pop.y} kanalId={kanalId} kapat={() => setPop(null)} tamKart={setKart} />}
+      </div>
+      {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
+      {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} />}
+      {secici && <SeciciKatman x={secici.x} y={secici.y} emojiler={emojiler} kapat={() => setSecici(null)} sec={(e) => {
+        if (secici.id === 'yaz') { const ek2 = e.startsWith(':') ? `${e} ` : e; setMetin((x) => x + (x && !x.endsWith(' ') && e.startsWith(':') ? ' ' : '') + ek2); setTimeout(() => girdi.current?.focus(), 0) } else tepki(secici.id, e)
+      }} />}
+    </>
+  )
+}
+
+function BotAv() {
+  return <span className="av bot-av" style={{ width: 36, height: 36 }}><img src="/logo-k.png" alt="" /></span>
+}
+
+// AlfaEta botunun doğum günü kartı (genel kanalda, o gün sabah 09.00'da)
+function DogumKarti({ id, tepki, kisiTik }: { id: string; tepki: number; kisiTik: (u: Uye) => void }) {
+  const s = useS()
+  const u = s.uye(id)
+  const [kutladim, setKutladim] = useState(false)
+  if (!u) return null
+  const ilk = u.ad.split(' ')[0]
+  const alt = [u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, ...u.etiketler.slice(0, 1)].join(' · ')
+  return (
+    <div className="dogum-kart">
+      <div className="dogum-gorsel"><img src="/dogumgunu.webp" alt="" /></div>
+      <div className="dogum-alt">
+        <button className="dogum-av" onClick={() => kisiTik(u)}><Av u={u} s={58} /></button>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="dogum-baslik">İyi ki doğdun, {ilk}! 🎉</div>
+          <div className="etk">{alt}</div>
+        </div>
+        <button className={`btn ${kutladim ? '' : 'ince'}`} onClick={() => { setKutladim(!kutladim); if (!kutladim) s.tost(`${ilk}'ın doğum gününü kutladın 🎂`) }}>
+          🎉 Kutla <span style={{ opacity: 0.75 }}>{tepki + (kutladim ? 1 : 0)}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Kanal başlığındaki araçlar (Discord gibi): bildirim ayarı, sabitlenmiş mesajlar, üye listesi, kanalda ara
+export function mesajaGit(id: string) {
+  const el = document.getElementById(`m-${id}`)
+  if (!el) return
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el.classList.remove('parla'); void el.offsetWidth; el.classList.add('parla')
+}
+function KanalAraclari({ kanalId, kanalAd, mesajlar, uyeAcik, uyeDegis }: { kanalId: string; kanalAd: string; mesajlar: Mesaj[]; uyeAcik: boolean; uyeDegis: () => void }) {
+  const s = useS()
+  const [acik, setAcik] = useState<'' | 'bildirim' | 'sabit' | 'ara'>('')
+  const kt = useKanalTercih()
+  const [q, setQ] = useState('')
+  const kutu = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!acik) return
+    const f = (e: MouseEvent) => { if (!kutu.current?.contains(e.target as Node)) setAcik('') }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAcik('') }
+    document.addEventListener('mousedown', f); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', f); document.removeEventListener('keydown', esc) }
+  }, [acik])
+  const ayar = kt.tercih(kanalId)
+  const sessiz = sessizMi(ayar)
+  const sabitler = mesajlar.filter((m) => m.sabit).reverse()
+  const sonuc = q.trim().length < 2 ? [] : mesajlar.filter((m) => m.metin.toLocaleLowerCase('tr').includes(q.trim().toLocaleLowerCase('tr'))).reverse()
+  const sabitKaldir = (id: string) => s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.map((m) => (m.id === id ? { ...m, sabit: false } : m)) }))
+  const vurgula = (t: string) => {
+    const a = q.trim()
+    if (acik !== 'ara' || a.length < 2) return t
+    const i = t.toLocaleLowerCase('tr').indexOf(a.toLocaleLowerCase('tr'))
+    return i < 0 ? t : <>{t.slice(0, i)}<mark className="arac-mark">{t.slice(i, i + a.length)}</mark>{t.slice(i + a.length)}</>
+  }
+  const satir = (m: Mesaj, sag?: ReactNode) => {
+    const u = s.uye(m.yazar)
+    return (
+      <div key={m.id} className="arac-mesaj" onClick={() => { setAcik(''); mesajaGit(m.id) }}>
+        {m.yazar === 'alfaeta' ? <BotAv /> : <Av u={u} s={30} />}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div><b style={{ color: m.yazar === 'alfaeta' ? undefined : yazarRenk(u), fontSize: 13 }}>{m.yazar === 'alfaeta' ? 'AlfaEta' : u?.ad}</b><span className="etk" style={{ marginLeft: 6, fontSize: 11.5 }}>{m.zaman.slice(8, 10)}.{m.zaman.slice(5, 7)} {m.zaman.slice(11, 16)}</span></div>
+          <div className="arac-metin">{vurgula(m.metin || (m.ek ? `📎 ${m.ek.ad}` : ''))}</div>
+        </div>
+        {sag}
+      </div>
+    )
+  }
+  const BIL: [BildirimSecim, string, string][] = [
+    ['hepsi', 'Tüm mesajlar', 'Kanala yazılan her mesajda bildirim gelir'],
+    ['etiket', 'Sadece @etiketler', 'Seni, rolünü ya da @herkes\'i etiketleyince'],
+    ['hic', 'Hiçbiri', 'Bu kanaldan bildirim gelmez'],
+  ]
+  return (
+    <div ref={kutu} className="kanal-arac">
+      <div style={{ position: 'relative' }}>
+        <button className={`ikon-btn ${acik === 'bildirim' ? 'secili' : ''}`} data-ipucu={acik ? undefined : 'Bildirim ayarları'} onClick={() => setAcik(acik === 'bildirim' ? '' : 'bildirim')}>
+          <I n={sessiz || ayar.secim === 'hic' ? 'bell-off' : 'bell'} s={19} />
+        </button>
+        {acik === 'bildirim' && (
+          <div className="acilir arac-pop" style={{ width: 290 }}>
+            <div className="arac-baslik">#{kanalAd} bildirimleri</div>
+            <button className="oge" onClick={() => kt.ayarla(kanalId, { sessizBitis: sessiz ? undefined : -1 })}>
+              <I n="bell-off" s={16} /><div style={{ flex: 1, textAlign: 'left' }}><div>Kanalı sessize al</div><div className="etk" style={{ fontSize: 11.5 }}>{sessiz ? sessizYazi(ayar) : 'Okunmamış işareti de görünmez'}</div></div>
+              <span className={`anahtar ${sessiz ? 'acik' : ''}`}><i /></span>
+            </button>
+            <div className="arac-ayrac" />
+            {BIL.map(([id, ad, acik2]) => (
+              <button key={id} className="oge" style={{ opacity: sessiz ? 0.45 : 1 }} disabled={sessiz} onClick={() => kt.ayarla(kanalId, { secim: id })}>
+                <span className={`radyo ${ayar.secim === id ? 'secili' : ''}`} />
+                <div style={{ flex: 1, textAlign: 'left' }}><div>{ad}</div><div className="etk" style={{ fontSize: 11.5 }}>{acik2}</div></div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div style={{ position: 'relative' }}>
+        <button className={`ikon-btn ${acik === 'sabit' ? 'secili' : ''}`} data-ipucu={acik ? undefined : 'Sabitlenmiş mesajlar'} onClick={() => setAcik(acik === 'sabit' ? '' : 'sabit')}>
+          <I n="pin" s={19} />{sabitler.length > 0 && <span className="arac-nokta" />}
+        </button>
+        {acik === 'sabit' && (
+          <div className="acilir arac-pop" style={{ width: 380 }}>
+            <div className="arac-baslik"><I n="pin" s={14} /> Sabitlenmiş mesajlar <span className="etk" style={{ marginLeft: 'auto', fontWeight: 500 }}>{sabitler.length}</span></div>
+            {sabitler.length === 0
+              ? <div className="bos" style={{ padding: '22px 10px' }}>Bu kanalda sabitlenmiş mesaj yok.<br />Kaptanlar mesaja sağ tıklayıp sabitleyebilir.</div>
+              : sabitler.map((m) => satir(m, s.kaptan && <button className="ikon-btn" style={{ width: 26, height: 26 }} title="Sabitlemeyi kaldır" onClick={(e) => { e.stopPropagation(); sabitKaldir(m.id); s.tost('Sabitleme kaldırıldı') }}><I n="x" s={13} /></button>))}
+          </div>
+        )}
+      </div>
+      <button className={`ikon-btn ${uyeAcik ? 'aktif' : ''}`} data-ipucu={uyeAcik ? 'Üye listesini gizle' : 'Üye listesini göster'} onClick={uyeDegis}><I n="users" s={19} /></button>
+      <div style={{ position: 'relative' }}>
+        <div className={`arac-ara ${q ? 'dolu' : ''}`}>
+          <input value={q} placeholder={`#${kanalAd} içinde ara`} onChange={(e) => { setQ(e.target.value); setAcik('ara') }} onFocus={() => q && setAcik('ara')} />
+          {q ? <button onClick={() => { setQ(''); setAcik('') }}><I n="x" s={14} /></button> : <I n="search" s={15} />}
+        </div>
+        {acik === 'ara' && q.trim().length >= 2 && (
+          <div className="acilir arac-pop" style={{ width: 380, right: 0 }}>
+            <div className="arac-baslik">{sonuc.length ? `${sonuc.length} sonuç` : 'Sonuç yok'}</div>
+            {sonuc.slice(0, 8).map((m) => satir(m))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

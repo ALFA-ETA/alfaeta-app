@@ -1,0 +1,181 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AKTIF_SEZON, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
+import { rollerAyarla } from './roller'
+import { kanalGorur, kanalListesi } from './hesap'
+import { ceviri, type Dil } from './i18n'
+
+export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
+
+export interface Ayarlar {
+  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; yanGizli?: boolean
+  bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
+  uygulamaDurumu: boolean; projeGoster: boolean
+}
+const VARSAYILAN_AYAR: Ayarlar = {
+  tema: 'acik', ton: '#E8474F', yazi: 'normal', yan: 'sol', renkliYan: true, dil: 'tr',
+  bildirim: { duyuru: true, gorev: true, toplanti: true, mesaj: false, ses: true }, uygulamaDurumu: true, projeGoster: false,
+}
+
+interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
+const ANAHTAR = 'alfaeta-demo'
+const SURUM = 8
+
+/** Eski kayıtta hiç olmayan zorunlu liste alanlarını boş liste yapar; var olan veriye dokunmaz */
+function eksikTamamla(v: DemoVeri): DemoVeri {
+  const t = { ...v } as unknown as Record<string, unknown>
+  // Sadece zorunlu listeler; isteğe bağlı olanlar (kanallar, roller, ttr…) yoksa uygulama kendi varsayılanını kullanır
+  const zorunlu: (keyof DemoVeri)[] = ['uyeler', 'gorevler', 'raporlar', 'etkinlikler', 'duyurular', 'mesajlar', 'testler', 'dosyalar', 'sezonlar', 'galeri', 'kurallarOkuyan', 'kayitlar', 'emojiler', 'davetler']
+  for (const a of zorunlu) if (t[a] === undefined) t[a] = []
+  if (t.yoklama === undefined) t.yoklama = {}
+  // 03.12.2026: malzeme listesi sonradan geldi; örnek verili demoya örnek malzemeler eklenir
+  if (t.malzemeler === undefined) t.malzemeler = v.uyeler.some((u) => u.id === 'yusuf') ? malzemeOrnek() : []
+  return t as unknown as DemoVeri
+}
+
+/** Silme süresi (14 gün) dolan hesapları ve onaydaki verilerini (mesaj, rapor, yoklama, dosya) kalıcı siler */
+export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
+  const d = new Date()
+  const bugun = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const giden = new Set(v.uyeler.filter((u) => u.silinecek && u.silinecek <= bugun).map((u) => u.id))
+  if (!giden.size) return v
+  const kal = (id: string) => !giden.has(id)
+  const yoklama = Object.fromEntries(Object.entries(v.yoklama).map(([e, l]) => [e, l.filter(kal)]))
+  const yoklamaDetay = v.yoklamaDetay && Object.fromEntries(Object.entries(v.yoklamaDetay).map(([e, m]) => [e, Object.fromEntries(Object.entries(m).filter(([id]) => kal(id)))]))
+  const mesajlar = v.mesajlar.filter((m) => kal(m.yazar)).map((m) => ({
+    ...m,
+    ...(m.anket ? { anket: { ...m.anket, secenekler: m.anket.secenekler.map((o) => ({ ...o, oy: o.oy.filter(kal) })) } } : {}),
+    ...(m.tepkiler ? { tepkiler: Object.fromEntries(Object.entries(m.tepkiler).map(([e, l]) => [e, l.filter(kal)]).filter(([, l]) => l.length)) } : {}),
+  }))
+  return {
+    ...v,
+    uyeler: v.uyeler.filter((u) => kal(u.id)),
+    mesajlar,
+    raporlar: v.raporlar.filter((r) => kal(r.uye)),
+    dosyalar: v.dosyalar.filter((f) => kal(f.yukleyen)),
+    yoklama,
+    ...(yoklamaDetay ? { yoklamaDetay } : {}),
+    duyurular: v.duyurular.map((x) => ({ ...x, gordum: x.gordum.filter(kal) })),
+    kurallarOkuyan: v.kurallarOkuyan.filter(kal),
+    ...(v.roller ? { roller: v.roller.map((r) => (r.uyeler ? { ...r, uyeler: r.uyeler.filter(kal) } : r)) } : {}),
+  }
+}
+
+function yukle(): Kayit {
+  try {
+    const s = localStorage.getItem(ANAHTAR)
+    if (s) {
+      const k = JSON.parse(s) as Kayit
+      // Eksik alanlar boş değerle tamamlanır (eski kayıtta olmayan yeni alanlar yüzünden sayfa bozulmasın), mevcut veri korunur
+      if (k.surum === SURUM) return { ...k, veri: suresiDolanlariSil(eksikTamamla(k.veri)), okunanKanal: k.okunanKanal ?? {}, turGoruldu: k.turGoruldu ?? [], ayar: { ...VARSAYILAN_AYAR, ...k.ayar } }
+      // Veri yapısı değişmiş eski demo: eski veri silinmez, yedek anahtara taşınır; kişisel ayarlar korunur
+      try { localStorage.setItem(`${ANAHTAR}-yedek-${k.surum ?? 'eski'}`, s) } catch { /* yer yok */ }
+      return { ayar: { ...VARSAYILAN_AYAR, ...k.ayar }, veri: demoVeri(), oturum: k.oturum ?? null, turGoruldu: k.turGoruldu ?? [], okunanKanal: {}, surum: SURUM }
+    }
+  } catch { /* boş */ }
+  return { ayar: VARSAYILAN_AYAR, veri: demoVeri(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM }
+}
+
+interface Tost { id: number; metin: string }
+
+interface Durum {
+  ayar: Ayarlar; ayarla: (p: Partial<Ayarlar>) => void
+  veri: DemoVeri; guncelle: (f: (v: DemoVeri) => DemoVeri) => void
+  ben: Uye | null; girisYap: (id: string) => void; cikisYap: () => void
+  kaptan: boolean; ana: boolean; kapsam: BirimId[]
+  konum: Konum; git: (k: Konum) => void
+  sezon: string; sezonSec: (s: string) => void
+  t: (s: string) => string
+  tost: (m: string) => void; tostlar: Tost[]
+  katman: string | null; katmanAc: (k: string | null) => void
+  turGoruldu: string[]; turBitir: (id: string) => void; turYeniden: () => void; turTekrar: (anahtar: string) => void
+  okunanKanal: Record<string, number>; kanalOku: (id: string) => void
+  uye: (id: string) => Uye | undefined
+  kanalGorunur: (id: string) => boolean
+  sifirla: () => void
+  sifirdanBasla: () => void
+  kaydet: (tur: KayitTur, metin: string, detay?: string) => void
+  durumSec: (d: Uye['durum']) => void
+  koyuMu: boolean
+}
+
+const Baglam = createContext<Durum | null>(null)
+export const useS = () => useContext(Baglam)!
+
+export function Saglayici({ children }: { children: ReactNode }) {
+  const ilk = useRef(yukle()).current
+  const [ayar, setAyar] = useState(ilk.ayar)
+  const [veri, setVeri] = useState(ilk.veri)
+  const [oturum, setOturum] = useState(ilk.oturum)
+  const [turGoruldu, setTur] = useState(ilk.turGoruldu)
+  const [okunanKanal, setOkunan] = useState(ilk.okunanKanal)
+  const [konum, setKonum] = useState<Konum>({ sayfa: 'bugun' })
+  const [sezon, setSezon] = useState(AKTIF_SEZON)
+  const [tostlar, setTostlar] = useState<Tost[]>([])
+  const [katman, katmanAc] = useState<string | null>(null)
+  const [sistemKoyu, setSistemKoyu] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+
+  useEffect(() => {
+    const m = matchMedia('(prefers-color-scheme: dark)')
+    const f = () => setSistemKoyu(m.matches)
+    m.addEventListener('change', f); return () => m.removeEventListener('change', f)
+  }, [])
+
+  useEffect(() => {
+    try { localStorage.setItem(ANAHTAR, JSON.stringify({ ayar, veri, oturum, turGoruldu, okunanKanal, surum: SURUM })) } catch { /* boş */ }
+  }, [ayar, veri, oturum, turGoruldu, okunanKanal])
+
+  const koyuMu = ayar.tema === 'koyu' || (ayar.tema === 'sistem' && sistemKoyu)
+  useEffect(() => {
+    const r = document.documentElement
+    r.dataset.tema = koyuMu ? 'koyu' : 'acik'
+    r.dataset.renkli = ayar.renkliYan ? 'evet' : 'hayir'
+    r.dataset.mac = /Mac/.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window ? 'evet' : 'hayir'
+    r.dataset.win = /Windows/.test(navigator.userAgent) ? 'evet' : 'hayir'
+    r.style.setProperty('--ton', ayar.ton)
+    r.lang = ayar.dil
+  }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil])
+
+  const tost = useCallback((metin: string) => {
+    const id = Date.now() + Math.random()
+    setTostlar((l) => [...l, { id, metin }])
+    setTimeout(() => setTostlar((l) => l.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  rollerAyarla(veri.roller, veri.alanlar)
+  const ben = veri.uyeler.find((u) => u.id === oturum) ?? null
+  const kaptan = !!ben && ben.rol !== 'uye'
+  const ana = ben?.rol === 'ana'
+  const kapsam: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ben ? [ben.birim] : []
+
+  const deger = useMemo<Durum>(() => ({
+    ayar, ayarla: (p) => setAyar((a) => ({ ...a, ...p })),
+    veri, guncelle: (f) => setVeri((v) => f(v)),
+    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) }, cikisYap: () => { setOturum(null); katmanAc(null) },
+    kaptan, ana, kapsam,
+    konum, git: (k) => { setKonum(k); if (k.sayfa === 'kanal' && k.kanal) setOkunan((o) => ({ ...o, [k.kanal!]: Date.now() })) },
+    sezon, sezonSec: (s) => { setSezon(s); setKonum(s === AKTIF_SEZON ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
+    t: ceviri(ayar.dil),
+    tost, tostlar, katman, katmanAc,
+    turGoruldu, turBitir: (id) => setTur((l) => [...new Set([...l, id])]), turYeniden: () => { setTur((l) => l.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))); katmanAc(null); setKonum({ sayfa: 'bugun' }) },
+    turTekrar: (anahtar) => { setTur((l) => l.filter((x) => x !== anahtar)); katmanAc(null) },
+    okunanKanal, kanalOku: (id) => setOkunan((o) => ({ ...o, [id]: Date.now() })),
+    uye: (id) => veri.uyeler.find((u) => u.id === id),
+    kanalGorunur: (id) => {
+      const k = kanalListesi(veri).find((x) => x.id === id)
+      if (!k || !ben) return false
+      return kanalGorur(k, ben)
+    },
+    sifirla: () => { setVeri(demoVeri()); setTur([]); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
+    sifirdanBasla: () => { setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) },
+    koyuMu,
+    kaydet: (tur, metin, detay) => {
+      if (!oturum) return
+      const d = new Date(); const z = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      setVeri((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
+    },
+    durumSec: (d) => setVeri((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
+  }), [ayar, veri, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu])
+
+  return <Baglam.Provider value={deger}>{children}</Baglam.Provider>
+}

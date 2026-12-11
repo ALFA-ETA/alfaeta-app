@@ -1,0 +1,417 @@
+import { useEffect, useState } from 'react'
+import { birim, type Uye } from '../data/demo'
+import { useS, type Ayarlar } from '../store'
+import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { rolAdi } from '../Shell'
+import { UYGULAMALAR, UygulamaIkon } from '../profil'
+import { Banner, bannerTuru } from '../bannerlar'
+import { GTU_FAKULTELER } from '../data/gtu'
+import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
+
+type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
+const TONLAR = ['#E8474F', '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
+
+export default function AyarlarPenceresi() {
+  const s = useS()
+  const { katman, katmanAc, t } = s
+  const ilk = (katman?.split(':')[1] as Bolum) || 'profil'
+  const [bolum, setBolum] = useState<Bolum>(ilk)
+  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['hakkinda', t('Hakkında'), 'info']]
+  return (
+    <Pencere kapat={() => katmanAc(null)} genislik={820} style={{ padding: 0, display: 'flex', height: 600, overflow: 'hidden' }}>
+      <div style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
+        <div className="etk" style={{ fontWeight: 600, padding: '0 10px 8px' }}>{t('AYARLAR')}</div>
+        {menu.map(([k, a, ik]) => <button key={k} className={`oge ${bolum === k ? 'secili' : ''}`} onClick={() => setBolum(k)}><I n={ik} s={16} />{a}</button>)}
+      </div>
+      <div style={{ flex: 1, padding: '22px 28px', overflowY: 'auto' }}>
+        {bolum === 'profil' && <Profil />}
+        {bolum === 'gorunum' && <Gorunum />}
+        {bolum === 'bildirim' && <Bildirim />}
+        {bolum === 'hesap' && <Hesap />}
+        {bolum === 'etkinlik' && <Etkinlik />}
+        {bolum === 'hakkinda' && <Hakkinda />}
+      </div>
+    </Pencere>
+  )
+}
+
+function Profil() {
+  const s = useS()
+  const { ben, t } = s
+  const [bio, setBio] = useState(ben!.bio ?? '')
+  const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
+  const foto = (f?: File) => {
+    if (!f) return
+    const r = new FileReader()
+    r.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 256
+        const k = Math.min(img.width, img.height)
+        c.getContext('2d')!.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 256, 256)
+        guncelle({ foto: c.toDataURL('image/jpeg', 0.85) }); s.tost('Profil fotoğrafı güncellendi')
+      }
+      img.src = r.result as string
+    }
+    r.readAsDataURL(f)
+  }
+  return (
+    <>
+      <h2>{t('Profilim')}</h2>
+      <div className="etk" style={{ marginBottom: 18 }}>Ekip arkadaşların seni böyle görür.</div>
+      <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 18 }}>
+        <label style={{ position: 'relative', cursor: 'pointer' }} title="Fotoğraf değiştir">
+          <Av u={ben!} s={84} />
+          <span style={{ position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, borderRadius: 99, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', border: '3px solid var(--panel)' }}><I n="camera" s={13} /></span>
+          <input type="file" accept="image/*" hidden onChange={(e) => { foto(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>{ben!.ad}</div>
+          <div className="etk" style={{ marginBottom: 6 }}>{rolAdi(ben!)}</div>
+          <div className="etiket-satir">{ben!.birim !== 'genel' && <BirimRozet b={ben!.birim} />}<KidemRozet u={ben!} /></div>
+          {ben!.foto && <button className="etk" style={{ marginTop: 6 }} onClick={() => guncelle({ foto: undefined })}>Fotoğrafı kaldır</button>}
+        </div>
+      </div>
+      <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Takımda ne yapıyorsun, neyle ilgileniyorsun?" /></div>
+      <div className="form-satir"><label>Okuduğun bölüm</label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Secici<string> genislik={230} yer="Fakülte seç" deger={ben!.okul?.fakulte} degis={(f) => { const d = GTU_FAKULTELER.find((x) => x.ad === f)!; guncelle({ okul: { fakulte: f, bolum: d.bolumler.includes(ben!.okul?.bolum ?? '') ? ben!.okul!.bolum : '' } }) }} secenekler={GTU_FAKULTELER.map((x) => ({ id: x.ad, ad: x.ad }))} />
+          <Secici<string> genislik={260} disabled={!ben!.okul?.fakulte} yer={ben!.okul?.fakulte ? 'Bölüm seç' : 'Önce fakülteyi seç'} deger={ben!.okul?.bolum || undefined} degis={(b) => { guncelle({ okul: { fakulte: ben!.okul!.fakulte, bolum: b } }); s.tost('Bölümün profiline eklendi') }} secenekler={(GTU_FAKULTELER.find((x) => x.ad === ben!.okul?.fakulte)?.bolumler ?? []).map((b) => ({ id: b, ad: b }))} />
+          {ben!.okul && <button className="etk" onClick={() => guncelle({ okul: undefined })}>Kaldır</button>}
+        </div>
+        <div className="etk" style={{ marginTop: 6, fontSize: 12 }}>Gebze Teknik Üniversitesi lisans bölümleri. Profil kartında görünür.</div>
+      </div>
+      <div className="form-satir"><label>Alanlarım</label><div className="etiket-satir">{ben!.etiketler.map((e) => <Rozet key={e} c={birim(ben!.birim).renk}>{e}</Rozet>)}<span className="etk">Alanlarını kaptanın düzenler.</span></div></div>
+    </>
+  )
+}
+
+function Gorunum() {
+  const { ayar, ayarla, t } = useS()
+  const tema: [Ayarlar['tema'], string, string, string][] = [['acik', t('Açık'), '#f4f1ee', '#fff'], ['koyu', t('Koyu'), '#141416', '#1c1c20'], ['sistem', t('Sistem'), 'linear-gradient(90deg,#f4f1ee 50%,#141416 50%)', 'linear-gradient(90deg,#fff 50%,#1c1c20 50%)']]
+  const baslik = (a: string, b?: string) => <div style={{ margin: '18px 0 8px' }}><div className="form-baslik">{a}</div>{b && <div className="etk">{b}</div>}</div>
+  return (
+    <>
+      <h2>{t('Görünüm')}</h2>
+      {baslik(t('Tema'))}
+      <div style={{ display: 'flex', gap: 10 }}>
+        {tema.map(([k, a, z, p]) => (
+          <button key={k} className={`tema-kart ${ayar.tema === k ? 'secili' : ''}`} onClick={() => ayarla({ tema: k })}>
+            <div style={{ height: 62, borderRadius: 8, background: z, padding: 7, display: 'flex', gap: 5 }}><div style={{ width: 22, borderRadius: 4, background: 'rgba(128,128,128,.25)' }} /><div style={{ flex: 1, borderRadius: 5, background: p, boxShadow: '0 1px 2px rgba(0,0,0,.1)' }} /></div>
+            <div style={{ marginTop: 6, fontWeight: 550, fontSize: 13 }}>{a}</div>
+          </button>
+        ))}
+      </div>
+      {baslik(t('Vurgu rengi'), 'Arka plan, seçili öğeler ve butonlar bu renge döner.')}
+      <div style={{ display: 'flex', gap: 8 }}>
+        {TONLAR.map((c) => <button key={c} className="renk-nokta" style={{ background: c, boxShadow: ayar.ton === c ? `0 0 0 3px var(--panel), 0 0 0 5px ${c}` : undefined }} onClick={() => ayarla({ ton: c })}>{ayar.ton === c && <I n="check" s={14} c="#fff" />}</button>)}
+      </div>
+      <div className="satir" style={{ marginTop: 14 }}><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Renkli arka plan')}</b><div className="etk">Kapalıyken arka plan gri olur.</div></div><Anahtar acik={ayar.renkliYan} degis={(v) => ayarla({ renkliYan: v })} /></div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Yazı boyutu')}</b></div><Sekme secenek={[['kucuk', t('Küçük')], ['normal', t('Normal')], ['buyuk', t('Büyük')]]} deger={ayar.yazi} degis={(v) => ayarla({ yazi: v })} /></div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Kenar çubuğu konumu')}</b><div className="etk">Menüyü sağda kullanmak isteyenler için.</div></div><Sekme secenek={[['sol', t('Sol')], ['sag', t('Sağ')]]} deger={ayar.yan} degis={(v) => ayarla({ yan: v })} /></div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}><I n="languages" s={14} /> {t('Dil')}</b><div className="etk">Mesajlar ve raporlar çevrilmez.</div></div><Sekme secenek={[['tr', 'Türkçe'], ['en', 'English']]} deger={ayar.dil} degis={(v) => ayarla({ dil: v })} /></div>
+    </>
+  )
+}
+
+function Bildirim() {
+  const { ayar, ayarla, t } = useS()
+  const b = ayar.bildirim
+  const l: [keyof typeof b, string, string][] = [
+    ['duyuru', 'Duyurular', 'Kaptanlar yeni duyuru yazınca'], ['gorev', 'Görevler', 'Sana görev verilince ve son güne bir gün kala'],
+    ['toplanti', 'Toplantı ve çalışmalar', 'Planlanınca, 15 dakika önce ve başlarken'], ['mesaj', 'Kanal mesajları', 'Sadece senden bahsedilince (@adın)'], ['ses', 'Bildirim sesi', 'Bildirim gelince kısa bir ses çalar'],
+  ]
+  return (
+    <>
+      <h2>{t('Bildirimler')}</h2>
+      <div className="etk" style={{ marginBottom: 12 }}>Bildirimler Mac'in bildirim merkezine düşer.</div>
+      {l.map(([k, a, alt]) => <div key={k} className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{a}</b><div className="etk">{alt}</div></div><Anahtar acik={b[k]} degis={(v) => ayarla({ bildirim: { ...b, [k]: v } })} /></div>)}
+    </>
+  )
+}
+
+/** Tarayıcıda çalışırken cihaz adı tahmini: [ad, işletim sistemi] */
+function tarayiciCihaz(): [string, string] {
+  const ua = navigator.userAgent
+  if (/Mac OS X/.test(ua)) return ['Mac', 'macOS']
+  if (/Windows/.test(ua)) return ['Windows bilgisayar', 'Windows']
+  if (/Android/.test(ua)) return ['Android cihaz', 'Android']
+  if (/iPhone|iPad/.test(ua)) return ['iPhone / iPad', 'iOS']
+  if (/Linux/.test(ua)) return ['Linux bilgisayar', 'Linux']
+  return ['Bu cihaz', 'Tarayıcı']
+}
+
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+const adGecerli = (ad: string) => {
+  const p = ad.trim().split(/\s+/)
+  if (p.length < 2) return 'Adını ve soyadını birlikte yaz.'
+  if (!p.every((x) => /^[\p{L}]{2,}$/u.test(x))) return 'Sadece harf kullan, her kelime en az 2 harf olsun.'
+  return ''
+}
+const buyukHarf = (ad: string) => ad.trim().split(/\s+/).map((x) => x.charAt(0).toLocaleUpperCase('tr') + x.slice(1).toLocaleLowerCase('tr')).join(' ')
+const sifreDogru = (mail: string, sifre: string) => { const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre) }
+
+function HesapSatir({ ad, deger, children }: { ad: string; deger: React.ReactNode; children?: React.ReactNode }) {
+  return <div className="hesap-satir"><div style={{ flex: 1, minWidth: 0 }}><div className="hs-ad">{ad}</div><div className="hs-deger">{deger}</div></div>{children}</div>
+}
+
+function Hesap() {
+  const s = useS()
+  const { ben, t } = s
+  const u = ben!
+  const mail = u.mail ?? ''
+  const [mailGor, setMailGor] = useState(false)
+  const [pencere, setPencere] = useState<'ad' | 'sifre' | 'dondur' | 'sil' | null>(null)
+  const [cihazlar, setCihazlar] = useState([
+    { id: 'bu', ad: tarayiciCihaz()[0], ik: 'laptop', alt: `${tarayiciCihaz()[1]} · Alfa Eta ${__SURUM__} · şu an`, bu: true },
+    { id: 'lab', ad: 'Atölye bilgisayarı', ik: 'monitor', alt: 'Windows 11 · 3 gün önce · Gebze' },
+    { id: 'ev', ad: 'Ev bilgisayarı', ik: 'monitor', alt: 'Ubuntu 24.04 · 2 hafta önce · Kocaeli' },
+  ])
+  // Bu cihazın gerçek adı: uygulamada işletim sisteminden (cihaz_bilgisi), tarayıcıda tarayıcı bilgisinden
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return
+    import('@tauri-apps/api/core').then(({ invoke }) => invoke<string>('cihaz_bilgisi')).then((b) => {
+      const [ad, ...alt] = b.split(' · ')
+      setCihazlar((l) => l.map((c) => (c.bu ? { ...c, ad, ik: /iMac|Mac mini|Mac Studio|Mac Pro|Windows|Linux|Ubuntu/i.test(b) && !/Book/i.test(b) ? 'monitor' : 'laptop', alt: `${alt.join(' · ') || ad} · Alfa Eta ${__SURUM__} · şu an` } : c)))
+    }).catch(() => {})
+  }, [])
+  const maske = mail.replace(/^([^@]{2})[^@]*/, (_, a) => `${a}${'•'.repeat(8)}`)
+  const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ...p } : x)) }))
+  const [g, a, y] = (u.dogum ?? '--').split('-').reverse()
+  const dogumAyarla = (gun?: string, ay?: string, yil?: string) => {
+    const [y0, a0, g0] = (u.dogum ?? '2005-01-01').split('-')
+    guncelle({ dogum: `${yil ?? y0}-${ay ?? a0}-${gun ?? g0}` })
+    s.tost('Doğum tarihin kaydedildi')
+  }
+  const kisiler = ['enes', 'cengiz', 'mustafa', 'yusuf'].map((id) => s.veri.uyeler.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
+  return (
+    <>
+      <h2>{t('Hesabım')}</h2>
+      <div className="hesap-kart">
+        <Banner tur={bannerTuru(u)} yukseklik={92} />
+        <div className="hk-ust"><Av u={u} s={72} durum kenar="var(--panel2)" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 750 }}>{u.ad}</div><div className="etk">{rolAdi(u)}</div></div></div>
+        <div className="hk-govde">
+          <HesapSatir ad="Ad Soyad" deger={u.ad}><button className="btn ince kucuk" onClick={() => setPencere('ad')}>Düzenle</button></HesapSatir>
+          <HesapSatir ad="Okul maili" deger={<>{mailGor ? mail : maske} <button className="giris-link" onClick={() => setMailGor(!mailGor)}>{mailGor ? 'Gizle' : 'Göster'}</button></>}><span className="etk" style={{ fontSize: 12 }}><I n="lock" s={12} /> Değiştirilemez</span></HesapSatir>
+          <HesapSatir ad="Şifre" deger="••••••••••"><button className="btn ince kucuk" onClick={() => setPencere('sifre')}>Şifreyi değiştir</button></HesapSatir>
+        </div>
+      </div>
+
+      <div className="form-baslik" style={{ margin: '22px 0 4px' }}>Kişisel bilgiler</div>
+      <div className="etk" style={{ marginBottom: 10 }}>Doğum gününde AlfaEta botu #genel kanalında seni kutlar. Doğum yılın kimseye gösterilmez.</div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <I n="cake" s={17} c="var(--soluk)" />
+        <Secici<string> genislik={84} yer="Gün" deger={g || undefined} degis={(v) => dogumAyarla(v)} secenekler={Array.from({ length: 31 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), ad: String(i + 1) }))} />
+        <Secici<string> genislik={130} yer="Ay" deger={a || undefined} degis={(v) => dogumAyarla(undefined, v)} secenekler={AYLAR.map((ad, i) => ({ id: String(i + 1).padStart(2, '0'), ad }))} />
+        <Secici<string> genislik={96} yer="Yıl" deger={y || undefined} degis={(v) => dogumAyarla(undefined, undefined, v)} secenekler={Array.from({ length: 16 }, (_, i) => ({ id: String(2010 - i), ad: String(2010 - i) }))} />
+      </div>
+
+      <div className="form-baslik" style={{ margin: '24px 0 8px' }}>Giriş yapılan cihazlar</div>
+      {cihazlar.map((c) => (
+        <div key={c.id} className="cihaz">
+          <span className="cihaz-ik"><I n={c.ik} s={18} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 600 }}>{c.ad}</b>{c.bu && <Rozet c="#2E9E5B">Bu cihaz</Rozet>}<div className="etk">{c.alt}</div></div>
+          {!c.bu && <button className="btn kirmizi kucuk" onClick={() => { setCihazlar(cihazlar.filter((x) => x.id !== c.id)); s.tost(`${c.ad} oturumu kapatıldı`) }}><I n="log-out" s={13} /> Çıkış yap</button>}
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        {cihazlar.length > 1 && <button className="btn ince" onClick={() => { setCihazlar(cihazlar.filter((x) => x.bu)); s.tost('Diğer tüm cihazlardan çıkış yapıldı') }}><I n="log-out" s={14} /> Diğer cihazlardan çıkış yap</button>}
+        <button className="btn ince" onClick={() => s.cikisYap()}><I n="log-out" s={14} /> {t('Çıkış yap')}</button>
+      </div>
+
+      <div className="form-baslik" style={{ margin: '26px 0 4px' }}>Hesabı kapatma</div>
+      <div className="etk" style={{ marginBottom: 10 }}>Hesabını geçici olarak dondurabilir ya da kalıcı olarak silebilirsin.</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn kirmizi" onClick={() => setPencere('dondur')}>Hesabını devre dışı bırak</button>
+        <button className="btn kirmizi-cizgi" onClick={() => setPencere('sil')}>Hesabı sil</button>
+      </div>
+
+      <div className="blok" style={{ marginTop: 26, background: 'color-mix(in srgb, #E5A11B 9%, var(--panel))' }}>
+        <h3><I n="sparkles" s={15} c="#E5A11B" /> Demo araçları</h3>
+        <div className="etk" style={{ marginBottom: 10 }}>Farklı kişilerin gözünden bakmak için hızlıca geç.</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {kisiler.map((x) => (
+            <button key={x.id} className="agac-kart" style={{ ['--c' as string]: 'var(--ton)', borderColor: x.id === u.id ? 'var(--ton)' : undefined }} onClick={() => { s.katmanAc(null); s.girisYap(x.id) }}>
+              <Av u={x} s={26} /><div style={{ minWidth: 0 }}><b>{x.ad.split(' ')[0]}</b><div className="etk">{x.rol === 'uye' ? 'Üye' : rolAdi(x)}</div></div>
+            </button>
+          ))}
+        </div>
+        <button className="btn ince kucuk" style={{ marginTop: 10 }} onClick={() => s.sifirla()}><I n="rotate" s={13} /> Demo verisini sıfırla</button>
+      </div>
+
+      {pencere === 'ad' && <AdPenceresi kapat={() => setPencere(null)} />}
+      {pencere === 'sifre' && <SifrePenceresi mail={mail} kapat={() => setPencere(null)} />}
+      {pencere === 'dondur' && <DondurPenceresi kapat={() => setPencere(null)} />}
+      {pencere === 'sil' && <SilPenceresi mail={mail} kapat={() => setPencere(null)} />}
+    </>
+  )
+}
+
+function AdPenceresi({ kapat }: { kapat: () => void }) {
+  const s = useS()
+  const u = s.ben!
+  const [ad, setAd] = useState(u.ad)
+  const [hata, setHata] = useState('')
+  const kaydet = () => {
+    const h = adGecerli(ad); if (h) return setHata(h)
+    const yeni = buyukHarf(ad)
+    if (yeni !== u.ad) {
+      s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ad: yeni } : x)) }))
+      s.kaydet('hesap', 'adını değiştirdi', `${u.ad} → ${yeni}`)
+      s.tost('Adın güncellendi')
+    }
+    kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={440}>
+      <h2>Adını değiştir</h2>
+      <div className="form-satir" style={{ marginTop: 12 }}><label>Ad Soyad</label><input className="alan" autoFocus value={ad} onChange={(e) => { setAd(e.target.value); setHata('') }} onKeyDown={(e) => e.key === 'Enter' && kaydet()} /></div>
+      <div className="not-kutu"><I n="info" s={14} /> Takımda herkes gerçek adını ve soyadını kullanır, takma ad yazma.</div>
+      {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 8 }}>{hata}</div>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Kaydet</button></div>
+    </Pencere>
+  )
+}
+
+function SifrePenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
+  const s = useS()
+  const [eski, setEski] = useState('')
+  const [yeni, setYeni] = useState('')
+  const [yeni2, setYeni2] = useState('')
+  const [hata, setHata] = useState('')
+  const kaydet = () => {
+    if (!sifreDogru(mail, eski)) return setHata('Mevcut şifren yanlış.')
+    if (!sifreUygun(yeni)) return setHata('Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli.')
+    if (yeni !== yeni2) return setHata('Yeni şifreler aynı değil.')
+    sifreKaydet(mail, yeni); s.tost('Şifren değişti'); kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={440}>
+      <h2>Şifreni değiştir</h2>
+      <div className="etk" style={{ marginBottom: 14 }}>Mevcut şifreni ve yeni şifreni gir. Şifreni unuttuysan çıkış yapıp “Şifremi unuttum”a tıkla.</div>
+      <div className="form-satir"><label>Mevcut şifre</label><SifreAlan deger={eski} degis={setEski} yer="Mevcut şifren" autoFocus enter={kaydet} /></div>
+      <div className="form-satir"><label>Yeni şifre</label><SifreAlan deger={yeni} degis={setYeni} yer="En az 8 karakter" enter={kaydet} /></div>
+      <div className="form-satir" style={{ marginBottom: 6 }}><label>Yeni şifre tekrar</label><SifreAlan deger={yeni2} degis={setYeni2} yer="Aynı şifreyi yaz" enter={kaydet} /></div>
+      <SifreKurallari sifre={yeni} />
+      {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 8 }}>{hata}</div>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Şifreyi değiştir</button></div>
+    </Pencere>
+  )
+}
+
+function DondurPenceresi({ kapat }: { kapat: () => void }) {
+  const s = useS()
+  const u = s.ben!
+  const dondur = () => {
+    s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, donduruldu: true, durum: 'off' } : x)) }))
+    s.kaydet('hesap', 'hesabını devre dışı bıraktı')
+    kapat(); s.katmanAc(null); s.cikisYap()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={460}>
+      <h2>Hesabını devre dışı bırak?</h2>
+      <ul className="madde">
+        <li>Profilin ekipte soluk ve “Hesap dondurulmuş” olarak görünür.</li>
+        <li>Sana bildirim gitmez, görev ve etiket bildirimleri durur.</li>
+        <li>Mesajların, raporların ve yoklama kayıtların olduğu gibi kalır.</li>
+        <li>Tekrar giriş yaptığında hesabın kendiliğinden açılır.</li>
+      </ul>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn kirmizi" onClick={dondur}>Devre dışı bırak</button></div>
+    </Pencere>
+  )
+}
+
+function SilPenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
+  const s = useS()
+  const u = s.ben!
+  const [ad, setAd] = useState('')
+  const [sifre, setSifre] = useState('')
+  const [hata, setHata] = useState('')
+  const ana = u.rol === 'ana'
+  const tarih = new Date(Date.now() + 14 * 864e5)
+  const tarihYaz = `${tarih.getDate()} ${AYLAR[tarih.getMonth()]} ${tarih.getFullYear()}`
+  const sil = () => {
+    if (ad.trim().toLocaleLowerCase('tr') !== u.ad.toLocaleLowerCase('tr')) return setHata('Adını ve soyadını tam olarak yaz.')
+    if (!sifreDogru(mail, sifre)) return setHata('Şifren yanlış.')
+    const z = `${tarih.getFullYear()}-${String(tarih.getMonth() + 1).padStart(2, '0')}-${String(tarih.getDate()).padStart(2, '0')}`
+    s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: z, durum: 'off' } : x)) }))
+    s.kaydet('hesap', 'hesabını silme isteği verdi', `${tarihYaz} tarihinde kalıcı olarak silinecek. Bu tarihten önce giriş yaparsa istek iptal olur.`)
+    kapat(); s.katmanAc(null); s.cikisYap()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={480}>
+      <h2 style={{ color: '#D93838' }}>Hesabı sil</h2>
+      {ana ? (
+        <>
+          <div className="not-kutu uyari"><I n="crown" s={15} /> Takım kaptanısın. Hesabını silmeden önce takım kaptanlığını başka birine devretmelisin (Sezon ayarları › Üyeler).</div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}><button className="btn ince" onClick={kapat}>Tamam</button></div>
+        </>
+      ) : (
+        <>
+          <div className="etk" style={{ margin: '4px 0 10px' }}>Hesabın 14 gün sonra, <b>{tarihYaz}</b> tarihinde kalıcı olarak silinir. Bu süre içinde giriş yaparsan silme iptal olur.</div>
+          <ul className="madde">
+            <li>Profilin, fotoğrafın, okul mailin ve şifren silinir.</li>
+            <li>Mesajların, raporların ve yoklama kayıtların silinir.</li>
+            <li>Dosya Arşivi'ne yüklediğin dosyalar da silinir.</li>
+            <li>Takım kaptanı etkinlik kaydında bu isteği görür.</li>
+          </ul>
+          <div className="form-satir" style={{ marginTop: 12 }}><label>Onaylamak için adını ve soyadını yaz: <b>{u.ad}</b></label><input className="alan" value={ad} onChange={(e) => { setAd(e.target.value); setHata('') }} placeholder={u.ad} /></div>
+          <div className="form-satir"><label>Şifren</label><SifreAlan deger={sifre} degis={(v) => { setSifre(v); setHata('') }} yer="Şifren" enter={sil} /></div>
+          {hata && <div style={{ color: '#D93838', fontSize: 12.5 }}>{hata}</div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn kirmizi" disabled={!ad.trim() || !sifre} onClick={sil}>Hesabımı sil</button></div>
+        </>
+      )}
+    </Pencere>
+  )
+}
+
+function Etkinlik() {
+  const { ayar, ayarla, ben } = useS()
+  const u = ben!
+  const ornek = u.uygulama ?? 'Fusion 360'
+  return (
+    <>
+      <h2>Etkinlik durumu</h2>
+      <div className="etk" style={{ marginBottom: 14 }}>Takım arkadaşların profilinde hangi programda çalıştığını görür (ör. “Fusion 360 kullanıyor”).</div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>Kullandığım uygulamayı göster</b><div className="etk">Sadece aşağıdaki listedeki programlar algılanır. Tarayıcın, mesajların ya da başka programların asla görünmez.</div></div><Anahtar acik={ayar.uygulamaDurumu} degis={(v) => ayarla({ uygulamaDurumu: v })} /></div>
+      <div className="satir" style={{ opacity: ayar.uygulamaDurumu ? 1 : 0.45, pointerEvents: ayar.uygulamaDurumu ? undefined : 'none' }}><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>Proje adını da göster</b><div className="etk">Pencere başlığındaki dosya adı da görünür (ör. “BMS_kart”). Mac'te Ekran Kaydı izni ister.</div></div><Anahtar acik={ayar.projeGoster} degis={(v) => ayarla({ projeGoster: v })} /></div>
+      <div className="form-baslik" style={{ margin: '18px 0 8px' }}>Önizleme</div>
+      <div className="kullaniyor" style={{ opacity: ayar.uygulamaDurumu ? 1 : 0.45 }}>
+        {ayar.uygulamaDurumu ? <><UygulamaIkon ad={ornek} s={40} /><div><div style={{ fontWeight: 650 }}>{ornek}</div><div className="etk" style={{ fontSize: 12 }}>{ayar.projeGoster ? (u.proje ?? 'Şasi v4') : 'Proje adı gizli'} · 42:10</div></div></> : <span className="etk">Etkinliğin kimseye görünmüyor.</span>}
+      </div>
+      <div className="form-baslik" style={{ margin: '20px 0 8px' }}>Algılanan programlar</div>
+      <div className="uyg-liste">
+        {UYGULAMALAR.map(([ad]) => <div key={ad} className="uyg-oge"><UygulamaIkon ad={ad} s={26} /><span>{ad}</span></div>)}
+      </div>
+    </>
+  )
+}
+
+function Hakkinda() {
+  const s = useS()
+  const [bakiyor, setBakiyor] = useState(false)
+  return (
+    <>
+      <div style={{ textAlign: 'center', paddingTop: 20 }}>
+        <img src="/logo-k.png" alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
+        <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
+        <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
+        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} (demo) · 2026–27 sezonu</div>
+        <button className="btn kucuk" style={{ marginTop: 12 }} disabled={bakiyor} onClick={() => { setBakiyor(true); setTimeout(() => { setBakiyor(false); s.tost('En güncel sürümü kullanıyorsun') }, 1200) }}><I n="rotate" s={14} /> {bakiyor ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
+      </div>
+      <div className="blok" style={{ marginTop: 22 }}>
+        <div className="satir"><span className="etk" style={{ width: 110 }}>Geliştiren</span><span><b>Cevdet Enes Araz</b><div className="etk" style={{ fontSize: 12.5, marginTop: 2 }}>Elektronik Mühendisliği</div></span></div>
+        <div className="satir"><span className="etk" style={{ width: 110 }}>Kurum</span>Gebze Teknik Üniversitesi</div>
+        <div className="satir"><span className="etk" style={{ width: 110 }}>Demo verisi</span>İsimler temsilidir, sayılar örnektir.</div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
+        <button className="btn ince" onClick={() => s.turYeniden()}><I n="help" s={14} /> Tanıtım turunu yeniden başlat</button>
+        <button className="btn ince" onClick={() => { s.katmanAc(null); s.git({ sayfa: 'kanal', kanal: 'kurallar' }) }}><I n="scroll-text" s={14} /> Takım kuralları</button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
+        <button className="btn ince kucuk" onClick={() => s.sifirdanBasla()}><I n="sparkles" s={13} /> Sıfırdan kurulumu dene</button>
+        <button className="btn ince kucuk" onClick={() => s.sifirla()}><I n="rotate" s={13} /> Örnek veriye dön</button>
+      </div>
+    </>
+  )
+}

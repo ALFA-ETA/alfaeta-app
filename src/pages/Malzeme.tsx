@@ -1,0 +1,212 @@
+// Malzeme Listesi (Enes 03.12.2026): atölyedeki malzemeler, her birimin kendi listesi.
+// Herkes tüm birimlerin listesini görür. Birim üyeleri kendi biriminde sayım yapar ve malzeme ekler; takım kaptanı her birimde.
+// Eşiğin altına düşen ya da "alınmalı" denen malzemeler Alınacaklar'a düşer; birim kaptanı "sipariş verildi" der. Silme yok, listeden kaldırılır.
+import { useMemo, useState } from 'react'
+import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
+import { yeniId } from '../hesap'
+import { useS } from '../store'
+import { Av, I, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+
+const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit']
+const OLCU: MalzemeBirim[] = ['adet', 'm', 'm²', 'kg', 'L', 'paket', 'makara', 'rulo']
+const DURUM: Record<'bitti' | 'az' | 'yeterli' | 'siparis' | 'talep', [string, string]> = {
+  bitti: ['Bitti', '#D93838'], az: ['Az kaldı', '#E5A11B'], yeterli: ['Yeterli', '#2E9E5B'], siparis: ['Sipariş verildi', '#3E7BE0'], talep: ['Alınmalı', '#E0782E'],
+}
+const simdi = () => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
+const say = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
+const alinacak = (m: Malzeme) => !m.arsiv && (malzemeDurum(m) !== 'yeterli' || !!m.talep)
+/** Satırda gösterilen durum: sipariş ve talep, eşik durumunun önüne geçer */
+const gorunenDurum = (m: Malzeme): keyof typeof DURUM => (m.siparis ? 'siparis' : malzemeDurum(m) !== 'yeterli' ? malzemeDurum(m) : m.talep ? 'talep' : 'yeterli')
+
+export default function MalzemeSayfasi() {
+  const s = useS()
+  const { ben, veri, t } = s
+  const tr = useTarih()
+  const [b, setB] = useState<BirimId>(BIRIMLER_M.includes(ben!.birim) ? ben!.birim : 'elektronik')
+  const [gorunum, setGorunum] = useState<'hepsi' | 'eksik' | 'alinacak' | 'siparis'>('hepsi')
+  const [kat, setKat] = useState('hepsi')
+  const [ara, setAra] = useState('')
+  const [sec, setSec] = useState<string | null>(null)
+  const [yeni, setYeni] = useState(false)
+  const tum = (veri.malzemeler ?? []).filter((m) => !m.arsiv)
+  const birimin = tum.filter((m) => m.birim === b)
+  const q = ara.trim().toLocaleLowerCase('tr')
+  const liste = birimin.filter((m) => (kat === 'hepsi' || m.kategori === kat) && (gorunum === 'hepsi' || (gorunum === 'eksik' ? malzemeDurum(m) !== 'yeterli' : gorunum === 'siparis' ? !!m.siparis : alinacak(m)))
+    && (!q || [m.ad, m.kategori, m.yer, m.not, m.tedarikci].some((x) => x?.toLocaleLowerCase('tr').includes(q))))
+    .sort((x, y) => (alinacak(y) ? 1 : 0) - (alinacak(x) ? 1 : 0) || x.kategori.localeCompare(y.kategori, 'tr') || x.ad.localeCompare(y.ad, 'tr'))
+  const kategoriler = [...new Set([...(MALZEME_KATEGORI[b] ?? []), ...birimin.map((m) => m.kategori)])]
+  const duzenler = (bi: BirimId) => s.ana || ben!.birim === bi
+  const kaptanMi = (bi: BirimId) => s.ana || (ben!.birim === bi && ben!.rol === 'kaptan')
+  const say_ = (f: (m: Malzeme) => boolean) => birimin.filter(f).length
+  const secili = tum.find((m) => m.id === sec)
+
+  const guncelle = (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => {
+    if (m.id !== id) return m
+    const son = m.gecmis[m.gecmis.length - 1]
+    // Aynı kişinin art arda +/− tıklamaları tek satırda toplanır
+    if (degisim !== undefined && son?.degisim !== undefined && son.kisi === ben!.id && son.zaman === simdi()) return { ...m, ...p, gecmis: [...m.gecmis.slice(0, -1), { ...son, degisim: +(son.degisim + degisim).toFixed(3) }] }
+    return { ...m, ...p, gecmis: [...m.gecmis, { zaman: simdi(), kisi: ben!.id, metin, degisim }] }
+  }) }))
+  const miktarDegis = (m: Malzeme, yeniMiktar: number) => {
+    const n = Math.max(0, +yeniMiktar.toFixed(3)), fark = +(n - m.miktar).toFixed(3)
+    if (!fark) return
+    // Malzeme gelince sipariş ve talep işaretleri kalkar
+    const geldi = fark > 0 && n > m.min
+    guncelle(m.id, { miktar: n, ...(geldi ? { siparis: undefined, talep: undefined } : {}) }, fark > 0 ? 'ekledi' : 'kullandı', fark)
+  }
+  const excel = async () => {
+    const { xlsxOlustur, dosyaIndir } = await import('../xlsx')
+    const bas = ['Malzeme', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Yer', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
+    const stil = { bitti: 'kirmizi', az: 'sari', yeterli: 'yesil', siparis: 'sari', talep: 'sari' } as const
+    const satir = (m: Malzeme) => [m.ad, m.kategori, m.miktar, m.olcu, m.min, { v: DURUM[gorunenDurum(m)][0], stil: stil[gorunenDurum(m)] }, m.yer ?? '', m.tedarikci ?? '', m.not ?? '']
+    const gen = [38, 20, 9, 8, 7, 16, 22, 18, 40]
+    const sayfalar = [
+      { ad: 'Alınacaklar', satirlar: [[...bas.slice(0, 1), { v: 'Birim', stil: 'baslik' as const }, ...bas.slice(1)], ...tum.filter(alinacak).map((m) => { const r = satir(m); return [r[0], birim(m.birim).kisa, ...r.slice(1)] })], genislik: [38, 12, ...gen.slice(1)] },
+      ...BIRIMLER_M.map((bi) => ({ ad: birim(bi).kisa, satirlar: [bas, ...tum.filter((m) => m.birim === bi).sort((x, y) => x.kategori.localeCompare(y.kategori, 'tr')).map(satir)], genislik: gen })),
+    ]
+    const ad = `Malzeme listesi ${tr.kisa(bugunStr())}.xlsx`
+    try { const yol = await dosyaIndir(ad, xlsxOlustur(sayfalar)); s.kaydet('malzeme', 'Malzeme listesini Excel\'e aktardı'); s.tost(yol ? `Kaydedildi: İndirilenler/${yol.split(/[\\/]/).pop()}` : `${ad} indirildi`) } catch (e) { s.tost(`Kaydedilemedi: ${String(e)}`) }
+  }
+
+  return (
+    <>
+      <Ust baslik={t('Malzeme Listesi')} alt={`${birim(b).ad} · ${birimin.length} kalem · ${say_(alinacak) ? `${say_(alinacak)} alınacak` : 'eksik yok'}`}>
+        <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div className="ml-birimler">{BIRIMLER_M.map((bi) => { const n = tum.filter((m) => m.birim === bi && alinacak(m)).length; return <button key={bi} className={b === bi ? 'secili' : ''} style={{ ['--c' as string]: birim(bi).renk }} onClick={() => { setB(bi); setKat('hepsi') }}><i />{birim(bi).kisa}{n ? <em>{n}</em> : null}</button> })}</div>
+          <button className="btn ince" onClick={excel} title="Tüm birimler ve alınacaklar listesi"><I n="download" s={15} /> Excel</button>
+          {duzenler(b) && <button className="btn" onClick={() => setYeni(true)}><I n="plus" s={15} /> Malzeme ekle</button>}
+        </div>
+      </Ust>
+      <div className="icerik">
+        <div className="ml-ozet">
+          {([['Kalem', birimin.length, 'package', 'var(--soluk)', 'hepsi'], ['Az kaldı', say_((m) => malzemeDurum(m) === 'az'), 'alert', '#E5A11B', 'eksik'], ['Bitti', say_((m) => malzemeDurum(m) === 'bitti'), 'x', '#D93838', 'eksik'], ['Alınacak', say_(alinacak), 'shopping-cart', '#E0782E', 'alinacak'], ['Sipariş verildi', say_((m) => !!m.siparis), 'truck', '#3E7BE0', 'siparis']] as const).map(([ad, n, ik, c, g]) => (
+            <button key={ad} className={`ml-kutu ${gorunum === g && g !== 'hepsi' ? 'secili' : ''}`} style={{ ['--c' as string]: c }} onClick={() => setGorunum(g)}><I n={ik} s={16} /><b>{n}</b><span>{ad}</span></button>
+          ))}
+        </div>
+        <div className="tg-filtre">
+          <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, yer ya da not ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
+          <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
+          <Sekme secenek={[['hepsi', 'Tümü'], ['eksik', 'Eşiğin altında'], ['alinacak', 'Alınacaklar'], ['siparis', 'Siparişte']]} deger={gorunum} degis={setGorunum} />
+          <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? 'Miktarı − / + ile ya da sayıya tıklayıp güncelle' : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
+        </div>
+        <div className="blok" style={{ padding: '6px 14px' }}>
+          {liste.length === 0 ? <div className="bos">{birimin.length ? 'Bu filtrede malzeme yok.' : `${birim(b).kisa} biriminin listesi boş.${duzenler(b) ? ' "Malzeme ekle" ile başla.' : ''}`}</div> : (
+            <table className="tablo ml-tablo">
+              <thead><tr><th>Malzeme</th><th>Kategori</th><th style={{ textAlign: 'center' }}>Miktar</th><th>Eşik</th><th>Durum</th><th>Son değişiklik</th></tr></thead>
+              <tbody>{liste.map((m) => { const d = gorunenDurum(m), son = m.gecmis[m.gecmis.length - 1]; return (
+                <tr key={m.id} onClick={() => setSec(m.id)} className={malzemeDurum(m) === 'bitti' ? 'bitti' : ''}>
+                  <td><b>{m.ad}</b><div className="etk">{[m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
+                  <td className="etk">{m.kategori}</td>
+                  <td onClick={(e) => e.stopPropagation()}><Miktar m={m} duzen={duzenler(m.birim)} degis={(n) => miktarDegis(m, n)} /></td>
+                  <td className="etk">{say(m.min)} {m.olcu}</td>
+                  <td><Rozet c={DURUM[d][1]}>{DURUM[d][0]}</Rozet></td>
+                  <td>{son && <span className="ml-son"><Av u={s.uye(son.kisi)} s={20} /><span className="etk">{tr.kisa(son.zaman.slice(0, 10))}</span></span>}</td>
+                </tr>) })}</tbody>
+            </table>
+          )}
+        </div>
+      </div>
+      {secili && <Detay m={secili} duzen={duzenler(secili.birim)} kaptan={kaptanMi(secili.birim)} kapat={() => setSec(null)} guncelle={guncelle} miktarDegis={(n) => miktarDegis(secili, n)} />}
+      {yeni && <Form b={b} kategoriler={kategoriler} kapat={() => setYeni(false)} kaydet={(m) => {
+        const yeniM: Malzeme = { ...m, id: yeniId('ml'), gecmis: [{ zaman: simdi(), kisi: ben!.id, metin: 'listeye ekledi', degisim: m.miktar }] }
+        s.guncelle((v) => ({ ...v, malzemeler: [...(v.malzemeler ?? []), yeniM] }))
+        s.kaydet('malzeme', `${birim(m.birim).kisa} listesine malzeme ekledi`, m.ad); s.tost(`${m.ad} eklendi`); setYeni(false)
+      }} />}
+    </>
+  )
+}
+
+function Miktar({ m, duzen, degis }: { m: Malzeme; duzen: boolean; degis: (n: number) => void }) {
+  const [yaz, setYaz] = useState<string | null>(null)
+  const adim = m.olcu === 'adet' || m.olcu === 'paket' || m.olcu === 'makara' || m.olcu === 'rulo' ? 1 : m.olcu === 'kg' || m.olcu === 'L' ? 0.5 : 1
+  if (!duzen) return <div className="ml-miktar salt"><b>{say(m.miktar)}</b> <span>{m.olcu}</span></div>
+  const bitir = () => { if (yaz !== null) { const n = Number(yaz.replace(',', '.')); if (!Number.isNaN(n)) degis(n) } setYaz(null) }
+  return (
+    <div className="ml-miktar">
+      <button aria-label="Azalt" disabled={m.miktar <= 0} onClick={() => degis(m.miktar - adim)}><I n="minus" s={13} /></button>
+      {yaz !== null ? <input autoFocus value={yaz} onChange={(e) => setYaz(e.target.value)} onBlur={bitir} onKeyDown={(e) => { if (e.key === 'Enter') bitir(); if (e.key === 'Escape') setYaz(null) }} />
+        : <b onClick={() => setYaz(String(m.miktar))} title="Sayımı yaz">{say(m.miktar)}</b>}
+      <button aria-label="Artır" onClick={() => degis(m.miktar + adim)}><I n="plus" s={13} /></button>
+      <span>{m.olcu}</span>
+    </div>
+  )
+}
+
+function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme; duzen: boolean; kaptan: boolean; kapat: () => void; guncelle: (id: string, p: Partial<Malzeme>, metin: string) => void; miktarDegis: (n: number) => void }) {
+  const s = useS()
+  const tr = useTarih()
+  const [duzenle, setDuzenle] = useState(false)
+  const [talepNot, setTalepNot] = useState('')
+  const d = gorunenDurum(m)
+  const kim = (id: string) => s.uye(id)?.ad.split(' ')[0] ?? 'Biri'
+  if (duzenle) return <Form b={m.birim} ilk={m} kategoriler={[...new Set([...(MALZEME_KATEGORI[m.birim] ?? []), m.kategori])]} kapat={() => setDuzenle(false)} kaydet={(y) => { guncelle(m.id, y, 'bilgilerini düzenledi'); s.tost('Kaydedildi'); setDuzenle(false) }} />
+  return (
+    <Pencere kapat={kapat} genislik={560}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}><Rozet c={birim(m.birim).renk}>{birim(m.birim).kisa}</Rozet><span className="etk">{m.kategori}</span></div>
+      <h2 style={{ margin: '0 0 12px', paddingRight: 30 }}>{m.ad}</h2>
+      <div className="ml-detay-ust">
+        <div><span className="etk">Miktar</span><Miktar m={m} duzen={duzen} degis={miktarDegis} /></div>
+        <div><span className="etk">Eşik</span><b>{say(m.min)} {m.olcu}</b></div>
+        <div><span className="etk">Durum</span><Rozet c={DURUM[d][1]}>{DURUM[d][0]}</Rozet></div>
+      </div>
+      <div className="ml-bilgi">
+        {m.yer && <div><I n="map-pin" s={14} /><span>{m.yer}</span></div>}
+        {m.tedarikci && <div><I n="truck" s={14} /><span>{m.tedarikci}</span></div>}
+        {m.not && <div><I n="file-text" s={14} /><span>{m.not}</span></div>}
+        {m.talep && <div style={{ color: '#E0782E' }}><I n="shopping-cart" s={14} /><span>{kim(m.talep.kisi)} {tr.kisa(m.talep.tarih)} tarihinde "alınmalı" dedi{m.talep.not ? `: ${m.talep.not}` : '.'}</span></div>}
+        {m.siparis && <div style={{ color: '#3E7BE0' }}><I n="truck" s={14} /><span>{kim(m.siparis.kisi)} {tr.kisa(m.siparis.tarih)} tarihinde sipariş verdi. Miktar eşiğin üstüne çıkınca kendiliğinden kalkar.</span></div>}
+      </div>
+      {duzen && (
+        <div className="ml-eylem">
+          {!m.talep && !m.siparis && <div className="ml-talep"><input className="alan" placeholder="Neden lazım? (isteğe bağlı)" value={talepNot} onChange={(e) => setTalepNot(e.target.value)} /><button className="btn ince" onClick={() => { guncelle(m.id, { talep: { kisi: s.ben!.id, tarih: bugunStr(), not: talepNot.trim() || undefined } }, `"alınmalı" dedi${talepNot.trim() ? `: ${talepNot.trim()}` : ''}`); s.kaydet('malzeme', 'Alınacaklara malzeme ekledi', m.ad); setTalepNot('') }}><I n="shopping-cart" s={14} /> Alınmalı</button></div>}
+          {m.talep && !m.siparis && <button className="btn ince" onClick={() => guncelle(m.id, { talep: undefined }, '"alınmalı" işaretini kaldırdı')}>Alınmalı işaretini kaldır</button>}
+          {kaptan && alinacak(m) && !m.siparis && <button className="btn" onClick={() => { guncelle(m.id, { siparis: { kisi: s.ben!.id, tarih: bugunStr() } }, 'sipariş verildi olarak işaretledi'); s.kaydet('malzeme', 'Malzeme siparişini işaretledi', m.ad); s.tost('Sipariş verildi olarak işaretlendi') }}><I n="truck" s={14} /> Sipariş verildi</button>}
+          {kaptan && m.siparis && <button className="btn ince" onClick={() => guncelle(m.id, { siparis: undefined }, 'sipariş işaretini kaldırdı')}>Sipariş işaretini kaldır</button>}
+          <span style={{ flex: 1 }} />
+          <button className="btn ince" onClick={() => setDuzenle(true)}><I n="pencil" s={14} /> Düzenle</button>
+          {kaptan && <button className="btn ince" onClick={() => { guncelle(m.id, { arsiv: true }, 'listeden kaldırdı'); s.kaydet('malzeme', 'Malzemeyi listeden kaldırdı', m.ad); s.tost(`${m.ad} listeden kaldırıldı`); kapat() }} title="Silinmez, kayıtlarda kalır"><I n="archive" s={14} /> Listeden kaldır</button>}
+        </div>
+      )}
+      <div className="tg-form-bas" style={{ marginTop: 16 }}>Geçmiş</div>
+      <div className="ml-gecmis">{[...m.gecmis].reverse().map((h, i) => (
+        <div key={i}><Av u={s.uye(h.kisi)} s={22} /><span><b>{kim(h.kisi)}</b> {h.metin}{h.degisim !== undefined && h.metin !== 'listeye ekledi' ? <em className={h.degisim > 0 ? 'arti' : 'eksi'}> {h.degisim > 0 ? '+' : '−'}{say(Math.abs(h.degisim))} {m.olcu}</em> : null}</span><span className="etk">{tr.kisa(h.zaman.slice(0, 10))} {h.zaman.slice(11, 16)}</span></div>
+      ))}</div>
+    </Pencere>
+  )
+}
+
+function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzeme; kategoriler: string[]; kapat: () => void; kaydet: (m: Omit<Malzeme, 'id' | 'gecmis'>) => void }) {
+  const s = useS()
+  const [f, setF] = useState<Omit<Malzeme, 'id' | 'gecmis'>>(() => ilk ? { ...ilk } : { birim: b, ad: '', kategori: kategoriler[0] ?? 'Sarf', miktar: 0, olcu: 'adet', min: 1 })
+  const set = (p: Partial<Malzeme>) => setF((x) => ({ ...x, ...p }))
+  const [yeniKat, setYeniKat] = useState('')
+  const katlar = useMemo(() => [...new Set([...kategoriler, f.kategori])], [kategoriler, f.kategori])
+  const tamam = () => {
+    if (!f.ad.trim()) { s.tost('Malzeme adı yaz'); return }
+    kaydet({ ...f, ad: f.ad.trim(), kategori: yeniKat.trim() || f.kategori, yer: f.yer?.trim() || undefined, not: f.not?.trim() || undefined, tedarikci: f.tedarikci?.trim() || undefined })
+  }
+  const sayi = (k: 'miktar' | 'min', v: string) => { const n = Number(v.replace(',', '.')); if (!Number.isNaN(n)) set({ [k]: Math.max(0, n) }) }
+  return (
+    <Pencere kapat={kapat} genislik={520}>
+      <h2 style={{ margin: '0 0 4px' }}>{ilk ? 'Malzemeyi düzenle' : 'Malzeme ekle'}</h2>
+      <div className="etk" style={{ marginBottom: 14 }}>{birim(b).ad} listesi</div>
+      <div className="form-satir"><label>Malzeme adı *</label><input className="alan" autoFocus value={f.ad} onChange={(e) => set({ ad: e.target.value })} placeholder="Ör. XT90 konnektör, M6 × 20 cıvata, epoksi reçine" /></div>
+      <div className="yan-yana">
+        <div className="form-satir"><label>Kategori</label><Secici<string> deger={f.kategori} degis={(x) => { set({ kategori: x }); setYeniKat('') }} secenekler={katlar.map((k) => ({ id: k, ad: k }))} /></div>
+        <div className="form-satir"><label>ya da yeni kategori</label><input className="alan" value={yeniKat} onChange={(e) => setYeniKat(e.target.value)} placeholder="İsteğe bağlı" /></div>
+      </div>
+      <div className="yan-yana ml-uclu">
+        <div className="form-satir"><label>Miktar</label><input className="alan" inputMode="decimal" value={String(f.miktar)} onChange={(e) => sayi('miktar', e.target.value)} /></div>
+        <div className="form-satir"><label>Ölçü</label><Secici<MalzemeBirim> deger={f.olcu} degis={(x) => set({ olcu: x })} secenekler={OLCU.map((o) => ({ id: o, ad: o }))} /></div>
+        <div className="form-satir"><label>Eşik</label><input className="alan" inputMode="decimal" value={String(f.min)} onChange={(e) => sayi('min', e.target.value)} /></div>
+      </div>
+      <div className="etk" style={{ fontSize: 11.5, margin: '-4px 0 10px' }}>Miktar eşiğe ya da altına düşünce malzeme "Az kaldı" olur ve Alınacaklar'a düşer.</div>
+      <div className="yan-yana">
+        <div className="form-satir"><label>Yer</label><input className="alan" value={f.yer ?? ''} onChange={(e) => set({ yer: e.target.value })} placeholder="Ör. Dolap E1, Çekmece M1" /></div>
+        <div className="form-satir"><label>Tedarikçi</label><input className="alan" value={f.tedarikci ?? ''} onChange={(e) => set({ tedarikci: e.target.value })} placeholder="İsteğe bağlı" /></div>
+      </div>
+      <div className="form-satir"><label>Not</label><input className="alan" value={f.not ?? ''} onChange={(e) => set({ not: e.target.value })} placeholder="Ör. sadece yarış aracı için, açık paket kullanılmasın" /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+    </Pencere>
+  )
+}

@@ -1,0 +1,465 @@
+// Demo verisi: gerçek isimler temsilidir, sayılar örnektir.
+// Tarihler bugüne göre üretilir, böylece demo her gün açıldığında güncel görünür.
+
+import { ttrBos, type Bolum as TTRBolum } from './ttr'
+
+export type BirimId = 'genel' | 'elektronik' | 'mekanik' | 'kompozit' | 'sosyal'
+export type Rol = 'ana' | 'kaptan' | 'uye'
+export type Durum = 'on' | 'idle' | 'dnd' | 'off'
+
+export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
+export interface Uye {
+  id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
+  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
+  gecmis?: { sezon: string; birim: string; rol: string }[]
+}
+export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string }
+export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
+export interface Etkinlik {
+  id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
+  yer?: string; link?: string; gundem?: string; duzenleyen: string; katilimci: BirimId | 'kaptanlar'
+  /** Planlayanın bildirim seçimi: hemen haber ver, 15 dk önce, başlarken (yoksa hepsi açık) */
+  hatirlat?: { simdi: boolean; onbes: boolean; baslarken: boolean }
+}
+export interface Duyuru { id: string; yazar: string; zaman: string; baslik: string; metin: string; hedef: BirimId; gordum: string[] }
+export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
+export interface Anket { soru: string; secenekler: { ad: string; oy: string[] }[] }
+export interface RolTanim { id: string; ad: string; renk: string; emoji?: string; ayri: boolean; izinler: string[]; kilitli?: boolean; oto?: { rol: Rol; birim?: BirimId }; uyeler?: string[]; /** Çalışma alanı rolü (BMS, Fren Sistemi…): üyelik kişinin alan etiketinden gelir */ alan?: BirimId }
+export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme'
+export interface Kayit { id: string; kisi: string; tur: KayitTur; metin: string; zaman: string; detay?: string }
+export interface TakimEmoji { id: string; ad: string; resim: string; ekleyen: string }
+/** min/max girilirse değer otomatik "uygun / uygun değil" diye işaretlenir */
+export interface Olcum { ad: string; deger: string; not?: string; birim?: string; min?: string; max?: string }
+export interface TestGecmis { zaman: string; kisi: string; metin: string; durum?: Test['sonuc'] }
+export interface Test {
+  id: string; tarih: string; baslik: string; altSistem: string; birim: BirimId; tur: 'test' | 'ariza'
+  sonuc: 'basarili' | 'sorunlu' | 'acik' | 'inceleniyor' | 'cozuldu'; yapanlar: string[]; amac: string; olcumler: Olcum[]; ekler: Ek[]; sorun?: string; cozum?: string
+  // Test ayrıntıları
+  saat?: string; cihazlar?: string; kosullar?: string; adimlar?: string[]; sonrakiAdim?: string; iliskili?: string
+  // Arıza ayrıntıları
+  nerede?: 'test' | 'surus' | 'atolye' | 'yaris'; onem?: 'dusuk' | 'orta' | 'yuksek' | 'kritik'; belirtiler?: string; olasiNeden?: string; geciciOnlem?: string; sorumlu?: string
+  gecmis?: TestGecmis[]
+}
+/** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
+export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
+/** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
+export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string }
+export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum }
+/** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
+export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
+// 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
+export const VARSAYILAN_TESLIMLER: Teslim[] = [
+  { id: 'basvuru', ad: 'Başvuru', tarih: '2027-03-23', renk: '#6B7280' }, { id: 'video', ad: 'Tanıtım videosu', tarih: '2027-05-03', renk: '#B54AC4' },
+  { id: 'ttr', ad: 'Teknik Tasarım Raporu (TTR)', tarih: '2027-05-12', renk: '#E0313B' }, { id: 'onay', ad: 'Teknik onay videosu', tarih: '2027-08-07', renk: '#3E7BE0' },
+  { id: 'yaris', ad: 'Yarış haftası', tarih: '2027-08-23', renk: '#2E9E5B', yaris: true },
+]
+export const VARSAYILAN_YARISMA = 'TEKNOFEST Elektromobil'
+export const VARSAYILAN_TAKVIM_NOT = '2026 takvimine göre tahmini, resmi takvim gelince güncellenir'
+/** Aktif sezon; veri bozuksa ya da hiç aktif sezon yoksa ilk sezona, o da yoksa boş bir sezona düşer (çökmesin). */
+/** Araç Modu kurulumu (Sezon ayarları > Araç Modu). durum 'atolye' iken uygulama atölye bekleme ekranını gösterir. */
+export interface AracKurulum {
+  durum: 'atolye' | 'hazir'; ad: string; seri: number; paralel: number; modul: number; kimya: string
+  bms: string; surucu: string; motor: string; akimSinir: number; hizSinir: number; baglanti: 'lora' | 'usb' | 'wifi'
+  model?: { dosya: string; boyut: number; tarih: string; ornek?: boolean }
+  kuran?: string; kurulumTarih?: string; bulunan?: string[]
+  parcalar?: AracParca[]
+  /** Votol sürücü ayarları (son okunan/yazılan), sürücü başına alan → değer */
+  votol?: Partial<Record<'sol' | 'sag', Record<string, number>>>
+}
+/** Araç parçası. Her birimin kaptanı kendi parçalarını girer (Araç ayarları). izleme: nasıl takip edilir. */
+export type ParcaDurum = 'tasarim' | 'uretim' | 'takildi' | 'test'
+export type Izleme = 'can' | 'sensor' | 'kontrol'
+export interface AracParca { id: string; birim: BirimId; ad: string; yerli: boolean; model: string; durum: ParcaDurum; izleme: Izleme; olcum: string; guncelleyen?: string; tarih?: string }
+export const PARCA_DURUM: Record<ParcaDurum, [string, string]> = { tasarim: ['Tasarımda', '#8E6B4A'], uretim: ['Üretimde', '#E0782E'], takildi: ['Araçta', '#3E7BE0'], test: ['Test edildi', '#2E9E5B'] }
+export const IZLEME: Record<Izleme, [string, string]> = { can: ['CAN\'dan canlı', 'Elektronik kart zaten veri gönderiyor'], sensor: ['Ek sensörle canlı', 'Küçük sensör kartı ölçüp CAN\'a yazar'], kontrol: ['Kontrol listesi', 'Yarış öncesi elle kontrol edilir'] }
+const P = (id: string, birim: BirimId, ad: string, yerli: boolean, model: string, durum: ParcaDurum, izleme: Izleme, olcum: string): AracParca => ({ id, birim, ad, yerli, model, durum, izleme, olcum })
+export const VARSAYILAN_PARCALAR: AracParca[] = [
+  P('p1', 'elektronik', 'Batarya paketi', true, '18S16P Li-ion, 9 modül', 'tasarim', 'can', 'Hücre gerilimi, modül sıcaklığı'),
+  P('p2', 'elektronik', 'BMS', false, 'Daly 18S', 'tasarim', 'can', 'SOC, akım, hücre farkı, hatalar'),
+  P('p3', 'elektronik', 'Motor sürücüler', false, '2× Votol EM100', 'tasarim', 'can', 'Akım, sürücü sıcaklığı, hata kodu'),
+  P('p4', 'elektronik', 'Motorlar', false, '2× 2 kW arka göbek motoru', 'tasarim', 'can', 'Devir, motor sıcaklığı'),
+  P('p5', 'elektronik', 'AKS (araç kontrol sistemi)', true, 'Yerli kart, STM32 (bu sezon komple yerli)', 'tasarim', 'can', 'Hata kayıtları, gaz, fren, acil durdurma'),
+  P('p6', 'elektronik', 'İzolasyon izleme cihazı', true, 'Yerli', 'tasarim', 'can', 'İzolasyon direnci'),
+  P('p7', 'elektronik', 'Telemetri', true, 'LoRa 868 MHz', 'tasarim', 'can', 'Sinyal gücü, paket kaybı'),
+  P('p8', 'mekanik', 'Şasi', true, 'Alüminyum profil', 'tasarim', 'sensor', 'Titreşim ve darbe (IMU)'),
+  P('p9', 'mekanik', 'Fren sistemi', false, 'Hidrolik disk', 'tasarim', 'sensor', 'Fren hattı basıncı'),
+  P('p10', 'mekanik', 'Direksiyon', true, 'Kremayer', 'tasarim', 'sensor', 'Direksiyon açısı'),
+  P('p11', 'mekanik', 'Tekerlekler ve lastikler', false, '', 'tasarim', 'kontrol', 'Lastik basıncı, bijon torku'),
+  P('p12', 'mekanik', 'Roll cage', true, '', 'tasarim', 'kontrol', 'Kaynak ve bağlantı kontrolü'),
+  P('p13', 'kompozit', 'Kabuk', true, 'Cam elyaf', 'tasarim', 'kontrol', 'Çatlak, bağlantı noktaları'),
+  P('p14', 'kompozit', 'Kapı', true, '', 'tasarim', 'sensor', 'Kapı kapalı mı (mikro anahtar)'),
+  P('p15', 'kompozit', 'Pilot koltuğu', true, '', 'tasarim', 'kontrol', 'Kemer ve bağlantılar'),
+]
+export const aracParcalari = (k?: AracKurulum) => k?.parcalar ?? VARSAYILAN_PARCALAR
+export const VARSAYILAN_ARAC: AracKurulum = { durum: 'atolye', ad: '', seri: 18, paralel: 16, modul: 9, kimya: 'Li-ion NMC 21700', bms: 'Daly 18S', surucu: '2× Votol EM100', motor: '2× 2 kW arka göbek motoru', akimSinir: 25, hizSinir: 45, baglanti: 'lora' }
+export const aracHazir = (z: Sezon) => z.aracModu?.durum === 'hazir'
+export const aktifSezon = (v: { sezonlar: Sezon[] }): Sezon => v.sezonlar.find((z) => z.aktif) ?? v.sezonlar[0] ?? { id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: '' }
+export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
+export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string }
+export type Goren = BirimId | 'kaptanlar'
+export interface Kanal { id: string; ad: string; ikon: string; renk: string; birim?: BirimId; gorenler?: Goren[]; tur: 'kurallar' | 'duyuru' | 'sohbet'; ozel?: boolean; aciklama?: string; izinler?: KanalIzinler }
+/** Kanal izin üzerine yazmaları: rol id (ya da '@herkes') → izin → izin ver / yasakla. Yazılmayan = varsayılan (/) */
+export type KanalIzinler = Record<string, Record<string, 'evet' | 'hayir'>>
+
+export const BIRIMLER: Birim[] = [
+  { id: 'genel', ad: 'Genel', kisa: 'Genel', renk: '#E0313B', ikon: 'flag' },
+  { id: 'elektronik', ad: 'Elektronik ve Gömülü Yazılım', kisa: 'Elektronik', renk: '#2E9E5B', ikon: 'zap' },
+  { id: 'mekanik', ad: 'Mekanik', kisa: 'Mekanik', renk: '#3E7BE0', ikon: 'cog' },
+  { id: 'kompozit', ad: 'Kompozit', kisa: 'Kompozit', renk: '#E0782E', ikon: 'layers' },
+  { id: 'sosyal', ad: 'Sosyal Medya ve Sponsorluk', kisa: 'Sosyal Medya', renk: '#B54AC4', ikon: 'camera' },
+]
+export const TOPLANTI_RENK = '#7C5CE0'
+export const birim = (id: BirimId) => BIRIMLER.find((b) => b.id === id)!
+
+export const ALT_SISTEMLER: Record<string, string[]> = {
+  elektronik: ['Motor Sürücü', 'Batarya', 'BMS', 'AKS', 'İzolasyon İzleme Cihazı', 'Telemetri', 'Yerleşik Şarj Birimi'],
+  mekanik: ['Süspansiyon Sistemi', 'Direksiyon Sistemi', 'Fren Sistemi', 'Şasi/Rollcage Sistemi'],
+  kompozit: ['Gövde/Kabuk', 'Kalıp', 'Yolcu Koltuğu', 'Batarya Kutusu', 'Kapı Paneli'],
+  sosyal: ['Sosyal Medya', 'Sponsorluk', 'Tasarım'],
+}
+
+export const KANALLAR: Kanal[] = [
+  { id: 'kurallar', ad: 'takım-kuralları', ikon: 'scroll-text', renk: '#6B7280', tur: 'kurallar' },
+  { id: 'duyurular', ad: 'duyurular', ikon: 'megaphone', renk: '#E0313B', tur: 'duyuru' },
+  { id: 'genel', ad: 'genel', ikon: 'message-square', renk: '#8E6BD6', tur: 'sohbet' },
+  { id: 'elektronik', ad: 'elektronik', ikon: 'zap', renk: '#2E9E5B', birim: 'elektronik', tur: 'sohbet' },
+  { id: 'mekanik', ad: 'mekanik', ikon: 'cog', renk: '#3E7BE0', birim: 'mekanik', tur: 'sohbet' },
+  { id: 'kompozit', ad: 'kompozit', ikon: 'layers', renk: '#E0782E', birim: 'kompozit', tur: 'sohbet' },
+  { id: 'sosyal', ad: 'sosyal-medya', ikon: 'camera', renk: '#B54AC4', birim: 'sosyal', tur: 'sohbet' },
+]
+
+// ---------- Tarih yardımcıları ----------
+const bugun0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
+export const gunStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const gun = (fark: number) => { const d = bugun0(); d.setDate(d.getDate() + fark); return gunStr(d) }
+export const zaman = (fark: number, saat: string) => `${gun(fark)}T${saat}`
+export const bugunStr = () => gunStr(bugun0())
+export const strTarih = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d) }
+/** Bu haftanın (Pazartesi başlangıçlı) belirli gününe göre fark: 0=Pzt ... 6=Paz */
+const haftaGunu = (hafta: number, gunNo: number) => {
+  const b = bugun0(); const bugunNo = (b.getDay() + 6) % 7
+  return hafta * 7 + gunNo - bugunNo
+}
+
+export const AKTIF_SEZON = '2026-27'
+export const SEZON_YILI = 2026
+
+export const UYELER: Uye[] = [
+  { id: 'yusuf', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: 2024, durum: 'on', sonGorulme: 'şimdi', aktifGun: 6, bio: 'Alfa Eta 2026–27 takım kaptanı.',
+    gecmis: [{ sezon: '2025–26', birim: 'Genel', rol: 'Kaptan Yardımcısı' }, { sezon: '2024–25', birim: 'Mekanik', rol: 'Üye' }] },
+  { id: 'cengiz', ad: 'Cengiz Özberk Yağız', birim: 'elektronik', rol: 'kaptan', etiketler: ['AKS'], katilis: 2024, durum: 'on', uygulama: 'KiCad', uygulamaDk: 74, proje: 'AKS_kart', sonGorulme: 'şimdi', aktifGun: 6,
+    gecmis: [{ sezon: '2025–26', birim: 'Elektronik', rol: 'Üye' }, { sezon: '2024–25', birim: 'Elektronik', rol: 'Üye' }] },
+  { id: 'hatice', ad: 'Hatice Şevval Güler', birim: 'elektronik', rol: 'kaptan', etiketler: ['İzolasyon İzleme Cihazı'], katilis: 2025, durum: 'idle', sonGorulme: '20 dk önce', aktifGun: 5,
+    gecmis: [{ sezon: '2025–26', birim: 'Elektronik', rol: 'Üye' }] },
+  { id: 'mustafa', ad: 'Mustafa Kışla', birim: 'mekanik', rol: 'kaptan', etiketler: ['Şasi/Rollcage Sistemi', 'Pilot'], katilis: 2023, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 58, proje: 'Şasi v4', sonGorulme: 'şimdi', aktifGun: 5,
+    gecmis: [{ sezon: '2025–26', birim: 'Mekanik', rol: 'Birim Kaptan Yrd.' }, { sezon: '2024–25', birim: 'Mekanik', rol: 'Üye' }, { sezon: '2023–24', birim: 'Mekanik', rol: 'Üye' }] },
+  { id: 'gulsum', ad: 'Gülsüm Karabayır', birim: 'kompozit', rol: 'kaptan', etiketler: ['Kalıp'], katilis: 2024, durum: 'off', sonGorulme: 'dün 22:10', aktifGun: 4,
+    gecmis: [{ sezon: '2025–26', birim: 'Kompozit', rol: 'Birim Kaptan Yrd.' }, { sezon: '2024–25', birim: 'Kompozit', rol: 'Üye' }] },
+  { id: 'enes', ad: 'Enes Araz', birim: 'elektronik', rol: 'uye', etiketler: ['BMS', 'Batarya'], katilis: 2026, durum: 'on', uygulama: 'KiCad', uygulamaDk: 23, proje: 'BMS_kart', sonGorulme: 'şimdi', aktifGun: 5, bio: 'BMS ve batarya tarafındayım.' },
+  { id: 'muhammed', ad: 'Muhammed Kartal', birim: 'elektronik', rol: 'uye', etiketler: ['BMS'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4, dogum: `2005-${gun(0).slice(5)}` },
+  { id: 'omer', ad: 'Ömer Musab Barel', birim: 'elektronik', rol: 'uye', etiketler: ['Motor Sürücü'], katilis: 2024, durum: 'on', uygulama: 'MATLAB', uygulamaDk: 12, sonGorulme: 'şimdi', aktifGun: 3 },
+  { id: 'cihan', ad: 'Cihan Taşdemir', birim: 'elektronik', rol: 'uye', etiketler: ['Telemetri'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4 },
+  { id: 'batuhan', ad: 'Batuhan M. Yıldız', birim: 'elektronik', rol: 'uye', etiketler: ['AKS'], katilis: 2026, durum: 'off', sonGorulme: '4 gün önce', aktifGun: 1 },
+  { id: 'bera', ad: 'Bera İ. İpekçi', birim: 'elektronik', rol: 'uye', etiketler: ['Batarya'], katilis: 2025, durum: 'idle', sonGorulme: '15 dk önce', aktifGun: 3 },
+  { id: 'hamza', ad: 'Hamza E. Balahoroğlu', birim: 'elektronik', rol: 'uye', etiketler: ['Yerleşik Şarj Birimi'], katilis: 2026, durum: 'off', sonGorulme: 'dün 19:30', aktifGun: 4 },
+  { id: 'ibrahim', ad: 'İbrahim Soyupak', birim: 'mekanik', rol: 'uye', etiketler: ['Şasi/Rollcage Sistemi'], katilis: 2024, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 95, sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'oguzhan', ad: 'Oğuzhan Doğan', birim: 'mekanik', rol: 'uye', etiketler: ['Fren Sistemi'], katilis: 2025, durum: 'off', sonGorulme: '3 saat önce', aktifGun: 4 },
+  { id: 'talha', ad: 'Talha Durak', birim: 'mekanik', rol: 'uye', etiketler: ['Direksiyon Sistemi'], katilis: 2026, durum: 'dnd', sonGorulme: '10 dk önce', aktifGun: 3 },
+  { id: 'enescan', ad: 'Enes Can Sancak', birim: 'kompozit', rol: 'uye', etiketler: ['Kalıp'], katilis: 2025, durum: 'off', sonGorulme: 'dün 18:00', aktifGun: 3 },
+  { id: 'elif', ad: 'Elif Kavak', birim: 'kompozit', rol: 'uye', etiketler: ['Gövde/Kabuk'], katilis: 2026, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 31, proje: 'Gövde kalıbı', sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'yusufb', ad: 'Yusuf Barut', birim: 'kompozit', rol: 'uye', etiketler: ['Yolcu Koltuğu'], katilis: 2025, durum: 'off', sonGorulme: '2 gün önce', aktifGun: 2 },
+  { id: 'zeynep', ad: 'Zeynep K.', birim: 'sosyal', rol: 'uye', etiketler: ['Sosyal Medya'], katilis: 2025, durum: 'on', uygulama: 'Canva', uygulamaDk: 40, sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'beyza', ad: 'Beyza Köksal', birim: 'sosyal', rol: 'uye', etiketler: ['Tasarım'], katilis: 2026, durum: 'off', sonGorulme: 'dün 21:00', aktifGun: 3 },
+]
+
+// Hesapsız arşiv kayıtları (eski üyeler, mezunlar)
+export const ESKI_UYELER: { ad: string; birim: string; rol: string; sezon: string }[] = [
+  { ad: 'Metehan Gümüşoğlu', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2025-26' },
+  { ad: 'Taha Alparslan Atabey', birim: 'Elektronik', rol: 'Birim Lideri · Yedek Pilot', sezon: '2025-26' },
+  { ad: 'Ali İrfan Akı', birim: 'Mekanik', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Halil Hamza Altuntaş', birim: 'Kompozit', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Berra Barkın', birim: 'Sosyal Medya', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Feyza Kılıç', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2024-25' },
+  { ad: 'Serhat Ali Sargın', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2023-24' },
+]
+
+export const SEZONLAR: Sezon[] = [
+  { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20 },
+  { id: '2025-26', ad: '2025–26', aktif: false, kaptan: 'Metehan Gümüşoğlu', arac: 'YANKI', sonuc: 'Gebze yarış haftasına katıldı', uyeSayisi: 36 },
+  { id: '2024-25', ad: '2024–25', aktif: false, kaptan: 'Feyza Kılıç', arac: '—', sonuc: 'Elektromobil finalisti, kendi yolcu koltuğu', uyeSayisi: 30 },
+  { id: '2023-24', ad: '2023–24', aktif: false, kaptan: 'Serhat Ali Sargın', arac: '—', sonuc: 'Bilgi eklenmedi', uyeSayisi: 0 },
+  { id: '2022-23', ad: '2022–23', aktif: false, kaptan: '—', arac: 'ETAFLY', sonuc: 'Finalist, ilk araç', uyeSayisi: 0 },
+]
+
+export const GALERI: GaleriFoto[] = [
+  { id: 'g1', sezon: '2025-26', aciklama: 'YANKI yarış haftasında', renk: '#1d2b53', resim: 'yanki.png' },
+  { id: 'g2', sezon: '2026-27', aciklama: '2026–27 sezon afişi', renk: '#20264a', resim: 'banner.jpg' },
+  { id: 'g3', sezon: '2025-26', aciklama: 'Batarya paketi montajı', renk: '#2E9E5B' },
+  { id: 'g4', sezon: '2025-26', aciklama: 'Şasi kaynağı', renk: '#3E7BE0' },
+  { id: 'g5', sezon: '2026-27', aciklama: 'Kalıp hazırlığı', renk: '#E0782E' },
+  { id: 'g6', sezon: '2024-25', aciklama: 'Yolcu koltuğu üretimi', renk: '#B54AC4' },
+  { id: 'g7', sezon: '2026-27', aciklama: 'Tanışma toplantısı', renk: '#E0313B' },
+  { id: 'g8', sezon: '2022-23', aciklama: 'ETAFLY ilk sürüş', renk: '#6B7280' },
+]
+
+export const KURALLAR = [
+  { baslik: 'Çalışmalar ve yoklama', maddeler: ['Takvimdeki çalışmalara katılım beklenir, gelemeyecekler kaptanına önceden haber verir.', 'Yoklamayı birim kaptanı uygulamadan alır.'] },
+  { baslik: 'Haftalık rapor', maddeler: ['Her üye haftada bir kısa rapor yazar: ne yaptım, ne kaldı.', 'Test ve ölçüm yaptıysan fotoğraf ve dosyayı rapora ekle.'] },
+  { baslik: 'Atölye ve güvenlik', maddeler: ['Yüksek gerilim (batarya, motor sürücü) çalışmaları en az iki kişiyle yapılır.', 'Çalışma bitince alet ve malzemeler yerine konur.'] },
+  { baslik: 'Dosyalar ve iletişim', maddeler: ['Takımın dosyaları Dosya Arşivi\'ne yüklenir, kişisel bilgisayarda kalmaz.', 'Duyurular sadece #duyurular kanalından yapılır.'] },
+]
+
+export interface KuralBolum { baslik: string; maddeler: string[] }
+export interface TakimBilgi { ad: string; alt: string; aciklama: string; araclar: string; basarilar: string; sponsorlar: string; iletisim: string; kapak?: string; girisGorsel?: string }
+export const TAKIM_BILGI: TakimBilgi = {
+  ad: 'Alfa Eta Elektrikli Araç Takımı', alt: 'Gebze Teknik Üniversitesi · GTÜ Robotik ve Otomasyon Kulübü',
+  aciklama: 'TEKNOFEST Uluslararası Elektrikli Araç Yarışları, Elektromobil kategorisinde yarışan öğrenci takımı.',
+  araclar: 'ETAFLY (2023) · YANKI (2026)', basarilar: '2022, 2023 ve 2025 finalist · 2026 yarış haftası',
+  sponsorlar: 'Demsay · Odak PCB · Özdisan · Soldex · Tasarım Makina', iletisim: '@gturobotik',
+}
+
+// ---------- Etkinlikler (bugüne göre) ----------
+function etkinlikUret(): Etkinlik[] {
+  const l: Etkinlik[] = []
+  for (let h = -5; h <= 5; h++) {
+    l.push({ id: `g${h}`, tarih: gun(haftaGunu(h, 5)), saat: '10:00', bitis: '14:00', baslik: 'Genel çalışma', birim: 'genel', yer: 'Atölye', duzenleyen: 'yusuf', katilimci: 'genel', gundem: 'Haftalık durum, birim sunumları' })
+    l.push({ id: `e${h}`, tarih: gun(haftaGunu(h, 1)), saat: '18:00', bitis: '20:00', baslik: ['BMS hücre testi', 'CAN haberleşme', 'Motor sürücü ayarı', 'Telemetri kartı', 'BMS kartı lehim', 'Şarj birimi testi', 'İzolasyon ölçümü', 'BMS hücre testi', 'AKS PCB', 'CAN testi', 'Batarya montajı'][h + 5], birim: 'elektronik', yer: 'Elektronik Lab', duzenleyen: 'cengiz', katilimci: 'elektronik' })
+    l.push({ id: `m${h}`, tarih: gun(haftaGunu(h, 3)), saat: '16:00', bitis: '19:00', baslik: ['Şasi ölçü', 'Fren hesabı', 'Direksiyon', 'Şasi kesim', 'Fren montajı', 'Şasi kaynağı', 'Roll cage', 'Şasi kaynağı', 'Kapı mekanizması', 'Roll cage testi', 'Montaj provası'][h + 5], birim: 'mekanik', yer: 'Atölye', duzenleyen: 'mustafa', katilimci: 'mekanik' })
+    l.push({ id: `k${h}`, tarih: gun(haftaGunu(h, 2)), saat: '15:00', bitis: '18:00', baslik: ['Kalıp tasarımı', 'Kalıp hazırlık', 'Kalıp', 'Malzeme sayımı', 'Kalıp', 'Laminasyon', 'Kalıp zımpara', 'Laminasyon', 'Koltuk kalıbı', 'Kabuk birleştirme', 'Boya hazırlık'][h + 5], birim: 'kompozit', yer: 'Kompozit Atölyesi', duzenleyen: 'gulsum', katilimci: 'kompozit' })
+  }
+  l.push({ id: 't1', tarih: gun(1), saat: '21:00', bitis: '22:00', baslik: 'TTR planlama toplantısı', birim: 'genel', toplanti: true, link: 'https://meet.google.com/aet-ttrp-lan', duzenleyen: 'yusuf', katilimci: 'genel', gundem: '2027 TTR takvimi, birim görev dağılımı' })
+  l.push({ id: 't2', tarih: gun(-9), saat: '21:00', bitis: '21:45', baslik: 'Sponsor görüşmesi hazırlığı', birim: 'sosyal', toplanti: true, link: 'https://meet.google.com/aet-spon-sor', duzenleyen: 'yusuf', katilimci: 'kaptanlar', gundem: 'Sponsor dosyası ve sunum' })
+  l.push({ id: 't3', tarih: gun(6), saat: '20:30', bitis: '21:30', baslik: 'Elektronik haftalık toplantı', birim: 'elektronik', toplanti: true, yer: 'Atölye', duzenleyen: 'cengiz', katilimci: 'elektronik', gundem: 'BMS kararı ve CAN mesaj listesi' })
+  return l
+}
+
+// Basit, her açılışta aynı sonucu veren sözde rastgele
+const karma = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295 }
+
+function detayUret(y: Record<string, string[]>, etk: Etkinlik[]) {
+  const N = ['Sınav', 'Ders', 'Hastalık', 'Şehir dışı', 'Haber vermedi']
+  const o: Record<string, Record<string, { gec?: number; neden?: string }>> = {}
+  etk.forEach((e, i) => {
+    const g = y[e.id]; if (!g) return
+    const d: Record<string, { gec?: number; neden?: string }> = {}
+    if (g.length > 2) d[g[g.length - 1]] = { gec: [15, 30, 10, 45][i % 4] }
+    if (g.length > 5 && i % 2) d[g[2]] = { gec: 20 }
+    UYELER.filter((u) => (e.birim === 'genel' || u.birim === e.birim) && !g.includes(u.id)).forEach((u, j) => { if ((i + j) % 4 !== 3) d[u.id] = { neden: N[(i + j) % N.length] } })
+    o[e.id] = d
+  })
+  return o
+}
+
+function yoklamaUret(etk: Etkinlik[]): Record<string, string[]> {
+  const y: Record<string, string[]> = {}
+  const b = bugunStr()
+  for (const e of etk) {
+    if (e.tarih >= b || e.toplanti) continue
+    const kim = UYELER.filter((u) => e.birim === 'genel' || u.birim === e.birim)
+    y[e.id] = kim.filter((u) => karma(e.id + u.id) < 0.55 + u.aktifGun * 0.06).map((u) => u.id)
+  }
+  return y
+}
+
+// ---- Atölye malzeme listesi (Enes 03.12.2026): her birimin kendi listesi ----
+export type MalzemeBirim = 'adet' | 'm' | 'm²' | 'kg' | 'L' | 'paket' | 'makara' | 'rulo'
+export interface MalzemeHareket { zaman: string; kisi: string; degisim?: number; metin: string }
+export interface Malzeme {
+  id: string; birim: BirimId; ad: string; kategori: string; miktar: number; olcu: MalzemeBirim; min: number
+  yer?: string; not?: string; tedarikci?: string
+  /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
+  siparis?: { kisi: string; tarih: string }
+  /** Biri "alınmalı" dedi (eşiğin üstünde olsa da) */
+  talep?: { kisi: string; tarih: string; not?: string }
+  arsiv?: boolean
+  gecmis: MalzemeHareket[]
+}
+export const MALZEME_KATEGORI: Partial<Record<BirimId, string[]>> = {
+  elektronik: ['Batarya', 'Kablo ve konnektör', 'Kart ve entegre', 'Sigorta ve koruma', 'Sarf'],
+  mekanik: ['Bağlantı elemanı', 'Rulman ve aktarma', 'Fren', 'Profil ve sac', 'Sarf'],
+  kompozit: ['Elyaf', 'Reçine', 'Vakum ve kalıp', 'Sarf'],
+}
+export const malzemeDurum = (m: Malzeme): 'bitti' | 'az' | 'yeterli' => (m.miktar <= 0 ? 'bitti' : m.miktar <= m.min ? 'az' : 'yeterli')
+export function malzemeOrnek(): Malzeme[] {
+  const z = (g: number, sa = '15:20') => `${gun(g)}T${sa}`
+  const M = (id: string, birim: BirimId, ad: string, kategori: string, miktar: number, olcu: MalzemeBirim, min: number, yer: string, kisi: string, g: number, ek: Partial<Malzeme> = {}): Malzeme =>
+    ({ id, birim, ad, kategori, miktar, olcu, min, yer, gecmis: [{ zaman: z(g), kisi, metin: 'sayımı güncelledi' }], ...ek })
+  return [
+    M('m1', 'elektronik', '18650 Li-ion hücre (3,6 V 3500 mAh)', 'Batarya', 12, 'adet', 20, 'Dolap E1 · yangın kutusu', 'enes', -2, { not: 'Yedek modül için 18 hücre lazım.', siparis: { kisi: 'cengiz', tarih: gun(-1) } }),
+    M('m2', 'elektronik', 'Nikel şerit 0,15 × 8 mm', 'Batarya', 6, 'm', 10, 'Dolap E1', 'muhammed', -4),
+    M('m3', 'elektronik', 'XT90 konnektör (anti-spark)', 'Kablo ve konnektör', 6, 'adet', 4, 'Kutu E2', 'enes', -6),
+    M('m4', 'elektronik', '16 AWG silikon kablo (kırmızı/siyah)', 'Kablo ve konnektör', 24, 'm', 20, 'Raf E3', 'omer', -3),
+    M('m5', 'elektronik', 'STM32F446 geliştirme kartı', 'Kart ve entegre', 3, 'adet', 2, 'Kutu E4', 'cengiz', -9),
+    M('m6', 'elektronik', 'TJA1050 CAN alıcı-verici', 'Kart ve entegre', 5, 'adet', 4, 'Kutu E4', 'cengiz', -9),
+    M('m7', 'elektronik', 'Bıçak sigorta 50 A', 'Sigorta ve koruma', 0, 'adet', 4, 'Kutu E2', 'omer', -1, { not: 'Son ikisi sürüş testinde attı.' }),
+    M('m8', 'elektronik', 'Lehim teli 0,8 mm (Sn60Pb40)', 'Sarf', 1, 'makara', 1, 'Lehim istasyonu', 'enes', -5),
+    M('m9', 'elektronik', 'Isıyla daralan makaron seti', 'Sarf', 3, 'paket', 2, 'Lehim istasyonu', 'muhammed', -7),
+    M('k1', 'mekanik', 'M6 × 20 imbus cıvata (DIN 912, 8.8)', 'Bağlantı elemanı', 140, 'adet', 100, 'Çekmece M1', 'mustafa', -3),
+    M('k2', 'mekanik', 'M8 fiberli somun', 'Bağlantı elemanı', 45, 'adet', 50, 'Çekmece M1', 'mustafa', -2),
+    M('k3', 'mekanik', '6204-2RS rulman', 'Rulman ve aktarma', 4, 'adet', 4, 'Dolap M2', 'mustafa', -8),
+    M('k4', 'mekanik', 'Fren hidroliği DOT 4', 'Fren', 0.5, 'L', 1, 'Dolap M3', 'mustafa', -1, { talep: { kisi: 'mustafa', tarih: gun(-1), not: 'Yarıştan önce hava alma için 1 L.' } }),
+    M('k5', 'mekanik', 'Fren balatası (ön)', 'Fren', 2, 'adet', 2, 'Dolap M3', 'mustafa', -10),
+    M('k6', 'mekanik', 'Alüminyum kutu profil 40 × 40 × 2', 'Profil ve sac', 3.2, 'm', 2, 'Profil rafı', 'mustafa', -12),
+    M('k7', 'mekanik', 'Kesme diski 115 mm', 'Sarf', 6, 'adet', 5, 'Taşlama tezgâhı', 'mustafa', -4),
+    M('c1', 'kompozit', 'Cam elyaf kumaş 200 g/m²', 'Elyaf', 14, 'm²', 10, 'Rulo askısı', 'gulsum', -5),
+    M('c2', 'kompozit', 'Karbon elyaf 3K twill 200 g/m²', 'Elyaf', 3, 'm²', 4, 'Rulo askısı', 'gulsum', -6),
+    M('c3', 'kompozit', 'Epoksi laminasyon reçinesi', 'Reçine', 4, 'kg', 5, 'Kimyasal dolabı', 'gulsum', -2, { siparis: { kisi: 'gulsum', tarih: gun(-1) } }),
+    M('c4', 'kompozit', 'Epoksi sertleştirici', 'Reçine', 1.6, 'kg', 1.5, 'Kimyasal dolabı', 'gulsum', -2),
+    M('c5', 'kompozit', 'Vakum torbası filmi', 'Vakum ve kalıp', 12, 'm', 8, 'Kalıp odası', 'gulsum', -7),
+    M('c6', 'kompozit', 'Peel ply', 'Vakum ve kalıp', 9, 'm', 8, 'Kalıp odası', 'gulsum', -7),
+    M('c7', 'kompozit', 'Kalıp ayırıcı vaks', 'Vakum ve kalıp', 2, 'adet', 1, 'Kalıp odası', 'gulsum', -15),
+    M('c8', 'kompozit', 'Nitril eldiven (L)', 'Sarf', 1, 'paket', 3, 'Giriş dolabı', 'gulsum', -1),
+  ]
+}
+
+export interface DemoVeri {
+  uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
+  duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; birim: BirimId; yil: number; etiketler: string[]; zaman: string }[]; ttr?: TTRBolum[]
+  /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
+  kurulum?: boolean
+  /** Birimlerin çalışma alanları (kaptan düzenler) */
+  alanlar?: Record<string, string[]>
+  /** Atölye malzeme listesi, birim birim (03.12.2026) */
+  malzemeler?: Malzeme[]
+}
+
+export function demoVeri(): DemoVeri {
+  const etkinlikler = etkinlikUret()
+  const gorevler: Gorev[] = [
+    { id: 'gr1', baslik: 'Hücre kapasite testi', aciklama: '18650 hücrelerden 20 tanesinin kapasitesini ölç, tabloya işle.', atayan: 'cengiz', atanan: 'enes', son: gun(3), durum: 'bekliyor' },
+    { id: 'gr2', baslik: 'CAN mesaj listesi', aciklama: 'BMS ve motor sürücü arasındaki CAN mesajlarını listele.', atayan: 'hatice', atanan: 'enes', son: gun(6), durum: 'bekliyor' },
+    { id: 'gr3', baslik: 'Daly BMS ile yerli BMS karşılaştırması', atayan: 'cengiz', atanan: 'enes', son: gun(-4), durum: 'bitti', bitis: gun(-5) },
+    { id: 'gr4', baslik: 'Hücre tutucu 3D modeli', atayan: 'cengiz', atanan: 'enes', son: gun(-10), durum: 'bitti', bitis: gun(-11) },
+    { id: 'gr5', baslik: 'BMS dengeleme akımı ölçümü', atayan: 'cengiz', atanan: 'muhammed', son: gun(2), durum: 'bekliyor' },
+    { id: 'gr6', baslik: 'Votol parametre yedeği', atayan: 'cengiz', atanan: 'omer', son: gun(1), durum: 'bekliyor' },
+    { id: 'gr7', baslik: 'Motor sürücü hız sınırı', atayan: 'hatice', atanan: 'omer', son: gun(-2), durum: 'bekliyor' },
+    { id: 'gr8', baslik: 'LoRa menzil testi', atayan: 'hatice', atanan: 'cihan', son: gun(4), durum: 'bekliyor' },
+    { id: 'gr9', baslik: 'AKS kart şeması', atayan: 'cengiz', atanan: 'batuhan', son: gun(5), durum: 'bekliyor' },
+    { id: 'gr10', baslik: 'Ön şarj direnci seçimi', atayan: 'cengiz', atanan: 'bera', son: gun(-3), durum: 'bitti', bitis: gun(-3) },
+    { id: 'gr11', baslik: 'Şarj birimi araştırması', atayan: 'hatice', atanan: 'hamza', son: gun(7), durum: 'bekliyor' },
+    { id: 'gr12', baslik: 'Şasi kaynak listesi', atayan: 'mustafa', atanan: 'ibrahim', son: gun(2), durum: 'bekliyor' },
+    { id: 'gr13', baslik: 'Fren hattı çizimi', atayan: 'mustafa', atanan: 'oguzhan', son: gun(5), durum: 'bekliyor' },
+    { id: 'gr14', baslik: 'Laminasyon malzeme listesi', atayan: 'gulsum', atanan: 'elif', son: gun(1), durum: 'bekliyor' },
+    { id: 'gr15', baslik: 'Sponsor dosyası', atayan: 'yusuf', atanan: 'zeynep', son: gun(3), durum: 'bekliyor' },
+    { id: 'gr16', baslik: 'TTR elektronik bölümü taslağı', atayan: 'yusuf', atanan: 'cengiz', son: gun(8), durum: 'bekliyor' },
+  ]
+  const raporlar: Rapor[] = [
+    { id: 'r1', uye: 'enes', tarih: gun(-6), calisma: `e-1`, metin: '3. modülde dengeleme testini yaptım, fark 160 mV\'den 40 mV\'a düştü. Ölçüm tablosunu ekledim.', ekler: [{ ad: 'balans_olcum.xlsx', tur: 'tablo', boyut: '48 KB' }, { ad: 'modul3.jpg', tur: 'gorsel', boyut: '1,1 MB' }] },
+    { id: 'r2', uye: 'enes', tarih: gun(-13), calisma: `e-2`, metin: 'Daly ve yerli BMS seçeneklerini karşılaştırdım, rapor Dosya Arşivi\'nde.', ekler: [{ ad: 'BMS_Karari.pdf', tur: 'pdf', boyut: '1,2 MB' }] },
+    { id: 'r3', uye: 'muhammed', tarih: gun(-6), calisma: 'e-1', metin: 'Hücre gerilimlerini ölçtüm, 3. modül düşük.', ekler: [] },
+    { id: 'r4', uye: 'omer', tarih: gun(-5), metin: 'VotolStudio ile hız sınırını ayarladım.', ekler: [] },
+    { id: 'r5', uye: 'ibrahim', tarih: gun(-4), calisma: 'm-1', metin: 'Şasi borularını kestik, kaynak listesi hazır.', ekler: [{ ad: 'kesim_listesi.pdf', tur: 'pdf', boyut: '220 KB' }] },
+    { id: 'r6', uye: 'elif', tarih: gun(-5), calisma: 'k-1', metin: 'Kalıp zımparası bitti.', ekler: [{ ad: 'kalip.jpg', tur: 'gorsel', boyut: '2,3 MB' }] },
+  ]
+  const duyurular: Duyuru[] = [
+    { id: 'd1', yazar: 'yusuf', zaman: zaman(0, '09:30'), baslik: 'Cumartesi genel çalışma', metin: 'Cumartesi 10.00\'da atölyede tüm takım toplanıyoruz. Sezon planı ve TTR takvimi konuşulacak, herkes gelsin.', hedef: 'genel', gordum: ['cengiz', 'mustafa', 'gulsum', 'muhammed', 'omer', 'ibrahim', 'elif', 'zeynep', 'talha', 'hatice', 'oguzhan', 'enescan', 'yusufb', 'beyza', 'cihan', 'bera', 'hamza', 'batuhan'] },
+    { id: 'd2', yazar: 'cengiz', zaman: zaman(0, '11:05'), baslik: 'Haftalık raporlar', metin: 'Elektronik ekibi raporları perşembe 23.59\'a kadar yazsın. BMS ve motor sürücü testlerinin fotoğraflarını ekleyin.', hedef: 'elektronik', gordum: ['muhammed', 'omer', 'hatice', 'cihan', 'bera', 'hamza', 'batuhan'] },
+    { id: 'd3', yazar: 'mustafa', zaman: zaman(-1, '18:40'), baslik: 'Şasi kaynağı', metin: 'Şasi kaynağı perşembe başlıyor. Mekanik ekibi 16.00\'da atölyede olsun.', hedef: 'mekanik', gordum: ['ibrahim', 'oguzhan', 'talha', 'yusuf', 'gulsum', 'cengiz'] },
+    { id: 'd4', yazar: 'gulsum', zaman: zaman(-1, '16:15'), baslik: 'Kalıp malzemesi geldi', metin: 'Kompozit kalıp malzemeleri geldi, depoya yerleştirdik. Laminasyon takvimi yakında.', hedef: 'kompozit', gordum: ['elif', 'enescan', 'yusufb', 'yusuf'] },
+    { id: 'd5', yazar: 'yusuf', zaman: zaman(-3, '20:00'), baslik: 'Uygulamaya hoş geldiniz', metin: 'Takımın yeni uygulaması bu. Görevler, raporlar, takvim ve duyurular artık burada. Takım kurallarını okumayı unutmayın.', hedef: 'genel', gordum: ['cengiz', 'hatice', 'mustafa', 'gulsum', 'enes', 'muhammed', 'omer', 'ibrahim', 'elif', 'zeynep'] },
+  ]
+  const mesajlarHam: Mesaj[] = [
+    { id: 'm1', kanal: 'elektronik', yazar: 'cengiz', zaman: zaman(0, '10:12'), metin: 'Bu hafta öncelik BMS kararı ve CAN mesaj listesi. Raporları perşembeye kadar yazalım.' },
+    { id: 'm2', kanal: 'elektronik', yazar: 'omer', zaman: zaman(0, '11:40'), metin: 'Votol parametrelerini okudum, VotolStudio ile hız sınırını ayarlayabiliyoruz.' },
+    { id: 'm3', kanal: 'elektronik', yazar: 'enes', zaman: zaman(0, '12:47'), metin: 'Daly ile yerli BMS karşılaştırmasını Dosya Arşivi\'ne ekledim, bakabilir misiniz?', ek: { ad: 'BMS_Karari_Daly_mi_Yerli_mi.pdf', tur: 'pdf', boyut: '1,2 MB' }, tepki: 4 },
+    { id: 'm4', kanal: 'elektronik', yazar: 'muhammed', zaman: zaman(0, '13:20'), metin: '3. modülde dengesizlik var, yarın 18.00\'de tekrar ölçelim mi? @Enes' },
+    { id: 'msm', kanal: 'elektronik', yazar: 'cengiz', zaman: zaman(0, '13:52'), metin: '', ses: '0:14' },
+    { id: 'm4b', kanal: 'elektronik', yazar: 'hatice', zaman: zaman(0, '14:05'), metin: '@Elektronik perşembe 18.00\'de CAN testi var, laptopunuzu getirin. @Enes Araz BMS kartını da getirir misin?' },
+    { id: 'mdg', kanal: 'genel', yazar: 'alfaeta', zaman: zaman(0, '09:00'), metin: '@herkes Bugün @Muhammed Kartal\'ın Doğum Günü! 🎂', dogumGunu: 'muhammed', tepki: 9 },
+    { id: 'm4c', kanal: 'genel', yazar: 'yusuf', zaman: zaman(0, '09:35'), metin: '@herkes cumartesi 10.00 genel çalışma, sezon planını konuşacağız. @Kaptanlar 9.30\'da gelin.', sabit: true, tepkiler: { '👍': ['cengiz', 'mustafa', 'hatice', 'ibrahim', 'elif'], '🔥': ['muhammed', 'omer'] } },
+    { id: 'man', kanal: 'genel', yazar: 'yusuf', zaman: zaman(0, '09:40'), metin: 'Cumartesi kaç kişi geliyoruz, işaretleyin:', anket: { soru: 'Cumartesi genel çalışmaya gelebilecek misin?', secenekler: [{ ad: 'Geliyorum', oy: ['cengiz', 'hatice', 'mustafa', 'ibrahim', 'elif', 'omer', 'muhammed', 'talha'] }, { ad: 'Geç gelirim', oy: ['gulsum', 'zeynep'] }, { ad: 'Gelemiyorum', oy: ['batuhan'] }] } },
+    { id: 'm5', kanal: 'genel', yazar: 'zeynep', zaman: zaman(-1, '19:02'), metin: 'Cumartesi çalışmasında fotoğraf çekeceğim, galeriye eklenecek.' },
+    { id: 'm6', kanal: 'genel', yazar: 'talha', zaman: zaman(-1, '19:15'), metin: 'Atölyenin anahtarı kimde, bilen var mı?', tepkiler: { ':anahtar_kimde:': ['ibrahim', 'zeynep', 'elif', 'enes'] } },
+    { id: 'm7', kanal: 'genel', yazar: 'ibrahim', zaman: zaman(-1, '19:20'), metin: 'Bende, cumartesi 9.30\'da açarım.', tepkiler: { '🙏': ['talha', 'zeynep'], '👍': ['yusuf'] } },
+    { id: 'm8', kanal: 'mekanik', yazar: 'mustafa', zaman: zaman(-1, '18:45'), metin: 'Kaynak makinesi perşembe gelecek, profil borular hazır.' },
+    { id: 'm9', kanal: 'mekanik', yazar: 'oguzhan', zaman: zaman(-1, '20:10'), metin: 'Fren hattı çizimini bu akşam bitiriyorum.' },
+    { id: 'm10', kanal: 'kompozit', yazar: 'gulsum', zaman: zaman(-1, '16:20'), metin: 'Malzemeler depoda, laminasyon öncesi herkes eldiven ve maske getirsin.' },
+    { id: 'm11', kanal: 'sosyal', yazar: 'zeynep', zaman: zaman(-2, '14:00'), metin: 'Yeni sezon tanıtım postu taslağı hazır.', ek: { ad: 'post_taslak.png', tur: 'gorsel', boyut: '860 KB' } },
+  ]
+  // Eski sayaçlı tepkileri kişi listesine çevir
+  const mesajlar = mesajlarHam.map((m) => (m.tepki && !m.dogumGunu && !m.tepkiler ? { ...m, tepkiler: { '👍': UYELER.filter((u) => u.id !== m.yazar).slice(0, m.tepki).map((u) => u.id) } } : m))
+  const testler: Test[] = [
+    { id: 'ts1', tarih: gun(-3), baslik: 'Batarya modül dengeleme testi', altSistem: 'BMS', birim: 'elektronik', tur: 'test', sonuc: 'sorunlu', yapanlar: ['enes', 'muhammed'], amac: 'Pasif dengelemenin 3 modülde hücre farkını 50 mV altına indirip indirmediğini görmek.',
+      saat: '18:40', cihazlar: 'Multimetre, BMS arayüz yazılımı, termal kamera', kosullar: 'Ortam 22 °C, şarj 4 A, 3 modül seri', adimlar: ['Modülleri %100 şarj et', 'Dengelemeyi aç, 30 dk bekle', 'Hücre gerilimlerini kaydet'], sonrakiAdim: 'Dengeleme akımını artırıp tekrar dene',
+      olcumler: [{ ad: 'Toplam gerilim', deger: '74,6', birim: 'V', min: '72', max: '76' }, { ad: 'En yüksek hücre', deger: '4,12', birim: 'V', not: 'modül 2' }, { ad: 'En düşük hücre', deger: '3,96', birim: 'V', not: 'modül 3' }, { ad: 'Hücre farkı', deger: '160', birim: 'mV', max: '50' }, { ad: 'Sıcaklık', deger: '31', birim: '°C', max: '45' }],
+      ekler: [{ ad: 'olcum.csv', tur: 'tablo', boyut: '12 KB' }, { ad: 'modul3_1.jpg', tur: 'gorsel', boyut: '1,4 MB' }], sorun: '3. modülde fark 160 mV, dengeleme yetişmiyor.' },
+    { id: 'ts2', tarih: gun(-5), baslik: 'Motor sürücü hız sınırı ayarı', altSistem: 'Motor Sürücü', birim: 'elektronik', tur: 'test', sonuc: 'basarili', yapanlar: ['omer'], amac: 'VotolStudio ile hız sınırını yarış kurallarına göre ayarlamak.', olcumler: [{ ad: 'Hız sınırı', deger: '45 km/h' }, { ad: 'Akım sınırı', deger: '120 A' }], ekler: [] },
+    { id: 'ts3', tarih: gun(-6), baslik: '3. modül hücre gerilim farkı', altSistem: 'BMS', birim: 'elektronik', tur: 'ariza', sonuc: 'acik', yapanlar: ['muhammed'], amac: 'Şarj sonrası 3. modülde düşük hücre gerilimi görüldü.', olcumler: [{ ad: 'Hücre farkı', deger: '180 mV' }], ekler: [], sorun: 'Bir hücre grubu diğerlerinden hızlı boşalıyor.', nerede: 'atolye', onem: 'yuksek', belirtiler: 'Şarj sonrası 3. modülde 180 mV fark, boşalmada daha da açılıyor', olasiNeden: 'Zayıf hücre grubu ya da gevşek bara bağlantısı', geciciOnlem: 'Modül 3 testlerden çıkarıldı', sorumlu: 'enes', iliskili: 'ts1' },
+    { id: 'ts4', tarih: gun(-9), baslik: 'Telemetri LoRa menzil denemesi', altSistem: 'Telemetri', birim: 'elektronik', tur: 'test', sonuc: 'basarili', yapanlar: ['cihan'], amac: 'Kampüs içinde LoRa menzilini ölçmek.', olcumler: [{ ad: 'Menzil', deger: '1,2 km' }, { ad: 'Paket kaybı', deger: '%2' }], ekler: [] },
+    { id: 'ts5', tarih: gun(-12), baslik: 'İzolasyon izleme ölçümü', altSistem: 'İzolasyon İzleme Cihazı', birim: 'elektronik', tur: 'test', sonuc: 'basarili', yapanlar: ['hatice'], amac: 'İzolasyon direncinin kurallardaki alt sınırın üstünde olduğunu doğrulamak.', olcumler: [{ ad: 'İzolasyon direnci', deger: '2,4 MΩ' }], ekler: [] },
+    { id: 'ts6', tarih: gun(-16), baslik: 'Ön şarj direnci ısınması', altSistem: 'Batarya', birim: 'elektronik', tur: 'ariza', sonuc: 'cozuldu', yapanlar: ['bera'], amac: 'Ön şarj sırasında direnç aşırı ısındı.', olcumler: [{ ad: 'Sıcaklık', deger: '92 °C' }], ekler: [], sorun: 'Direnç gücü yetersiz.', cozum: 'Daha yüksek güçlü dirençle değiştirildi, test tekrarlandı.' },
+    { id: 'ts7', tarih: gun(-4), baslik: 'Şasi kaynak dikiş kontrolü', altSistem: 'Şasi/Rollcage Sistemi', birim: 'mekanik', tur: 'test', sonuc: 'basarili', yapanlar: ['ibrahim', 'mustafa'], amac: 'Deneme kaynaklarının sağlamlığını kontrol etmek.', olcumler: [{ ad: 'Kontrol edilen dikiş', deger: '12' }], ekler: [] },
+    { id: 'ts8', tarih: gun(-7), baslik: 'Kalıp yüzey pürüzü', altSistem: 'Kalıp', birim: 'kompozit', tur: 'ariza', sonuc: 'inceleniyor', yapanlar: ['enescan'], amac: 'Kalıp yüzeyinde pürüz tespit edildi.', olcumler: [], ekler: [], sorun: 'Zımpara sonrası yüzeyde iz kaldı.' },
+  ]
+  const dosyalar: Dosya[] = [
+    { id: 'f1', ad: '2026 TTR.pdf', klasor: 'ttr', tur: 'pdf', boyut: '8,4 MB', yukleyen: 'yusuf', tarih: gun(-20) },
+    { id: 'f2', ad: 'Yarışma Teknik Kuralları 2026.pdf', klasor: 'ttr', tur: 'pdf', boyut: '3,1 MB', yukleyen: 'yusuf', tarih: gun(-20) },
+    { id: 'f3', ad: 'TTR Puanlama Tablosu.xlsx', klasor: 'ttr', tur: 'tablo', boyut: '64 KB', yukleyen: 'yusuf', tarih: gun(-18) },
+    { id: 'f4', ad: 'Sezon planı 2026–27.pdf', klasor: 'genel', tur: 'pdf', boyut: '540 KB', yukleyen: 'yusuf', tarih: gun(-15) },
+    { id: 'f5', ad: 'Sponsor dosyası.pdf', klasor: 'sosyal', tur: 'pdf', boyut: '4,2 MB', yukleyen: 'zeynep', tarih: gun(-8) },
+    { id: 'f6', ad: 'BMS_Karari_Daly_mi_Yerli_mi.pdf', klasor: 'elektronik', tur: 'pdf', boyut: '1,2 MB', yukleyen: 'enes', tarih: gun(0), alan: 'BMS' },
+    { id: 'f7', ad: 'Elektrik şeması v3.pdf', klasor: 'elektronik', tur: 'pdf', boyut: '2,0 MB', yukleyen: 'cengiz', tarih: gun(-6) },
+    { id: 'f8', ad: 'BMS_kart.kicad_pcb', klasor: 'elektronik', tur: 'cad', boyut: '3,6 MB', yukleyen: 'muhammed', tarih: gun(-4), alan: 'BMS' },
+    { id: 'f9', ad: 'CAN mesaj listesi.xlsx', klasor: 'elektronik', tur: 'tablo', boyut: '36 KB', yukleyen: 'hatice', tarih: gun(-2), alan: 'AKS' },
+    { id: 'f10', ad: 'Şasi.SLDPRT', klasor: 'mekanik', tur: 'cad', boyut: '14 MB', yukleyen: 'ibrahim', tarih: gun(-7), alan: 'Şasi/Rollcage Sistemi' },
+    { id: 'f11', ad: 'Fren hesabı.pdf', klasor: 'mekanik', tur: 'pdf', boyut: '780 KB', yukleyen: 'oguzhan', tarih: gun(-5), alan: 'Fren Sistemi' },
+    { id: 'f12', ad: 'Kalıp ölçüleri.pdf', klasor: 'kompozit', tur: 'pdf', boyut: '1,6 MB', yukleyen: 'gulsum', tarih: gun(-9), alan: 'Kalıp' },
+    { id: 'f13', ad: 'balans_olcum.xlsx', klasor: 'rapor', tur: 'tablo', boyut: '48 KB', yukleyen: 'enes', tarih: gun(-6), rapor: 'r1' },
+    { id: 'f14', ad: 'modul3.jpg', klasor: 'rapor', tur: 'gorsel', boyut: '1,1 MB', yukleyen: 'enes', tarih: gun(-6), rapor: 'r1' },
+    { id: 'f15', ad: 'kesim_listesi.pdf', klasor: 'rapor', tur: 'pdf', boyut: '220 KB', yukleyen: 'ibrahim', tarih: gun(-4), rapor: 'r5' },
+    { id: 'f16', ad: 'kalip.jpg', klasor: 'rapor', tur: 'gorsel', boyut: '2,3 MB', yukleyen: 'elif', tarih: gun(-5), rapor: 'r6' },
+    { id: 'f17', ad: 'Takım logosu.png', klasor: 'genel', tur: 'gorsel', boyut: '170 KB', yukleyen: 'zeynep', tarih: gun(-25) },
+    { id: 'f18', ad: 'YANKI TTR 2026 son hali.pdf', klasor: 'ttr', tur: 'pdf', boyut: '9,8 MB', yukleyen: 'yusuf', tarih: '2026-05-12', sezon: '2025-26' },
+    { id: 'f19', ad: 'YANKI yarış haftası.jpg', klasor: 'genel', tur: 'gorsel', boyut: '2,4 MB', yukleyen: 'yusuf', tarih: '2026-08-25', sezon: '2025-26' },
+  ]
+  return {
+    uyeler: UYELER.map((u) => ({ ...u, mail: okulMaili(u.ad) })), gorevler, raporlar, etkinlikler, ...(() => { const y = yoklamaUret(etkinlikler); return { yoklama: y, yoklamaDetay: detayUret(y, etkinlikler) } })(), duyurular, mesajlar, testler, dosyalar, malzemeler: malzemeOrnek(),
+    sezonlar: SEZONLAR.map((s) => ({ ...s })), galeri: GALERI, kurallarOkuyan: ['cengiz', 'hatice', 'mustafa', 'gulsum', 'muhammed', 'omer', 'ibrahim'], davetler: [],
+    kayitlar: KAYITLAR(), emojiler: EMOJILER.map((e) => ({ ...e })),
+  }
+}
+
+const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', İ: 'i' }
+export const okulMaili = (ad: string) => ad.toLocaleLowerCase('tr').replace(/[çğıöşüİ]/g, (c) => ASCII[c] ?? c).replace(/[^a-z ]/g, '').trim().split(/\s+/).filter((p) => p.length > 1).join('.') + '@gtu.edu.tr'
+
+export const EMOJILER: TakimEmoji[] = [
+  { id: 'e1', ad: 'kaynak_patladi', resim: '/emoji/kaynak_patladi.webp', ekleyen: 'cengiz' },
+  { id: 'e2', ad: 'lehim_kokusu', resim: '/emoji/lehim_kokusu.webp', ekleyen: 'hatice' },
+  { id: 'e3', ad: 'anahtar_kimde', resim: '/emoji/anahtar_kimde.webp', ekleyen: 'yusuf' },
+  { id: 'e4', ad: 'pilot_hazir', resim: '/emoji/pilot_hazir.webp', ekleyen: 'mustafa' },
+]
+
+function KAYITLAR(): Kayit[] {
+  const k = (id: string, kisi: string, tur: Kayit['tur'], metin: string, z: string, detay?: string): Kayit => ({ id, kisi, tur, metin, zaman: z, detay })
+  return [
+    k('k1', 'cengiz', 'duyuru', 'Haftalık raporlar duyurusunu yaptı', zaman(0, '11:05'), 'Hedef: Elektronik'),
+    k('k2', 'yusuf', 'duyuru', 'Cumartesi genel çalışma duyurusunu yaptı', zaman(0, '09:30'), 'Hedef: Tüm takım'),
+    k('k3', 'enes', 'gorev', 'Daly BMS ile yerli BMS karşılaştırması görevini bitirdi', zaman(-5, '22:14')),
+    k('k4', 'enes', 'rapor', 'Haftalık rapor yazdı', zaman(-6, '21:37'), '3. modülde dengeleme testi, 2 ek'),
+    k('k5', 'hatice', 'yoklama', 'Elektronik çalışmasında yoklama aldı', zaman(-6, '20:05'), 'CAN haberleşme · 6/8 kişi geldi'),
+    k('k6', 'mustafa', 'yoklama', 'Mekanik çalışmasında yoklama aldı', zaman(-4, '19:10'), 'Şasi kesim · 4/4 kişi geldi'),
+    k('k7', 'ibrahim', 'rapor', 'Haftalık rapor yazdı', zaman(-4, '18:02'), 'Şasi boruları kesildi, 1 ek'),
+    k('k8', 'yusuf', 'rol', 'Mustafa Kışla kişisine Pilot rolünü verdi', zaman(-3, '20:41')),
+    k('k9', 'yusuf', 'davet', 'Davet kodu oluşturdu', zaman(-3, '20:30'), 'Elektronik · 2026 katılımlı'),
+    k('k10', 'bera', 'gorev', 'Ön şarj direnci seçimi görevini bitirdi', zaman(-3, '17:48')),
+    k('k11', 'yusuf', 'kanal', '#genel kanalını düzenledi', zaman(-3, '12:15'), 'Renk değişti'),
+    k('k12', 'cengiz', 'emoji', ':kaynak_patladi: emojisini ekledi', zaman(-2, '23:02')),
+    k('k13', 'gulsum', 'duyuru', 'Kalıp malzemesi geldi duyurusunu yaptı', zaman(-1, '16:15'), 'Hedef: Kompozit'),
+    k('k14', 'elif', 'rapor', 'Haftalık rapor yazdı', zaman(-5, '19:40'), 'Kalıp zımparası bitti, 1 ek'),
+    k('k15', 'yusuf', 'kural', 'Takım kurallarını güncelledi', zaman(-7, '21:00'), 'Atölye ve güvenlik bölümü'),
+  ]
+}
+
+/** Sıfırdan başlayan uygulama: sadece takım kaptanı, üç temel kanal, boş sezon. */
+export function bosVeri(): DemoVeri {
+  const kaptan: Uye = { id: 'kaptan', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: SEZON_YILI, durum: 'on', sonGorulme: 'şimdi', aktifGun: 1 }
+  return {
+    uyeler: [{ ...kaptan, mail: okulMaili(kaptan.ad) }], gorevler: [], raporlar: [], etkinlikler: [], yoklama: {}, yoklamaDetay: {}, duyurular: [], mesajlar: [], testler: [], dosyalar: [], malzemeler: [],
+    sezonlar: [{ id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: kaptan.ad, uyeSayisi: 1 }], galeri: [], kurallarOkuyan: [], kurallar: [], davetler: [], kayitlar: [], emojiler: [], ttr: ttrBos(),
+    kanallar: KANALLAR.filter((k) => ['kurallar', 'duyurular', 'genel'].includes(k.id)).map((k) => ({ ...k })),
+    takim: { ...TAKIM_BILGI, araclar: '', basarilar: '', sponsorlar: '' }, alanlar: JSON.parse(JSON.stringify(ALT_SISTEMLER)), kurulum: true,
+  }
+}
