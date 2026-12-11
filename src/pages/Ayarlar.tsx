@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { birim, type Uye } from '../data/demo'
-import { useS, type Ayarlar } from '../store'
+import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
@@ -88,29 +88,51 @@ function Profil() {
 
 function Gorunum() {
   const { ayar, ayarla, t } = useS()
-  const tema: [Ayarlar['tema'], string, string, string][] = [['acik', t('Açık'), '#f4f1ee', '#fff'], ['koyu', t('Koyu'), '#141416', '#1c1c20'], ['sistem', t('Sistem'), 'linear-gradient(90deg,#f4f1ee 50%,#141416 50%)', 'linear-gradient(90deg,#fff 50%,#1c1c20 50%)']]
   const baslik = (a: string, b?: string) => <div style={{ margin: '18px 0 8px' }}><div className="form-baslik">{a}</div>{b && <div className="etk">{b}</div>}</div>
   return (
     <>
       <h2>{t('Görünüm')}</h2>
-      {baslik(t('Tema'))}
-      <div style={{ display: 'flex', gap: 10 }}>
-        {tema.map(([k, a, z, p]) => (
-          <button key={k} className={`tema-kart ${ayar.tema === k ? 'secili' : ''}`} onClick={() => ayarla({ tema: k })}>
-            <div style={{ height: 62, borderRadius: 8, background: z, padding: 7, display: 'flex', gap: 5 }}><div style={{ width: 22, borderRadius: 4, background: 'rgba(128,128,128,.25)' }} /><div style={{ flex: 1, borderRadius: 5, background: p, boxShadow: '0 1px 2px rgba(0,0,0,.1)' }} /></div>
-            <div style={{ marginTop: 6, fontWeight: 550, fontSize: 13 }}>{a}</div>
-          </button>
-        ))}
-      </div>
-      {baslik(t('Vurgu rengi'), 'Arka plan, seçili öğeler ve butonlar bu renge döner.')}
-      <div style={{ display: 'flex', gap: 8 }}>
-        {TONLAR.map((c) => <button key={c} className="renk-nokta" style={{ background: c, boxShadow: ayar.ton === c ? `0 0 0 3px var(--panel), 0 0 0 5px ${c}` : undefined }} onClick={() => ayarla({ ton: c })}>{ayar.ton === c && <I n="check" s={14} c="#fff" />}</button>)}
-      </div>
+      {baslik(t('Tema ve renk'), 'Kadranda rengini seç; aşağıdaki kaydırıcı arka planın ne kadar renkli olacağını ayarlar.')}
+      <RenkKadrani />
       <div className="satir" style={{ marginTop: 14 }}><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Renkli arka plan')}</b><div className="etk">Kapalıyken arka plan gri olur.</div></div><Anahtar acik={ayar.renkliYan} degis={(v) => ayarla({ renkliYan: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Yazı boyutu')}</b></div><Sekme secenek={[['kucuk', t('Küçük')], ['normal', t('Normal')], ['buyuk', t('Büyük')]]} deger={ayar.yazi} degis={(v) => ayarla({ yazi: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Kenar çubuğu konumu')}</b><div className="etk">Menüyü sağda kullanmak isteyenler için.</div></div><Sekme secenek={[['sol', t('Sol')], ['sag', t('Sağ')]]} deger={ayar.yan} degis={(v) => ayarla({ yan: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}><I n="languages" s={14} /> {t('Dil')}</b><div className="etk">Mesajlar ve raporlar çevrilmez.</div></div><Sekme secenek={[['tr', 'Türkçe'], ['en', 'English']]} deger={ayar.dil} degis={(v) => ayarla({ dil: v })} /></div>
     </>
+  )
+}
+
+function RenkKadrani() {
+  const { ayar, ayarla, t } = useS()
+  const pad = useRef<HTMLDivElement>(null)
+  const [h, sa, l] = hexHsl(ayar.ton)
+  const [kod, setKod] = useState(ayar.ton)
+  useEffect(() => setKod(ayar.ton), [ayar.ton])
+  // x: renk tonu (0-360), y: açıklık (üst %72, alt %32); doygunluk sabit canlı tutulur
+  const x = h / 360, y = Math.min(1, Math.max(0, (72 - l) / 40))
+  const sec = (e: React.PointerEvent) => {
+    const r = pad.current!.getBoundingClientRect()
+    const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+    ayarla({ ton: hslHex(px * 359.9, Math.max(sa, 70), 72 - py * 40) })
+  }
+  const temalar: [Ayarlar['tema'], string, string][] = [['sistem', 'sparkles', t('Sistem')], ['acik', 'sun', t('Açık')], ['koyu', 'moon', t('Koyu')]]
+  return (
+    <div className="kadran">
+      <div ref={pad} className="kadran-pad" onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); sec(e) }} onPointerMove={(e) => { if (e.buttons) sec(e) }}>
+        <div className="kadran-tema" onPointerDown={(e) => e.stopPropagation()}>
+          {temalar.map(([k, ik, ad]) => <button key={k} className={ayar.tema === k ? 'secili' : ''} onClick={() => ayarla({ tema: k })} data-ipucu={ad} aria-label={ad}><I n={ik} s={15} /></button>)}
+        </div>
+        <span className="kadran-top" style={{ left: `${x * 100}%`, top: `${y * 100}%`, background: ayar.ton }} />
+      </div>
+      <div className="kadran-renkler">
+        {TONLAR.map((c) => <button key={c} className={ayar.ton.toUpperCase() === c.toUpperCase() ? 'secili' : ''} style={{ background: c }} onClick={() => ayarla({ ton: c })} aria-label={c} />)}
+      </div>
+      <div className="kadran-alt">
+        <label>{t('Canlılık')}</label>
+        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 60} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
+        <input className="kadran-kod" value={kod} maxLength={7} onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`; setKod(v); if (/^#[0-9a-f]{6}$/i.test(v)) ayarla({ ton: v.toUpperCase() }) }} aria-label="Renk kodu" />
+      </div>
+    </div>
   )
 }
 

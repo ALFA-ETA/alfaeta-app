@@ -1,6 +1,8 @@
 :root {
   --ton: #e8474f;
-  --zemin: color-mix(in srgb, var(--ton) 16%, #f4f1ee);
+  --k-acik: 37%; --k-koyu: 27%; --ton2: var(--ton);
+  --zemin: color-mix(in srgb, var(--ton) var(--k-acik), #f4f1ee);
+  --zemin2: color-mix(in srgb, var(--ton2) calc(var(--k-acik) * .8), #f4f1ee);
   --panel: #ffffff;
   --panel2: #fafafa;
   --dolgu: #f3f3f4;
@@ -15,7 +17,8 @@
   color-scheme: light;
 }
 :root[data-tema='koyu'] {
-  --zemin: color-mix(in srgb, var(--ton) 12%, #232428);
+  --zemin: color-mix(in srgb, var(--ton) var(--k-koyu), #1f2024);
+  --zemin2: color-mix(in srgb, var(--ton2) calc(var(--k-koyu) * .75), #1f2024);
   --panel: #2b2c30;
   --panel2: #27282c;
   --dolgu: #36373c;
@@ -28,8 +31,8 @@
   --golge: 0 1px 3px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
-:root[data-renkli='hayir'] { --zemin: #ececee; }
-:root[data-renkli='hayir'][data-tema='koyu'] { --zemin: #222327; }
+:root[data-renkli='hayir'] { --zemin: #ececee; --zemin2: #ececee; }
+:root[data-renkli='hayir'][data-tema='koyu'] { --zemin: #222327; --zemin2: #222327; }
 :root[data-mac='evet'] { --ust-bosluk: 26px; }
 /* Windows: Segoe UI ara kalınlıkları (500, 550, 650) desteklemediği için yazılar kalın görünüyordu.
    Uygulamayla gelen Inter değişken fontu her kalınlığı birebir çizer; başlıklar biraz inceltilir. */
@@ -42,7 +45,7 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   font: 14px/1.45 -apple-system, 'SF Pro Text', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--yazi);
-  background: var(--zemin);
+  background: var(--zemin) linear-gradient(135deg, var(--zemin) 0%, var(--zemin2) 100%) fixed;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -1411,3 +1414,23 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .baglanti-serit.geldi { background: #2E9E5B; }
 @keyframes serit-gel { from { opacity: 0; transform: translate(-50%, -8px) } }
 @media (prefers-reduced-motion: reduce) { .acilis-yol i, .acilis-hiz i, .acilis-arac, .acilis-hucreler i.sarj { animation: none; } }
+
+/* Renk kadranı (Arc gibi, 11.12.2026): x = renk tonu, y = açıklık; altta hazır renkler, canlılık ve kod */
+.kadran { border-radius: 16px; padding: 12px; background: var(--dolgu); max-width: 460px; }
+.kadran-pad { position: relative; height: 190px; border-radius: 12px; cursor: crosshair; touch-action: none;
+  background: linear-gradient(to bottom, rgba(255,255,255,.6), rgba(255,255,255,0) 48%, rgba(0,0,0,0) 52%, rgba(0,0,0,.5)),
+    linear-gradient(to right, hsl(0 78% 55%), hsl(40 78% 55%), hsl(80 78% 55%), hsl(120 78% 55%), hsl(160 78% 55%), hsl(200 78% 55%), hsl(240 78% 55%), hsl(280 78% 55%), hsl(320 78% 55%), hsl(360 78% 55%)); }
+.kadran-tema { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0,0,0,.22); backdrop-filter: blur(6px); }
+.kadran-tema button { width: 30px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; opacity: .75; }
+.kadran-tema button.secili { background: rgba(255,255,255,.28); opacity: 1; }
+.kadran-top { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: none; }
+.kadran-renkler { display: flex; gap: 8px; align-items: center; margin: 12px 2px 4px; flex-wrap: wrap; }
+.kadran-renkler button { width: 24px; height: 24px; border-radius: 50%; }
+.kadran-renkler button.secili { box-shadow: 0 0 0 2px var(--dolgu), 0 0 0 4px var(--yazi); }
+.kadran-alt { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.kadran-alt label { font-size: 12px; color: var(--soluk); white-space: nowrap; }
+.kadran-kaydir { flex: 1; -webkit-appearance: none; appearance: none; height: 10px; border-radius: 99px; outline: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ton) 12%, var(--panel)), var(--ton)); }
+.kadran-kaydir::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 26px; border-radius: 7px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.3); cursor: grab; }
+.kadran-kaydir::-moz-range-thumb { width: 18px; height: 26px; border-radius: 7px; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
+.kadran-kod { width: 92px; height: 30px; border-radius: 8px; border: 1px solid var(--cizgi); background: var(--panel); padding: 0 8px; font-family: ui-monospace, monospace; font-size: 12.5px; text-transform: uppercase; }

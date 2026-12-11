@@ -10,7 +10,7 @@ export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malz
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
 
 export interface Ayarlar {
-  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; yanGizli?: boolean
+  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean
   bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
   uygulamaDurumu: boolean; projeGoster: boolean
 }
@@ -22,6 +22,26 @@ const VARSAYILAN_AYAR: Ayarlar = {
 interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
 const ANAHTAR = ONLINE ? 'alfaeta-online' : 'alfaeta-demo'
 const SURUM = 9
+
+/** Renk kodunu HSL'de verilen derece kadar döndürür */
+export function tonKaydir(hex: string, derece: number): string {
+  const [h, sa, l] = hexHsl(hex); return hslHex((h + derece) % 360, sa, l)
+}
+export function hexHsl(hex: string): [number, number, number] {
+  const m = hex.replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map((x) => x + x).join('') : m, 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  if (!d) return [0, 0, l * 100]
+  const s = d / (1 - Math.abs(2 * l - 1))
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [(h * 60 + 360) % 360, s * 100, l * 100]
+}
+export function hslHex(h: number, s: number, l: number): string {
+  s /= 100; l /= 100
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l)
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0')
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase()
+}
 
 /** Eski kayıtta hiç olmayan zorunlu liste alanlarını boş liste yapar; var olan veriye dokunmaz */
 function eksikTamamla(v: DemoVeri): DemoVeri {
@@ -198,8 +218,13 @@ export function Saglayici({ children }: { children: ReactNode }) {
     r.dataset.mac = /Mac/.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window ? 'evet' : 'hayir'
     r.dataset.win = /Windows/.test(navigator.userAgent) ? 'evet' : 'hayir'
     r.style.setProperty('--ton', ayar.ton)
+    // Canlılık (0-100): arka planın vurgu rengini ne kadar taşıdığı; ikinci ton biraz kaydırılmış renk (Arc gibi geçişli zemin)
+    const c = ayar.canlilik ?? 60
+    r.style.setProperty('--k-acik', `${Math.round(8 + c * 0.47)}%`)
+    r.style.setProperty('--k-koyu', `${Math.round(6 + c * 0.34)}%`)
+    r.style.setProperty('--ton2', tonKaydir(ayar.ton, 32))
     r.lang = ayar.dil
-  }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil])
+  }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil, ayar.canlilik])
 
   const tost = useCallback((metin: string) => {
     const id = Date.now() + Math.random()
