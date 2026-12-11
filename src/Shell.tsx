@@ -3,7 +3,7 @@ import { AKTIF_SEZON, birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifS
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
-import { Av, DURUM, I, Pencere } from './ui'
+import { Av, DepoImg, DURUM, I, Pencere } from './ui'
 import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
@@ -251,7 +251,7 @@ function TakimKarti() {
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 95 }} onClick={() => katmanAc(null)} />
       <div ref={ref} className="acilir" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
-        <img src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
+        <DepoImg src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
         <div style={{ padding: '14px 20px 18px' }}>
           <div style={{ fontWeight: 750, fontSize: 18 }}>{b.ad}</div>
           <div className="etk">{b.alt}</div>

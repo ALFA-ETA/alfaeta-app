@@ -1,7 +1,7 @@
 // Emoji: seçici (arama, kategoriler, son kullanılanlar, takım emojileri), metinde :takim_emojisi: gösterimi
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { TakimEmoji } from './data/demo'
-import { I } from './ui'
+import { DepoImg, I } from './ui'
 
 type E = [string, string] // [emoji, türkçe anahtar kelimeler]
 export const KATEGORI: [string, string, E[]][] = [
@@ -46,7 +46,7 @@ export const sonaEkle = (e: string) => { try { localStorage.setItem(SON_ANAHTAR,
 export function Emj({ e, emojiler, s = 18 }: { e: string; emojiler: TakimEmoji[]; s?: number }) {
   const m = /^:([\p{L}\d_]+):$/u.exec(e)
   const t = m && emojiler.find((x) => x.ad === m[1])
-  if (t) return <img className="emj" src={t.resim} alt={e} title={e} style={{ width: s, height: s }} />
+  if (t) return <DepoImg className="emj" src={t.resim} alt={e} title={e} style={{ width: s, height: s }} />
   return <span className="emj-t" style={{ fontSize: s * 0.9 }}>{e}</span>
 }
 /** Metindeki :takim_emojisi: kalıplarını resme çevirir */
@@ -59,7 +59,7 @@ export function emojiliMetin(metin: string, emojiler: TakimEmoji[], anahtar = 0)
     const t = emojiler.find((x) => x.ad === m![1])
     if (!t) continue
     if (m.index > son) out.push(metin.slice(son, m.index))
-    out.push(<img key={`${anahtar}-${m.index}`} className="emj" src={t.resim} alt={m[0]} title={m[0]} />)
+    out.push(<DepoImg key={`${anahtar}-${m.index}`} className="emj" src={t.resim} alt={m[0]} title={m[0]} />)
     son = m.index + m[0].length
   }
   if (son < metin.length) out.push(metin.slice(son))
@@ -104,7 +104,7 @@ export function EmojiSecici({ sec, kapat, emojiler, stil }: { sec: (e: string) =
   const sonuc = ara ? emojiAra(ara, emojiler) : []
   const kutu = (e: string, ad: string, takim?: TakimEmoji) => (
     <button key={e} className="es-oge" onMouseEnter={() => setOnizle([e, ad])} onClick={() => sec2(e)}>
-      {takim ? <img src={takim.resim} alt={e} /> : e}
+      {takim ? <DepoImg src={takim.resim} alt={e} /> : e}
     </button>
   )
   return (

@@ -56,6 +56,19 @@ export async function dosyaUrl(ref: string): Promise<string | null> {
   adresler.set(ref, { url: data.signedUrl, bitis: Date.now() + 55 * 60 * 1000 }); return data.signedUrl
 }
 
+/** Önbellekte hazır adres varsa hemen döndürür (resim titremesin diye) */
+export const depoOnbellek = (ref: string): string | null => { const v = adresler.get(ref); return v && v.bitis > Date.now() ? v.url : null }
+export const depoRef = (r?: string | null) => !!r && (r.startsWith('sb:') || r.startsWith('idb:'))
+
+/** Küçültülmüş resim (data: adresi) online'da depoya yüklenir ve referansı döner; demoda olduğu gibi kayıtta kalır.
+ *  Profil fotoğrafı, emoji, galeri ve kapak böylece her satırda base64 taşımaz (realtime ve ilk yükleme hafifler). */
+export async function resimYukle(dataUrl: string, ad: string, klasor: string): Promise<string> {
+  if (!ONLINE || !sb || !dataUrl.startsWith('data:')) return dataUrl
+  const blob = await (await fetch(dataUrl)).blob()
+  const uz = blob.type.split('/')[1] ?? 'img'
+  return dosyaYukle(blob, `${ad}.${uz}`, klasor)
+}
+
 /** Dosyanın içeriği (indirme ve açma için) */
 export async function dosyaOku(ref: string): Promise<Blob | null> {
   if (ref.startsWith('idb:')) return (await yerelOku(ref.slice(4))) ?? null

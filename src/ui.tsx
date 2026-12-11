@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
+import { depoOnbellek, depoRef, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
 import { birim, SEZON_YILI, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
@@ -53,7 +54,7 @@ export function Av({ u, s = 32, durum, kenar }: { u?: Uye; s?: number; durum?: b
   const c = u.rol === 'ana' ? '#E0313B' : birim(u.birim).renk
   return (
     <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0, opacity: u.donduruldu ? 0.5 : 1 }}>
-      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36 }}>{u.foto ? <img src={u.foto} alt="" /> : basHarf(u.ad)}</span>
+      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36 }}>{u.foto ? <DepoImg src={u.foto} alt="" /> : basHarf(u.ad)}</span>
       {durum && <span style={{ position: 'absolute', right: -1, bottom: -1 }}><DurumIkon d={u.durum} s={Math.round(s * 0.3)} kenar={kenar} /></span>}
     </span>
   )
@@ -337,4 +338,23 @@ export const SAATLER: SecOge<string>[] = Array.from({ length: 96 }, (_, i) => { 
 export function SaatSecici({ deger, degis, genislik = 120 }: { deger: string; degis: (v: string) => void; genislik?: number | string }) {
   const l = SAATLER.some((x) => x.id === deger) ? SAATLER : [...SAATLER, { id: deger, ad: deger }].sort((a, b) => a.id.localeCompare(b.id))
   return <Secici<string> genislik={genislik} deger={deger} degis={degis} secenekler={l} />
+}
+
+// ---------- Depodaki resimler ----------
+/** "sb:" / "idb:" referansını gösterilebilir adrese çevirir; data:, http ve /yol olduğu gibi döner */
+export function useDepoUrl(ref?: string | null): string | null {
+  const [st, setSt] = useState<{ r?: string | null; url: string | null }>({ r: undefined, url: null })
+  useEffect(() => {
+    if (!depoRef(ref)) return
+    let canli = true
+    void dosyaUrl(ref!).then((url) => { if (canli) setSt({ r: ref, url }) })
+    return () => { canli = false }
+  }, [ref])
+  if (!depoRef(ref)) return ref ?? null
+  return st.r === ref ? st.url : depoOnbellek(ref!)
+}
+/** img gibi, ama src depo referansı da olabilir */
+export function DepoImg({ src, ...p }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src?: string | null }) {
+  const u = useDepoUrl(src)
+  return u ? <img src={u} {...p} /> : <img {...p} alt={p.alt ?? ''} style={{ ...p.style, visibility: 'hidden' }} />
 }

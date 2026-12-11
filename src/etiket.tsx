@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { birim, type BirimId, type TakimEmoji, type Uye } from './data/demo'
 import { roller } from './roller'
 import { emojiAra, emojiliMetin } from './emoji'
-import { Av, I } from './ui'
+import { Av, DepoImg, I } from './ui'
 
 // Discord benzeri etiketleme: @kişi, @rol, @herkes / @everyone
 export interface Secenek { etiket: string; tur: 'herkes' | 'rol' | 'kisi'; renk: string; alt: string; uye?: Uye; birim?: BirimId | 'kaptanlar'; rolId?: string; emoji?: string }
@@ -118,7 +118,7 @@ export function EtiketGirdi({ deger, degis, gonder, uyeler, yer, emojiler = [], 
           <div className="etk" style={{ fontWeight: 600, padding: '4px 8px' }}>EMOJİ · :{em![2]} · Tab ya da Enter ile seç</div>
           {emListe.map((x, i) => (
             <button key={x.ek} className={`oge ${i === sec2 ? 'secili' : ''}`} onMouseEnter={() => setSec(i)} onMouseDown={(e) => { e.preventDefault(); emojiUygula(x.ek) }}>
-              <span style={{ width: 24, display: 'grid', placeItems: 'center', fontSize: 19 }}>{x.takim ? <img src={x.takim.resim} alt="" style={{ width: 22, height: 22 }} /> : x.ek}</span>
+              <span style={{ width: 24, display: 'grid', placeItems: 'center', fontSize: 19 }}>{x.takim ? <DepoImg src={x.takim.resim} alt="" style={{ width: 22, height: 22 }} /> : x.ek}</span>
               <span style={{ fontWeight: 600 }}>:{x.ad}:</span>{x.takim && <span className="etk" style={{ marginLeft: 'auto' }}>Alfa Eta</span>}
             </button>
           ))}

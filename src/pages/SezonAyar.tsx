@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_TESLIMLER, VARSAYILAN_YARISMA, type BirimId, type Teslim, type Kanal, type KayitTur, type RolTanim, type Uye } from '../data/demo'
 import { kanalAltYazi, kanalListesi, yeniId } from '../hesap'
 import { useS } from '../store'
-import { Anahtar, Av, I, kisiSecenek, Pencere, Secici, TarihSecici, useTarih } from '../ui'
+import { Anahtar, Av, DepoImg, I, kisiSecenek, Pencere, Secici, TarihSecici, useTarih } from '../ui'
+import { resimYukle } from '../depo'
 import { IZINLER, roller, rolUyesi, rolUyeSayisi } from '../roller'
 import { KurallarDuzenle, SezonSekme, TakimDuzenle, Uyeler } from './Kaptan'
 import KanalAyar from './KanalAyar'
@@ -292,11 +293,13 @@ function Emojiler() {
   const [ad, setAd] = useState('')
   const [resim, setResim] = useState<string | null>(null)
   const temiz = ad.trim().toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9_]+/g, '_').replace(/^_+|_+$/g, '')
-  const ekle = () => {
+  const ekle = async () => {
     if (!resim) return s.tost('Önce resim seç')
     if (temiz.length < 2) return s.tost('Emoji adı en az 2 harf olmalı')
     if (veri.emojiler.some((e) => e.ad === temiz)) return s.tost('Bu adda emoji var')
-    s.guncelle((v) => ({ ...v, emojiler: [...v.emojiler, { id: yeniId('em'), ad: temiz, resim, ekleyen: s.ben!.id }] }))
+    let ref: string
+    try { ref = await resimYukle(resim, temiz, 'emoji') } catch (er) { return s.tost(er instanceof Error ? er.message : String(er)) }
+    s.guncelle((v) => ({ ...v, emojiler: [...v.emojiler, { id: yeniId('em'), ad: temiz, resim: ref, ekleyen: s.ben!.id }] }))
     s.kaydet('emoji', `:${temiz}: emojisini ekledi`); s.tost(`:${temiz}: eklendi`); setAd(''); setResim(null)
   }
   return (
@@ -311,7 +314,7 @@ function Emojiler() {
       <div className="blok" style={{ padding: 0 }}>
         {veri.emojiler.map((e) => (
           <div key={e.id} className="emoji-satir">
-            <img src={e.resim} alt={e.ad} />
+            <DepoImg src={e.resim} alt={e.ad} />
             <b>:{e.ad}:</b>
             <span className="etk" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Av u={s.uye(e.ekleyen)} s={20} />{s.uye(e.ekleyen)?.ad}</span>
             <button className="ikon-btn sag" title="Sil" onClick={() => { s.guncelle((v) => ({ ...v, emojiler: v.emojiler.filter((x) => x.id !== e.id) })); s.kaydet('emoji', `:${e.ad}: emojisini sildi`); s.tost('Emoji silindi') }}><I n="x" s={14} /></button>

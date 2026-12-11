@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { birim, type Uye } from '../data/demo'
 import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
@@ -50,7 +51,7 @@ function Profil() {
         const c = document.createElement('canvas'); c.width = c.height = 256
         const k = Math.min(img.width, img.height)
         c.getContext('2d')!.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 256, 256)
-        guncelle({ foto: c.toDataURL('image/jpeg', 0.85) }); s.tost('Profil fotoğrafı güncellendi')
+        void resimYukle(c.toDataURL('image/jpeg', 0.85), 'profil', `profil/${ben!.id}`).then((ref) => { guncelle({ foto: ref }); s.tost('Profil fotoğrafı güncellendi') }).catch((er) => s.tost(er instanceof Error ? er.message : String(er)))
       }
       img.src = r.result as string
     }

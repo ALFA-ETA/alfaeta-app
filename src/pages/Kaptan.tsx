@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { aktifSezon, birim, bugunStr, gun, KURALLAR, SEZON_YILI, TAKIM_BILGI, type BirimId, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
-import { Anahtar, Av, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
@@ -356,9 +357,9 @@ export function TakimDuzenle() {
       </div>
       <div className="blok" style={{ padding: 0, overflow: 'hidden' }}>
         <label className="kapak-degis" title="Kapak fotoğrafını değiştir">
-          <img src={b.kapak ?? '/banner.jpg'} alt="" />
+          <DepoImg src={b.kapak ?? '/banner.jpg'} alt="" />
           <span><I n="camera" s={15} /> Fotoğrafı değiştir</span>
-          <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) kapakKirp(f).then((k) => setB((x) => ({ ...x, kapak: k }))) }} />
+          <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) kapakKirp(f).then((k) => resimYukle(k, 'kapak', 'kapak')).then((k) => setB((x) => ({ ...x, kapak: k }))).catch((er) => s.tost(String(er instanceof Error ? er.message : er))) }} />
         </label>
         {b.kapak && <button className="etk giris-link" style={{ margin: '8px 16px 0' }} onClick={() => setB({ ...b, kapak: undefined })}>Varsayılan fotoğrafa dön</button>}
         <div className="giris-gorsel-ayar">
