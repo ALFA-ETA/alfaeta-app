@@ -21,7 +21,7 @@ const VARSAYILAN_AYAR: Ayarlar = {
 
 interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
 const ANAHTAR = ONLINE ? 'alfaeta-online' : 'alfaeta-demo'
-const SURUM = 8
+const SURUM = 9
 
 /** Eski kayıtta hiç olmayan zorunlu liste alanlarını boş liste yapar; var olan veriye dokunmaz */
 function eksikTamamla(v: DemoVeri): DemoVeri {

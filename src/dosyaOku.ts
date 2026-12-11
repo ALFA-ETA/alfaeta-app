@@ -5,7 +5,7 @@ export interface DosyaBilgi { sayfa: number; kelime: number; sekil: number; boyu
 
 export const boyutYazi = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 
-async function zipOku(buf: ArrayBuffer, ad: string): Promise<string | null> {
+export async function zipOku(buf: ArrayBuffer, ad: string): Promise<string | null> {
   const v = new DataView(buf)
   let e = buf.byteLength - 22
   while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--

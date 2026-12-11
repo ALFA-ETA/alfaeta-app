@@ -261,10 +261,11 @@ create policy duzenle on emojiler for update using (rol_izni('emoji'));
 create policy oku on kayitlar for select using (benim(kisi) or ben_kaptan());
 create policy yaz on kayitlar for insert with check (benim(kisi));
 
--- malzeme listesi: herkes okur; kendi birimi ya da takım kaptanı düzenler
+-- malzeme listesi (envanter): herkes okur; bir birimin listesini SADECE o birimin üyeleri değiştirir (Enes 11.12.2026).
+-- Güncellemede yeni satır da aynı birimde kalmalı (malzeme başka birime taşınamaz).
 create policy oku on malzemeler for select using (ben_uye());
-create policy yaz on malzemeler for insert with check (ben_ana() or birim = ben_birim());
-create policy duzenle on malzemeler for update using (ben_ana() or birim = ben_birim());
+create policy yaz on malzemeler for insert with check (birim = ben_birim());
+create policy duzenle on malzemeler for update using (birim = ben_birim()) with check (birim = ben_birim());
 
 -- davetler: sadece üye yönetme izni olanlar
 create policy oku on davetler for select using (rol_izni('uye'));
