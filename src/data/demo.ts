@@ -10,11 +10,11 @@ export type Durum = 'on' | 'idle' | 'dnd' | 'off'
 export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
-  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
+  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
 }
 export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }
-export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
@@ -42,11 +42,11 @@ export interface Test {
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
-export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
+export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum }
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
 // 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
@@ -145,6 +145,8 @@ const haftaGunu = (hafta: number, gunNo: number) => {
 
 export const AKTIF_SEZON = '2026-27'
 export const SEZON_YILI = 2026
+/** İçinde bulunulan sezonun başladığı yıl (sezon Eylül'de başlar); kıdem ve davet yılı bundan hesaplanır */
+export const sezonYili = (d = new Date()) => Math.max(SEZON_YILI, d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1)
 
 export const UYELER: Uye[] = [
   { id: 'yusuf', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: 2024, durum: 'on', sonGorulme: 'şimdi', aktifGun: 6, bio: 'Alfa Eta 2026–27 takım kaptanı.',
@@ -269,6 +271,8 @@ export interface MalzemeHareket { zaman: string; kisi: string; degisim?: number;
 export interface Malzeme {
   id: string; birim: BirimId; ad: string; kategori: string; miktar: number; olcu: MalzemeBirim; min: number
   yer?: string; not?: string; tedarikci?: string
+  /** Takımın verdiği stok kodu (ör. E-BAT-03) ve takma adlar (ör. "krokodil", "kırmızı kutu"); arama ve AlfaEta bot bunları tanır */
+  kod?: string; takmaAd?: string
   /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
   siparis?: { kisi: string; tarih: string }
   /** Biri "alınmalı" dedi (eşiğin üstünde olsa da) */
@@ -277,9 +281,10 @@ export interface Malzeme {
   gecmis: MalzemeHareket[]
 }
 export const MALZEME_KATEGORI: Partial<Record<BirimId, string[]>> = {
-  elektronik: ['Batarya', 'Kablo ve konnektör', 'Kart ve entegre', 'Sigorta ve koruma', 'Sarf'],
-  mekanik: ['Bağlantı elemanı', 'Rulman ve aktarma', 'Fren', 'Profil ve sac', 'Sarf'],
-  kompozit: ['Elyaf', 'Reçine', 'Vakum ve kalıp', 'Sarf'],
+  elektronik: ['Batarya', 'Kablo ve konnektör', 'Kart ve entegre', 'Sigorta ve koruma', 'Alet ve cihaz', 'Sarf'],
+  mekanik: ['Bağlantı elemanı', 'Rulman ve aktarma', 'Fren', 'Profil ve sac', 'Alet ve cihaz', 'Sarf'],
+  kompozit: ['Elyaf', 'Reçine', 'Vakum ve kalıp', 'Alet ve cihaz', 'Sarf'],
+  sosyal: ['Kamera ve ekipman', 'Baskı ve tanıtım', 'Alet ve cihaz', 'Sarf'],
 }
 export const malzemeDurum = (m: Malzeme): 'bitti' | 'az' | 'yeterli' => (m.miktar <= 0 ? 'bitti' : m.miktar <= m.min ? 'az' : 'yeterli')
 export function malzemeOrnek(): Malzeme[] {
@@ -296,6 +301,8 @@ export function malzemeOrnek(): Malzeme[] {
     M('m7', 'elektronik', 'Bıçak sigorta 50 A', 'Sigorta ve koruma', 0, 'adet', 4, 'Kutu E2', 'omer', -1, { not: 'Son ikisi sürüş testinde attı.' }),
     M('m8', 'elektronik', 'Lehim teli 0,8 mm (Sn60Pb40)', 'Sarf', 1, 'makara', 1, 'Lehim istasyonu', 'enes', -5),
     M('m9', 'elektronik', 'Isıyla daralan makaron seti', 'Sarf', 3, 'paket', 2, 'Lehim istasyonu', 'muhammed', -7),
+    M('m10', 'elektronik', 'Havya istasyonu (60 W, ayarlı)', 'Alet ve cihaz', 2, 'adet', 1, 'Lehim istasyonu', 'enes', -6, { kod: 'E-ALT-01', takmaAd: 'havya' }),
+    M('m11', 'elektronik', 'Timsah ağızlı test kablosu', 'Alet ve cihaz', 10, 'adet', 6, 'Kutu E5', 'muhammed', -6, { kod: 'E-ALT-02', takmaAd: 'krokodil' }),
     M('k1', 'mekanik', 'M6 × 20 imbus cıvata (DIN 912, 8.8)', 'Bağlantı elemanı', 140, 'adet', 100, 'Çekmece M1', 'mustafa', -3),
     M('k2', 'mekanik', 'M8 fiberli somun', 'Bağlantı elemanı', 45, 'adet', 50, 'Çekmece M1', 'mustafa', -2),
     M('k3', 'mekanik', '6204-2RS rulman', 'Rulman ve aktarma', 4, 'adet', 4, 'Dolap M2', 'mustafa', -8),
@@ -303,6 +310,7 @@ export function malzemeOrnek(): Malzeme[] {
     M('k5', 'mekanik', 'Fren balatası (ön)', 'Fren', 2, 'adet', 2, 'Dolap M3', 'mustafa', -10),
     M('k6', 'mekanik', 'Alüminyum kutu profil 40 × 40 × 2', 'Profil ve sac', 3.2, 'm', 2, 'Profil rafı', 'mustafa', -12),
     M('k7', 'mekanik', 'Kesme diski 115 mm', 'Sarf', 6, 'adet', 5, 'Taşlama tezgâhı', 'mustafa', -4),
+    M('k8', 'mekanik', 'Avuç taşlama makinesi 115 mm', 'Alet ve cihaz', 1, 'adet', 1, 'Taşlama tezgâhı', 'mustafa', -9, { kod: 'M-ALT-04', takmaAd: 'spiral' }),
     M('c1', 'kompozit', 'Cam elyaf kumaş 200 g/m²', 'Elyaf', 14, 'm²', 10, 'Rulo askısı', 'gulsum', -5),
     M('c2', 'kompozit', 'Karbon elyaf 3K twill 200 g/m²', 'Elyaf', 3, 'm²', 4, 'Rulo askısı', 'gulsum', -6),
     M('c3', 'kompozit', 'Epoksi laminasyon reçinesi', 'Reçine', 4, 'kg', 5, 'Kimyasal dolabı', 'gulsum', -2, { siparis: { kisi: 'gulsum', tarih: gun(-1) } }),
@@ -317,7 +325,7 @@ export function malzemeOrnek(): Malzeme[] {
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
-  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; birim: BirimId; yil: number; etiketler: string[]; zaman: string }[]; ttr?: TTRBolum[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
   /** Birimlerin çalışma alanları (kaptan düzenler) */

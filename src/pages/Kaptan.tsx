@@ -1,8 +1,11 @@
+import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, birim, bugunStr, gun, KURALLAR, SEZON_YILI, TAKIM_BILGI, type BirimId, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, birim, bugunStr, gun, KURALLAR, sezonYili, TAKIM_BILGI, type BirimId, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
-import { Anahtar, Av, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
@@ -355,9 +358,9 @@ export function TakimDuzenle() {
       </div>
       <div className="blok" style={{ padding: 0, overflow: 'hidden' }}>
         <label className="kapak-degis" title="Kapak fotoğrafını değiştir">
-          <img src={b.kapak ?? '/banner.jpg'} alt="" />
+          <DepoImg src={b.kapak ?? '/banner.jpg'} alt="" />
           <span><I n="camera" s={15} /> Fotoğrafı değiştir</span>
-          <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) kapakKirp(f).then((k) => setB((x) => ({ ...x, kapak: k }))) }} />
+          <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) kapakKirp(f).then((k) => resimYukle(k, 'kapak', 'kapak')).then((k) => setB((x) => ({ ...x, kapak: k }))).catch((er) => s.tost(String(er instanceof Error ? er.message : er))) }} />
         </label>
         {b.kapak && <button className="etk giris-link" style={{ margin: '8px 16px 0' }} onClick={() => setB({ ...b, kapak: undefined })}>Varsayılan fotoğrafa dön</button>}
         <div className="giris-gorsel-ayar">
@@ -505,10 +508,10 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
           </div>
         ))}
       </div>
-      <div className="izgara" style={{ gap: 10 }}>
+      {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, Meet linkiyle katılımcılara bildirim gider.</div></button>
-      </div>
+      </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
     </div>
   )
@@ -566,7 +569,7 @@ function DavetPenceresi({ kapat }: { kapat: () => void }) {
   const { ana, ben } = s
   const [mail, setMail] = useState('')
   const [b, setB] = useState<BirimId>(ana ? 'elektronik' : ben!.birim)
-  const [yil, setYil] = useState(SEZON_YILI)
+  const [yil, setYil] = useState(sezonYili)
   const [kod, setKod] = useState<string | null>(null)
   const olustur = () => {
     if (!/^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())) return s.tost('Okul maili gir (ad.soyad@gtu.edu.tr)')
@@ -602,12 +605,16 @@ function DavetPenceresi({ kapat }: { kapat: () => void }) {
   )
 }
 
-// Sezon kapatma: 1) onay 2) yeni sezon 3) kimler devam ediyor 4) özet. Demo sürümünde veri değiştirilmez, akış gösterilir.
+// Sezon kapatma: 1) onay 2) yeni sezon 3) kimler devam ediyor 4) özet. Son adımda sezon gerçekten kapanır:
+// sezonun kadrosu ve sayıları sezon kaydına yazılır; raporlar, görevler, yoklamalar, test kayıtları, duyurular ve
+// geçmiş takvim kayıtları aktif listeden çıkar (online'da silinmez, sunucuda arşivlenir); TTR yeni yıl için sıfırlanır.
+// Ayrılanların hesabı devre dışı kalır (yeni sezonu göremez, kadroda ve arşivde kalır). Galeri ve Dosya Arşivi sezonuyla korunur.
 function SezonKapat({ kapat }: { kapat: () => void }) {
   const s = useS()
   const { veri } = s
   const z = aktifSezon(veri)
   const y = Number(z.id.slice(0, 4)) + 1
+  const yeniId = `${y}-${String(y + 1).slice(2)}`
   const yeniAd = `${y}–${String(y + 1).slice(2)}`
   const [adim, setAdim] = useState(1)
   const [anladim, setAnladim] = useState(false)
@@ -616,9 +623,38 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
   const SIRA: BirimId[] = ['genel', 'kompozit', 'mekanik', 'elektronik', 'sosyal']
   const ayrilan = veri.uyeler.filter((u) => !devam.includes(u.id))
   const bitir = () => {
-    s.kaydet('uye', `${z.ad} sezonunu kapatma akışını tamamladı (demo)`, `${devam.length} kişi devam ediyor, ${ayrilan.length} kişi ayrıldı`)
-    s.tost('Demo: sezon kapatılmadı, gerçek sürümde bu adımda sezon arşive geçer')
-    kapat()
+    if (veri.sezonlar.some((x) => x.id === yeniId)) return s.tost(`${yeniAd} sezonu zaten var`)
+    const bugun = bugunStr()
+    const yoklamaSay = Object.keys(veri.yoklama).length
+    const ort = yoklamaSay && veri.uyeler.length ? Math.round((Object.values(veri.yoklama).reduce((t, l) => t + l.length, 0) / (yoklamaSay * veri.uyeler.length)) * 100) : 0
+    const ozet = [
+      { ad: 'Rapor', deger: String(veri.raporlar.length) },
+      { ad: 'Görev', deger: `${veri.gorevler.filter((g) => g.durum === 'bitti').length} / ${veri.gorevler.length} bitti` },
+      { ad: 'Çalışma', deger: `${yoklamaSay} gün, ortalama katılım %${ort}` },
+      { ad: 'Test', deger: String(veri.testler.length) },
+    ]
+    const KROL = { ana: 'kaptan', kaptan: 'birimKaptani', uye: 'uye' } as const
+    const kadro: KadroKisi[] = veri.uyeler.map((u) => ({ id: `k-${u.id}`, ad: u.ad, birim: u.birim, rol: KROL[u.rol as keyof typeof KROL] ?? 'uye', uye: u.id }))
+    const ben = s.ben!
+    s.guncelle((v) => ({
+      ...v,
+      sezonlar: [
+        { id: yeniId, ad: yeniAd, aktif: true, kaptan: ben.ad, uyeSayisi: devam.length },
+        ...v.sezonlar.map((x) => (x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: v.uyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
+      ],
+      uyeler: v.uyeler.map((u) => {
+        const birimKaptani = u.rol === 'kaptan'
+        const gecmis = birimKaptani || u.rol === 'ana' ? [...(u.gecmis ?? []), { sezon: z.ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'ana' ? 'Takım Kaptanı' : 'Birim Kaptanı' }] : u.gecmis
+        if (!devam.includes(u.id)) return { ...u, gecmis, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
+        return { ...u, gecmis, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
+      }),
+      raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {},
+      etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),
+      ttr: ttrBos(),
+    }))
+    s.kaydet('uye', `${z.ad} sezonunu kapattı, ${yeniAd} sezonunu başlattı`, `${devam.length} kişi devam ediyor, ${ayrilan.length} kişi ayrıldı`)
+    s.tost(`${yeniAd} sezonu başladı. ${z.ad} arşivde.`)
+    kapat(); s.katmanAc(null); s.git({ sayfa: 'bugun' })
   }
   return (
     <Pencere kapat={kapat} genislik={adim === 3 ? 640 : 480}>
@@ -669,7 +705,6 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
         </div>
         {ayrilan.length > 0 && <div className="etk" style={{ fontSize: 12.5, marginBottom: 8 }}>Ayrılanlar: {ayrilan.map((u) => u.ad).join(', ')}</div>}
         <div className="etk" style={{ fontSize: 12.5 }}>Sonra: yeni katılacaklar için Sezon ayarları &gt; Üyeler ve davetler'den davet kodu oluştur.{kaptanSifirla ? ' Birim kaptanlarını Roller\'den ata.' : ''}</div>
-        <div className="ttr-uyari" style={{ marginTop: 10 }}><I n="info" s={13} /> Demo sürümünde sezon gerçekten kapatılmaz, veriler değişmez. Online sürümde bu düğme sezonu arşive alır.</div>
         <div className="sk-alt"><button className="btn ince" onClick={() => setAdim(3)}>Geri</button><button className="btn kirmizi" onClick={bitir}><I n="power" s={14} /> {yeniAd} sezonunu başlat</button></div>
       </>}
     </Pencere>

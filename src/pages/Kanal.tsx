@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ALT_SISTEMLER, birim, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
@@ -166,6 +166,12 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     if (!metin.trim() && !ek) return
     if (!kanalIzin(k, ben, 'herkes') && (/@(herkes|everyone)\b/i.test(metin) || roller().some((r) => metin.includes(`@${r.ad}`)))) return s.tost('Bu kanalda @herkes ve rol etiketi kullanma iznin yok')
     ekle({ metin: metin.trim(), ek })
+    // Sohbete yüklenen dosya Dosya Arşivi'ne de düşer (birim kanalıysa o birimin, değilse genel klasöre).
+    if (ek?.ref) {
+      const g = kanalGorenleri(k); const kb = g?.length === 1 && g[0] !== 'kaptanlar' ? g[0] : 'genel'
+      const e = ek
+      s.guncelle((v) => ({ ...v, dosyalar: [{ id: yeniId('f'), ad: e.ad, klasor: kb, tur: e.tur, boyut: e.boyut, ref: e.ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: aktifSezon(v).id }, ...v.dosyalar] }))
+    }
     setMetin(''); setEk(undefined)
   }
   const iptalEt = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.filter((x) => x.id !== m.id) })); s.tost('Zamanlanmış mesaj iptal edildi') }
@@ -232,7 +238,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                         ? <div><b>AlfaEta</b><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
                         : <div><b style={{ color: u ? yazarRenk(u) : undefined }}>{u?.ad}</b><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
-                      {m.metin && <div className="metin"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}
+                      {m.metin && <div className="metin" translate="no"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}
                       {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
                       {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
                       {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}

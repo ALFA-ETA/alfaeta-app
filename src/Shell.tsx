@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AKTIF_SEZON, birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
+import { birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
-import { Av, DURUM, I, Pencere } from './ui'
+import { Av, DepoImg, DURUM, I, Pencere } from './ui'
 import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
+import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
 import Gorevler from './pages/Gorevler'
 import Raporlar from './pages/Raporlar'
@@ -31,8 +32,12 @@ import AracModu from './pages/AracModu'
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
 import { KMD } from './kisayol'
+import { TakimLogo } from './ozelGun'
 
 export const rolAdi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : `${birim(u.birim).kisa} · ${u.etiketler[0] ?? 'Üye'}`)
+
+/** Açılış ekranı uygulama başına bir kez (çıkış yapıp girince tekrar gösterilmez) */
+let acilisGosterildi = false
 
 export default function Shell() {
   const s = useS()
@@ -52,9 +57,12 @@ export default function Shell() {
   const yanDegis = () => { s.ayarla({ yanGizli: !s.ayar.yanGizli }); setKayan(false) }
   const yanRef = useRef(yanDegis); yanRef.current = yanDegis
   const kaydirAc = () => { clearTimeout(kayanZaman.current); setKayan(true) }
+  const [acilis, setAcilis] = useState(!acilisGosterildi)
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
 
-  if (!ben) return <><Surukle /><Giris /><Tostlar /></>
+  if (acilis) return <><Surukle /><Acilis bitti={() => { acilisGosterildi = true; setAcilis(false) }} /><Tostlar /></>
+  if (s.baglanti === 'yukleniyor') return <><Surukle /><div className="acilis-yukleniyor"><img src="/logo-k.png" alt="" /><span>Takım verileri yükleniyor…</span></div><Tostlar /></>
+  if (!ben || s.baglanti === 'giris') return <><Surukle /><Giris /><Tostlar /></>
   if (s.veri.kurulum && ben.rol === 'ana') return <><Surukle /><Kurulum /><Tostlar /></>
 
   const turAd = sayfaTurAnahtari(s.konum.sayfa, s.konum.kanal)
@@ -76,17 +84,18 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {katman?.startsWith('votol') && <Votol />}
-      {s.sezon === AKTIF_SEZON && !katman && (!s.turGoruldu.includes(ben.id)
+      {s.sezon === s.aktifSezonId && !katman && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
+      <BaglantiUyarisi />
       <Tostlar />
     </>
   )
 }
 
 function Icerik() {
-  const { konum, sezon } = useS()
-  if (sezon !== AKTIF_SEZON && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
+  const { konum, sezon, aktifSezonId } = useS()
+  if (sezon !== aktifSezonId && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
   switch (konum.sayfa) {
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
@@ -113,7 +122,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const [sagTik, setSagTik] = useState<{ id: string; x: number; y: number } | null>(null)
   const [duzenle, setDuzenle] = useState<KanalT | null>(null)
   const kt = useKanalTercih()
-  const aktif = sezon === AKTIF_SEZON
+  const aktif = sezon === s.aktifSezonId
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
   const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').length
 
@@ -147,7 +156,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
       <button className="yan-gizle-btn" onClick={gizliDegis} data-ipucu={s.ayar.yanGizli ? `Kenar çubuğunu sabitle (${KMD}S)` : `Kenar çubuğunu gizle (${KMD}S)`}><I n={s.ayar.yanGizli ? 'panel-left-open' : 'panel-left'} s={16} /></button>
       {kanalEkle && <KanalAyar kapat={() => setKanalEkle(false)} />}
       <div className="tepe" data-tauri-drag-region>
-        <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><img src="/logo-k.png" alt="Alfa Eta" /></button>
+        <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><TakimLogo alt="Alfa Eta" /></button>
         <div style={{ minWidth: 0, position: 'relative' }}>
           <b>Alfa Eta</b>
           <span className="unvan">{t('Elektrikli Araç Takımı')}</span>
@@ -176,7 +185,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         </button>) })()}
       <button className="ara-btn" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
       {!aktif && (
-        <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(AKTIF_SEZON)}>{t('Aktif sezona dön')}</button></div>
+        <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
       <div className="yan-kaydir">
         {aktif && kaptan && (
@@ -242,7 +251,7 @@ function TakimKarti() {
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 95 }} onClick={() => katmanAc(null)} />
       <div ref={ref} className="acilir" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
-        <img src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
+        <DepoImg src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
         <div style={{ padding: '14px 20px 18px' }}>
           <div style={{ fontWeight: 750, fontSize: 18 }}>{b.ad}</div>
           <div className="etk">{b.alt}</div>

@@ -6,10 +6,11 @@ import { aktifSezon, birim, bugunStr, sezonTeslimleri, type BirimId } from '../d
 import { ORAN, TTR_DURUM as DURUM, ttrIlerleme, ttrListesi, type Bolum, type Surum, type TDurum } from '../data/ttr'
 import { useS } from '../store'
 import { Av, I, kisiSecenek, Pencere, Secici, Sekme, TarihSecici, Ust } from '../ui'
+import { DOSYA_SINIR, dosyaIndirRef, dosyaYukle } from '../depo'
 
 const KURALLAR: [string, (t: { sayfa: number; sekil: number }) => boolean | null][] = [
   ['En fazla 200 sayfa', (t) => t.sayfa <= 200], ['Arial 12, kenar 2,5 cm, satır 1,15', () => null], ['Dış kaynaklı şekil en fazla %5', () => null],
-  ['Benzerlik en fazla %20, kopya metin en fazla 1 sayfa', () => null], ['Kaynakça IEEE, Arial 10', () => null], ['Word + PDF, en fazla 100 MB', () => null],
+  ['Benzerlik en fazla %20, kopya metin en fazla 1 sayfa', () => null], ['Kaynakça IEEE, Arial 10', () => null], ['Word + PDF, en fazla 50 MB', () => null],
 ]
 
 const tarihY = (t: string) => new Date(t + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -54,15 +55,17 @@ export default function TTR() {
   }
   const yukle = async (x: Bolum, f: File) => {
     if (!/\.(docx|pdf)$/i.test(f.name)) return s.tost('Sadece Word (.docx) ya da PDF yüklenebilir')
-    if (f.size > 100 * 1048576) return s.tost('Dosya 100 MB sınırını aşıyor')
+    if (f.size > DOSYA_SINIR) return s.tost(`Dosya ${DOSYA_SINIR / 1048576} MB sınırını aşıyor`)
     setYukleniyor(true)
     const bi = await dosyaBilgi(f)
+    let ref: string
+    try { ref = await dosyaYukle(f, f.name, `ttr/${x.id}`) } catch (e) { setYukleniyor(false); return s.tost(e instanceof Error ? e.message : String(e)) }
     setYukleniyor(false)
     const no = (son(x)?.no ?? 0) + 1
     const n = new Date(); const z = `${bugunStr()} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
-    const v: Surum = { no, yukleyen: ben.id, zaman: z, dosya: f.name, sayfa: bi.sayfa, kelime: bi.kelime, sekil: bi.sekil, boyut: bi.boyut }
+    const v: Surum = { no, yukleyen: ben.id, zaman: z, dosya: f.name, sayfa: bi.sayfa, kelime: bi.kelime, sekil: bi.sekil, boyut: bi.boyut, ref }
     setBolumler((l) => l.map((y) => (y.id === x.id ? { ...y, durum: 'taslak', surumler: [...y.surumler, v] } : y)))
-    s.guncelle((w) => ({ ...w, dosyalar: [{ id: `ttr-${x.id}-${no}`, ad: f.name, klasor: 'ttr', tur: /\.pdf$/i.test(f.name) ? 'pdf' : 'belge', boyut: bi.boyut, yukleyen: ben.id, tarih: bugunStr() }, ...w.dosyalar] }))
+    s.guncelle((w) => ({ ...w, dosyalar: [{ id: `ttr-${x.id}-${no}`, ad: f.name, klasor: 'ttr', tur: /\.pdf$/i.test(f.name) ? 'pdf' : 'belge', boyut: bi.boyut, ref, yukleyen: ben.id, tarih: bugunStr() }, ...w.dosyalar] }))
     s.kaydet('gorev', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
     s.tost(`v${no} yüklendi · ${bi.sayfa} sayfa, ${bi.kelime.toLocaleString('tr')} kelime, ${bi.sekil} şekil`)
   }
@@ -158,7 +161,7 @@ export default function TTR() {
         <Pencere kapat={() => setOnizle(null)} genislik={760}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, paddingRight: 36 }}>
             <I n="file-text" s={18} /><div style={{ flex: 1, minWidth: 0 }}><b>{onizle.v.dosya}</b><div className="etk">v{onizle.v.no} · {s.uye(onizle.v.yukleyen)?.ad} · {onizle.v.sayfa} sayfa · {onizle.v.kelime.toLocaleString('tr')} kelime · {onizle.v.sekil} şekil</div></div>
-            <button className="btn ince kucuk" onClick={() => s.tost(`${onizle.v.dosya} indiriliyor (demo)`)}><I n="download" s={13} /> İndir</button>
+            <button className="btn ince kucuk" onClick={async () => { const r = await dosyaIndirRef(onizle.v.ref, onizle.v.dosya); s.tost(r === 'yok' ? `${onizle.v.dosya} örnek kayıt, dosyası yok` : r === 'tamam' ? `${onizle.v.dosya} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`) }}><I n="download" s={13} /> İndir</button>
           </div>
           <div className="ttr-sayfa">
             <div className="ttr-sayfa-ic">

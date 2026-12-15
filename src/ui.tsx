@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
+import { depoOnbellek, depoRef, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
-import { birim, SEZON_YILI, type BirimId, type Ek, type Uye } from './data/demo'
+import { birim, sezonYili, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
 
 const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck,
@@ -9,7 +10,7 @@ const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package
   calendar: L.Calendar, users: L.Users, user: L.User, images: L.Images, search: L.Search, settings: L.Settings, 'chevron-down': L.ChevronDown,
   x: L.X, plus: L.Plus, check: L.Check, bell: L.Bell, paperclip: L.Paperclip, send: L.Send, video: L.Video, 'video-off': L.VideoOff,
   mic: L.Mic, 'mic-off': L.MicOff, 'monitor-up': L.MonitorUp, 'phone-off': L.PhoneOff, hand: L.Hand, sliders: L.SlidersHorizontal,
-  award: L.Award, star: L.Star, trophy: L.Trophy, medal: L.Medal, lock: L.Lock, eye: L.Eye, info: L.Info, copy: L.Copy, upload: L.Upload,
+  award: L.Award, star: L.Star, trophy: L.Trophy, medal: L.Medal, lock: L.Lock, eye: L.Eye, info: L.Info, copy: L.Copy, upload: L.Upload, tag: L.Tag, wifi: L.Wifi, 'wifi-off': L.WifiOff,
   mail: L.Mail, 'map-pin': L.MapPin, 'arrow-right': L.ArrowRight, 'chevron-left': L.ChevronLeft, 'chevron-right': L.ChevronRight,
   clock: L.Clock, shield: L.Shield, 'log-out': L.LogOut, moon: L.Moon, monitor: L.Monitor, image: L.Image, sheet: L.FileSpreadsheet,
   box: L.Box, file: L.File, folder: L.Folder, 'folder-open': L.FolderOpen, archive: L.Archive, grid: L.LayoutGrid, list: L.List, download: L.Download, alert: L.TriangleAlert,
@@ -53,7 +54,7 @@ export function Av({ u, s = 32, durum, kenar }: { u?: Uye; s?: number; durum?: b
   const c = u.rol === 'ana' ? '#E0313B' : birim(u.birim).renk
   return (
     <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0, opacity: u.donduruldu ? 0.5 : 1 }}>
-      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36 }}>{u.foto ? <img src={u.foto} alt="" /> : basHarf(u.ad)}</span>
+      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36 }}>{u.foto ? <DepoImg src={u.foto} alt="" /> : basHarf(u.ad)}</span>
       {durum && <span style={{ position: 'absolute', right: -1, bottom: -1 }}><DurumIkon d={u.durum} s={Math.round(s * 0.3)} kenar={kenar} /></span>}
     </span>
   )
@@ -65,7 +66,7 @@ export function Rozet({ c, children, style }: { c?: string; children: ReactNode;
 export const BirimRozet = ({ b }: { b: BirimId }) => <Rozet c={birim(b).renk}>{birim(b).kisa}</Rozet>
 
 /** Kıdem rozeti: katılış yılından sezon sayısı */
-export function kidem(u: Uye) { return Math.max(1, SEZON_YILI - u.katilis + 1) }
+export function kidem(u: Uye) { return Math.max(1, sezonYili() - u.katilis + 1) }
 export function KidemRozet({ u }: { u: Uye }) {
   const n = kidem(u)
   const [c, ik] = n >= 4 ? ['#B54AC4', 'trophy'] : n === 3 ? ['#C9A227', 'award'] : n === 2 ? ['#3E7BE0', 'medal'] : ['#8E8E93', 'star']
@@ -101,8 +102,42 @@ export function Ust({ baslik, alt, children, ikon }: { baslik: string; alt?: Rea
 
 export const DOSYA_IKON: Record<Ek['tur'], [string, string]> = { pdf: ['file-text', '#D93838'], gorsel: ['image', '#3E7BE0'], tablo: ['sheet', '#2E9E5B'], cad: ['box', '#E0782E'], belge: ['file', '#6B7280'] }
 export function EkKart({ e }: { e: Ek }) {
+  const s = useS()
   const [ik, c] = DOSYA_IKON[e.tur]
-  return <span className="ek"><I n={ik} s={14} c={c} />{e.ad}<span className="etk">{e.boyut}</span></span>
+  if (!e.ref) return <span className="ek"><I n={ik} s={14} c={c} />{e.ad}<span className="etk">{e.boyut}</span></span>
+  const ac = async () => {
+    const { dosyaIndirRef } = await import('./depo')
+    const r = await dosyaIndirRef(e.ref, e.ad)
+    s.tost(r === 'yok' ? `${e.ad} bulunamadı` : r === 'tamam' ? `${e.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
+  }
+  return <button type="button" className="ek tikla" onClick={() => void ac()} title="İndir"><I n={ik} s={14} c={c} />{e.ad}<span className="etk">{e.boyut}</span></button>
+}
+
+/** Büyük fotoğrafları uzun kenarı 1920 px olacak şekilde küçültür (JPEG %85); diğer dosyalar olduğu gibi kalır. */
+async function kucult(f: File): Promise<Blob> {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 600 * 1024) return f
+  try {
+    const bmp = await createImageBitmap(f)
+    const o = Math.min(1, 1920 / Math.max(bmp.width, bmp.height))
+    if (o === 1 && f.size < 2 * 1024 * 1024) return f
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * o); cv.height = Math.round(bmp.height * o)
+    cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height)
+    const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.85))
+    return b && b.size < f.size ? b : f
+  } catch { return f }
+}
+/** Seçilen dosyaları depoya yükler (fotoğraflar küçültülerek) ve ek listesi döndürür. Yüklenemeyen dosya için hata() çağrılır. */
+export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: string) => void): Promise<Ek[]> {
+  const { dosyaYukle } = await import('./depo')
+  const l: Ek[] = []
+  for (const f of dosyalar) {
+    try {
+      const b = await kucult(f)
+      const ad = b !== f && !/\.jpe?g$/i.test(f.name) ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name
+      l.push({ ad, tur: dosyaTuru(ad), boyut: boyutYaz(b.size), ref: await dosyaYukle(b, ad, klasor) })
+    } catch (e) { hata(`${f.name}: ${e instanceof Error ? e.message : String(e)}`) }
+  }
+  return l
 }
 export function dosyaTuru(ad: string): Ek['tur'] {
   const u = ad.toLowerCase().split('.').pop() ?? ''
@@ -303,4 +338,23 @@ export const SAATLER: SecOge<string>[] = Array.from({ length: 96 }, (_, i) => { 
 export function SaatSecici({ deger, degis, genislik = 120 }: { deger: string; degis: (v: string) => void; genislik?: number | string }) {
   const l = SAATLER.some((x) => x.id === deger) ? SAATLER : [...SAATLER, { id: deger, ad: deger }].sort((a, b) => a.id.localeCompare(b.id))
   return <Secici<string> genislik={genislik} deger={deger} degis={degis} secenekler={l} />
+}
+
+// ---------- Depodaki resimler ----------
+/** "sb:" / "idb:" referansını gösterilebilir adrese çevirir; data:, http ve /yol olduğu gibi döner */
+export function useDepoUrl(ref?: string | null): string | null {
+  const [st, setSt] = useState<{ r?: string | null; url: string | null }>({ r: undefined, url: null })
+  useEffect(() => {
+    if (!depoRef(ref)) return
+    let canli = true
+    void dosyaUrl(ref!).then((url) => { if (canli) setSt({ r: ref, url }) })
+    return () => { canli = false }
+  }, [ref])
+  if (!depoRef(ref)) return ref ?? null
+  return st.r === ref ? st.url : depoOnbellek(ref!)
+}
+/** img gibi, ama src depo referansı da olabilir */
+export function DepoImg({ src, ...p }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src?: string | null }) {
+  const u = useDepoUrl(src)
+  return u ? <img src={u} {...p} /> : <img {...p} alt={p.alt ?? ''} style={{ ...p.style, visibility: 'hidden' }} />
 }

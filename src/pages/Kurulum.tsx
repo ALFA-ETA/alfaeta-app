@@ -27,10 +27,10 @@ export default function Kurulum() {
     const z = new Date().toISOString().slice(0, 16)
     s.guncelle((x) => ({
       ...x, kurulum: false, alanlar,
-      uyeler: x.uyeler.map((u) => (u.id === 'kaptan' ? { ...u, ad: ad.trim() || u.ad, mail: okulMaili(ad.trim() || u.ad) } : u)),
+      uyeler: x.uyeler.map((u) => (u.id === s.ben?.id ? { ...u, ad: ad.trim() || u.ad, mail: okulMaili(ad.trim() || u.ad) } : u)),
       takim: { ...x.takim!, ad: takim.ad.trim() || x.takim!.ad, alt: takim.alt.trim(), araclar: takim.arac.trim() },
       sezonlar: x.sezonlar.map((z2) => (z2.aktif ? { ...z2, ad: takim.sezon.trim() || z2.ad, kaptan: ad.trim() || z2.kaptan, arac: takim.arac.trim() || undefined } : z2)),
-      davetler: kodlu.map((d) => ({ kod: d.kod!, mail: d.mail, birim: d.birim, yil: new Date().getFullYear(), etiketler: [`${BIRIMLER.find((b) => b.id === d.birim)!.kisa} Kaptanı`], zaman: z })),
+      davetler: kodlu.map((d) => ({ kod: d.kod!, mail: d.mail, ad: d.ad.trim(), rol: 'kaptan' as const, birim: d.birim, yil: new Date().getFullYear(), etiketler: [`${BIRIMLER.find((b) => b.id === d.birim)!.kisa} Kaptanı`], zaman: z })),
     }))
     s.kaydet('davet', 'Uygulamayı sıfırdan kurdu', `${kodlu.length} birim kaptanına davet kodu oluşturuldu`)
     s.tost('Takım kuruldu. Geçmiş sezonları Sezonlar ve Galeri\'den ekleyebilirsin')
@@ -118,7 +118,7 @@ export default function Kurulum() {
         </div>
 
         <div className="kurulum-alt">
-          {adim > 0 ? <button className="btn ince" onClick={() => setAdim(adim - 1)}>Geri</button> : <button className="etk giris-link" onClick={() => s.sifirla()}>Örnek veriye dön</button>}
+          {adim > 0 ? <button className="btn ince" onClick={() => setAdim(adim - 1)}>Geri</button> : s.online ? <span /> : <button className="etk giris-link" onClick={() => s.sifirla()}>Örnek veriye dön</button>}
           {adim === 3 && <button className="etk giris-link" style={{ marginLeft: 'auto', marginRight: 12 }} onClick={() => { setDavetler(davetler.map((d) => ({ ...d, ad: '' }))); setAdim(4) }}>Şimdilik atla</button>}
           <button className="btn" style={adim === 3 ? undefined : { marginLeft: 'auto' }} onClick={() => (adim < 4 ? setAdim(adim + 1) : bitir())}>{adim < 4 ? 'Devam' : 'Uygulamayı aç'} <I n="arrow-right" s={14} /></button>
         </div>

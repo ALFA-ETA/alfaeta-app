@@ -1,14 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AKTIF_SEZON, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
+import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
+import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle } from './online'
+import { varsayilanRoller } from './roller'
+import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
 export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
 
 export interface Ayarlar {
-  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; yanGizli?: boolean
+  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean
   bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
   uygulamaDurumu: boolean; projeGoster: boolean
 }
@@ -18,8 +21,47 @@ const VARSAYILAN_AYAR: Ayarlar = {
 }
 
 interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
-const ANAHTAR = 'alfaeta-demo'
-const SURUM = 8
+const ANAHTAR = ONLINE ? 'alfaeta-online' : 'alfaeta-demo'
+const BOSTA_DK = 10
+/** Son görülme yazısı: ISO zaman ise göreli ("12 dk önce"), eski serbest yazılar olduğu gibi */
+export function sonGorulmeYazi(z: string): string {
+  const t = Date.parse(z); if (!/^\d{4}-\d\d-\d\dT/.test(z) || Number.isNaN(t)) return z
+  const dk = Math.floor((Date.now() - t) / 60_000)
+  if (dk < 2) return 'az önce'
+  if (dk < 60) return `${dk} dk önce`
+  if (dk < 24 * 60) return `${Math.floor(dk / 60)} saat önce`
+  if (dk < 48 * 60) return 'dün'
+  if (dk < 7 * 24 * 60) return `${Math.floor(dk / 1440)} gün önce`
+  return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
+}
+/** Seçilen durum + gerçek durum. bosta: undefined ise uygulaması kapalı (online). acikVarsay: presence bilgisi yoksa açık say. */
+export function gorunenDurum(secim: Uye['durum'], bosta: boolean | undefined, acikVarsay: boolean): Uye['durum'] {
+  if (secim === 'off') return 'off'                          // görünmez
+  if (bosta === undefined && !acikVarsay) return 'off'       // uygulaması kapalı
+  if (secim === 'dnd') return 'dnd'                          // rahatsız etmeyin boşta olsa da kalır
+  return secim === 'idle' || bosta ? 'idle' : 'on'
+}
+const SURUM = 9
+
+/** Renk kodunu HSL'de verilen derece kadar döndürür */
+export function tonKaydir(hex: string, derece: number): string {
+  const [h, sa, l] = hexHsl(hex); return hslHex((h + derece) % 360, sa, l)
+}
+export function hexHsl(hex: string): [number, number, number] {
+  const m = hex.replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map((x) => x + x).join('') : m, 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  if (!d) return [0, 0, l * 100]
+  const s = d / (1 - Math.abs(2 * l - 1))
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [(h * 60 + 360) % 360, s * 100, l * 100]
+}
+export function hslHex(h: number, s: number, l: number): string {
+  s /= 100; l /= 100
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l)
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0')
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase()
+}
 
 /** Eski kayıtta hiç olmayan zorunlu liste alanlarını boş liste yapar; var olan veriye dokunmaz */
 function eksikTamamla(v: DemoVeri): DemoVeri {
@@ -61,7 +103,16 @@ export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
   }
 }
 
+/** Online modda başlangıç: boş veri (gerçek veri sunucudan gelir), sadece kişisel ayarlar cihazda */
+function bosOnline(): DemoVeri { return eksikTamamla({ uyeler: [] } as unknown as DemoVeri) }
+
 function yukle(): Kayit {
+  if (ONLINE) {
+    try {
+      const k = JSON.parse(localStorage.getItem(ANAHTAR) ?? '{}') as Partial<Kayit>
+      return { ayar: { ...VARSAYILAN_AYAR, ...k.ayar }, veri: bosOnline(), oturum: null, turGoruldu: k.turGoruldu ?? [], okunanKanal: k.okunanKanal ?? {}, surum: SURUM }
+    } catch { return { ayar: VARSAYILAN_AYAR, veri: bosOnline(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM } }
+  }
   try {
     const s = localStorage.getItem(ANAHTAR)
     if (s) {
@@ -84,7 +135,7 @@ interface Durum {
   ben: Uye | null; girisYap: (id: string) => void; cikisYap: () => void
   kaptan: boolean; ana: boolean; kapsam: BirimId[]
   konum: Konum; git: (k: Konum) => void
-  sezon: string; sezonSec: (s: string) => void
+  sezon: string; aktifSezonId: string; sezonSec: (s: string) => void
   t: (s: string) => string
   tost: (m: string) => void; tostlar: Tost[]
   katman: string | null; katmanAc: (k: string | null) => void
@@ -97,6 +148,10 @@ interface Durum {
   kaydet: (tur: KayitTur, metin: string, detay?: string) => void
   durumSec: (d: Uye['durum']) => void
   koyuMu: boolean
+  /** online: 'yukleniyor' açılışta, 'giris' oturum yok/üyelik yok, 'hazir'. Demoda hep 'hazir'. */
+  baglanti: 'yukleniyor' | 'giris' | 'hazir'
+  online: boolean
+  yenile: () => Promise<void>
 }
 
 const Baglam = createContext<Durum | null>(null)
@@ -105,12 +160,26 @@ export const useS = () => useContext(Baglam)!
 export function Saglayici({ children }: { children: ReactNode }) {
   const ilk = useRef(yukle()).current
   const [ayar, setAyar] = useState(ilk.ayar)
-  const [veri, setVeri] = useState(ilk.veri)
+  const [veri, setVeriHam] = useState(ilk.veri)
+  // guncelle() art arda çağrılabilir; en güncel veri ref'te tutulur ki online fark doğru hesaplansın
+  const veriRef = useRef(ilk.veri)
+  const setVeri = useCallback((x: DemoVeri | ((v: DemoVeri) => DemoVeri)) => {
+    const y = typeof x === 'function' ? x(veriRef.current) : x
+    veriRef.current = y; setVeriHam(y)
+  }, [])
+  /** Kullanıcının yaptığı değişiklik: duruma işlenir, online'da sunucuya yazılır */
+  const degistir = useCallback((f: (v: DemoVeri) => DemoVeri) => {
+    const eski = veriRef.current, yeni = f(eski)
+    if (yeni === eski) return
+    veriRef.current = yeni; setVeriHam(yeni)
+    if (ONLINE) farkGonder(eski, yeni)
+  }, [])
+  const [baglanti, setBaglanti] = useState<Durum['baglanti']>(ONLINE ? 'yukleniyor' : 'hazir')
   const [oturum, setOturum] = useState(ilk.oturum)
   const [turGoruldu, setTur] = useState(ilk.turGoruldu)
   const [okunanKanal, setOkunan] = useState(ilk.okunanKanal)
   const [konum, setKonum] = useState<Konum>({ sayfa: 'bugun' })
-  const [sezon, setSezon] = useState(AKTIF_SEZON)
+  const [sezonSecim, setSezon] = useState<string | null>(null)   // null: aktif sezon (sezon kapanınca kendiliğinden yenisine geçer)
   const [tostlar, setTostlar] = useState<Tost[]>([])
   const [katman, katmanAc] = useState<string | null>(null)
   const [sistemKoyu, setSistemKoyu] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
@@ -122,8 +191,53 @@ export function Saglayici({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    try { localStorage.setItem(ANAHTAR, JSON.stringify({ ayar, veri, oturum, turGoruldu, okunanKanal, surum: SURUM })) } catch { /* boş */ }
+    // Online modda ortak veri cihaza yazılmaz (sunucuda); sadece kişisel ayarlar
+    try { localStorage.setItem(ANAHTAR, JSON.stringify(ONLINE ? { ayar, turGoruldu, okunanKanal, surum: SURUM } : { ayar, veri, oturum, turGoruldu, okunanKanal, surum: SURUM })) } catch { /* boş */ }
   }, [ayar, veri, oturum, turGoruldu, okunanKanal])
+
+  // ---------- Online: oturum, veri yükleme, gerçek zamanlı ----------
+  const tostRef = useRef<(m: string) => void>(() => {})
+  const yenile = useCallback(async () => {
+    if (!sb) return
+    const { data } = await sb.auth.getSession()
+    const uid = data.session?.user.id ?? null
+    if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
+    try {
+      await bekleyenleriGonder()   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
+      // Hesabını kendisi devre dışı bıraktıysa tekrar girişte açılır (sunucu işi; sezon sonunda ayrılanlar açamaz)
+      const { data: acildi } = await sb.rpc('hesabimi_ac')
+      let v = eksikTamamla(await veriYukle())
+      const benKayit = v.uyeler.find((u) => u.id === uid)
+      setOturum(uid)
+      if (!benKayit) { setVeri(v); setBaglanti('giris'); return }   // mail doğrulandı ama davet kodu henüz girilmedi
+      setVeri(v)
+      if (acildi) setTimeout(() => tostRef.current('Hesabın yeniden açıldı'), 400)
+      // Silme isteği verip 14 gün dolmadan giren: istek iptal olur
+      if (benKayit.silinecek) {
+        degistir((x) => ({ ...x, uyeler: x.uyeler.map((u) => (u.id === uid ? { ...u, silinecek: undefined } : u)) }))
+        setTimeout(() => tostRef.current('Hesap silme isteğin iptal edildi, hoş geldin'), 400)
+      }
+      // Takım kaptanının ilk girişi: sunucu boşsa temel yapı kurulur ve kurulum sihirbazı açılır
+      if (benKayit.rol === 'ana' && !v.sezonlar.length && !v.kanallar) {
+        const b = bosVeri()
+        degistir((x) => ({ ...x, sezonlar: b.sezonlar.map((z) => ({ ...z, kaptan: benKayit.ad })), kanallar: b.kanallar, ttr: b.ttr, takim: b.takim, alanlar: b.alanlar, kurallar: b.kurallar, roller: varsayilanRoller(b.alanlar).map((r) => (r.uyeler ? { ...r, uyeler: [] } : r)), kurulum: true }))
+        v = veriRef.current
+      }
+      canliDinle((tablo, r) => setVeri((x) => satirIsle(x, tablo, r)))
+      setBaglanti('hazir')
+    } catch (e) {
+      tostRef.current(`Veriler yüklenemedi: ${e instanceof Error ? e.message : e}`)
+      setBaglanti('giris')
+    }
+  }, [setVeri, degistir])
+
+  useEffect(() => {
+    if (!sb) return
+    onlineBaglan((m) => tostRef.current(m), () => { void yenile() })
+    void yenile()
+    const { data } = sb.auth.onAuthStateChange((olay) => { if (olay === 'SIGNED_OUT') void yenile() })
+    return () => { data.subscription.unsubscribe(); canliBirak() }
+  }, [yenile])
 
   const koyuMu = ayar.tema === 'koyu' || (ayar.tema === 'sistem' && sistemKoyu)
   useEffect(() => {
@@ -133,49 +247,93 @@ export function Saglayici({ children }: { children: ReactNode }) {
     r.dataset.mac = /Mac/.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window ? 'evet' : 'hayir'
     r.dataset.win = /Windows/.test(navigator.userAgent) ? 'evet' : 'hayir'
     r.style.setProperty('--ton', ayar.ton)
+    // Canlılık (0-100): arka planın vurgu rengini ne kadar taşıdığı; ikinci ton biraz kaydırılmış renk (Arc gibi geçişli zemin)
+    const c = ayar.canlilik ?? 60
+    r.style.setProperty('--k-acik', `${Math.round(8 + c * 0.47)}%`)
+    r.style.setProperty('--k-koyu', `${Math.round(6 + c * 0.34)}%`)
+    r.style.setProperty('--ton2', tonKaydir(ayar.ton, 32))
     r.lang = ayar.dil
-  }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil])
+    if (ayar.dil === 'en') domCeviriBaslat(); else domCeviriDurdur()
+  }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil, ayar.canlilik])
 
   const tost = useCallback((metin: string) => {
     const id = Date.now() + Math.random()
     setTostlar((l) => [...l, { id, metin }])
     setTimeout(() => setTostlar((l) => l.filter((x) => x.id !== id)), 2600)
   }, [])
+  tostRef.current = tost
+
+  // ---------- Çevrimiçi durumu: 10 dk hareketsizlikte boşta, online'da kim açık (presence) ----------
+  const [bosta, setBosta] = useState(false)
+  useEffect(() => {
+    let son = Date.now()
+    const hareket = () => { son = Date.now(); setBosta(false) }
+    const olaylar = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'] as const
+    olaylar.forEach((o) => window.addEventListener(o, hareket, { passive: true }))
+    const t = setInterval(() => { if (Date.now() - son >= BOSTA_DK * 60_000) setBosta(true) }, 30_000)
+    return () => { olaylar.forEach((o) => window.removeEventListener(o, hareket)); clearInterval(t) }
+  }, [])
+  const [acik, setAcik] = useState<Record<string, boolean> | null>(null)   // online'da uygulaması açık olanlar: id -> boşta mı
+  const benSecim = veri.uyeler.find((u) => u.id === oturum)?.durum
+  const hazirOnline = ONLINE && baglanti === 'hazir' && !!oturum
+  useEffect(() => {
+    if (!hazirOnline) { setAcik(null); return }
+    varlikBaglan(oturum!, setAcik, veriRef.current.uyeler.find((u) => u.id === oturum)?.durum !== 'off')
+    return () => varlikBirak()
+  }, [hazirOnline, oturum])
+  useEffect(() => { if (hazirOnline) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off') }, [hazirOnline, bosta, benSecim])
+  // Son görülme: online'da açılışta ve etkin kaldıkça 10 dakikada bir kendi kaydına yazılır (kapanınca son değer kalır)
+  useEffect(() => {
+    if (!hazirOnline || bosta) return
+    const yaz = () => degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, sonGorulme: new Date().toISOString() } : u)) }))
+    yaz(); const t = setInterval(yaz, BOSTA_DK * 60_000)
+    return () => clearInterval(t)
+  }, [hazirOnline, bosta, oturum, degistir])
+  /** Ekranda görünen veri: kişinin seçtiği durum, gerçekte açık olup olmamasıyla birleşir (seçim sunucuda değişmez) */
+  const veriG = useMemo<DemoVeri>(() => {
+    if (!oturum || (!bosta && !acik)) return veri
+    return { ...veri, uyeler: veri.uyeler.map((u) => {
+      const d = gorunenDurum(u.durum, u.id === oturum ? bosta : acik?.[u.id], u.id === oturum || !acik)
+      return d === u.durum ? u : { ...u, durum: d }
+    }) }
+  }, [veri, oturum, bosta, acik])
 
   rollerAyarla(veri.roller, veri.alanlar)
-  const ben = veri.uyeler.find((u) => u.id === oturum) ?? null
+  const aktifSezonId = aktifSezon(veri).id
+  const sezon = sezonSecim && veri.sezonlar.some((z) => z.id === sezonSecim) ? sezonSecim : aktifSezonId
+  const ben = veriG.uyeler.find((u) => u.id === oturum) ?? null
   const kaptan = !!ben && ben.rol !== 'uye'
   const ana = ben?.rol === 'ana'
   const kapsam: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ben ? [ben.birim] : []
 
   const deger = useMemo<Durum>(() => ({
     ayar, ayarla: (p) => setAyar((a) => ({ ...a, ...p })),
-    veri, guncelle: (f) => setVeri((v) => f(v)),
-    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) }, cikisYap: () => { setOturum(null); katmanAc(null) },
+    veri: veriG, guncelle: degistir,
+    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
     kaptan, ana, kapsam,
     konum, git: (k) => { setKonum(k); if (k.sayfa === 'kanal' && k.kanal) setOkunan((o) => ({ ...o, [k.kanal!]: Date.now() })) },
-    sezon, sezonSec: (s) => { setSezon(s); setKonum(s === AKTIF_SEZON ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
+    sezon, aktifSezonId, sezonSec: (s) => { setSezon(s === aktifSezonId ? null : s); setKonum(s === aktifSezonId ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
     t: ceviri(ayar.dil),
     tost, tostlar, katman, katmanAc,
     turGoruldu, turBitir: (id) => setTur((l) => [...new Set([...l, id])]), turYeniden: () => { setTur((l) => l.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))); katmanAc(null); setKonum({ sayfa: 'bugun' }) },
     turTekrar: (anahtar) => { setTur((l) => l.filter((x) => x !== anahtar)); katmanAc(null) },
     okunanKanal, kanalOku: (id) => setOkunan((o) => ({ ...o, [id]: Date.now() })),
-    uye: (id) => veri.uyeler.find((u) => u.id === id),
+    uye: (id) => veriG.uyeler.find((u) => u.id === id),
     kanalGorunur: (id) => {
       const k = kanalListesi(veri).find((x) => x.id === id)
       if (!k || !ben) return false
       return kanalGorur(k, ben)
     },
-    sifirla: () => { setVeri(demoVeri()); setTur([]); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
-    sifirdanBasla: () => { setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(AKTIF_SEZON) },
-    koyuMu,
+    sifirla: () => { if (ONLINE) return tost('Online sürümde örnek veri yüklenemez'); setVeri(demoVeri()); setTur([]); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
+    sifirdanBasla: () => { if (ONLINE) return; setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(null) },
+    koyuMu, baglanti, online: ONLINE, yenile,
     kaydet: (tur, metin, detay) => {
       if (!oturum) return
       const d = new Date(); const z = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-      setVeri((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
+      degistir((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
     },
-    durumSec: (d) => setVeri((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
-  }), [ayar, veri, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu])
+    durumSec: (d) => degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
+  }), [ayar, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
 
   return <Baglam.Provider value={deger}>{children}</Baglam.Provider>
 }

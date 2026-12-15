@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { AKTIF_SEZON, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon } from '../data/demo'
+import { aktifSezon, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { resimYukle } from '../depo'
 
 function kucult(f: File): Promise<string> {
   return new Promise((ok) => {
@@ -23,7 +24,7 @@ function kucult(f: File): Promise<string> {
 // Geçmiş sezon ekleme / düzenleme (sadece takım kaptanı). Kapak ve fotoğraflar o sezonun galerisine eklenir.
 function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const s = useS()
-  const simdi = Number(AKTIF_SEZON.slice(0, 4))
+  const simdi = Number(aktifSezon(s.veri).id.slice(0, 4))
   const [yil, setYil] = useState(() => z ? Number(z.id.slice(0, 4)) : Array.from({ length: 12 }, (_, i) => simdi - 1 - i).find((y) => !s.veri.sezonlar.some((x) => x.id === `${y}-${String(y + 1).slice(2)}`)) ?? simdi - 1)
   const [f, setF] = useState({ kaptan: z?.kaptan === '—' ? '' : z?.kaptan ?? '', arac: z?.arac === '—' ? '' : z?.arac ?? '', sonuc: z?.sonuc ?? '', aciklama: z?.aciklama ?? '', uyeSayisi: z?.uyeSayisi ?? 0 })
   const [fotolar, setFotolar] = useState<File[]>([])
@@ -33,7 +34,7 @@ function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const kaydet = async () => {
     if (var_) return
     const yeni: Sezon = { ...(z ?? { id, ad, aktif: false, kadro: [] }), kaptan: f.kaptan.trim() || '—', arac: f.arac.trim() || '—', sonuc: f.sonuc.trim() || 'Bilgi eklenmedi', aciklama: f.aciklama.trim() || undefined, uyeSayisi: Number(f.uyeSayisi) || 0 }
-    const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await kucult(x) })))
+    const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, sezonlar: z ? v.sezonlar.map((x) => (x.id === z.id ? yeni : x)) : [...v.sezonlar, yeni].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id)), galeri: [...g, ...v.galeri] }))
     s.kaydet('uye', z ? `${yeni.ad} sezonunun bilgilerini düzenledi` : `Geçmiş sezon ekledi: ${yeni.ad}`, [yeni.arac, yeni.sonuc].filter(Boolean).join(' · '))
     s.tost(z ? 'Sezon bilgileri güncellendi' : `${yeni.ad} sezonu eklendi, Dosya Arşivi'nde klasörü de açıldı`)
@@ -90,13 +91,13 @@ function KadroEkle({ z, kapat }: { z: Sezon; kapat: () => void }) {
 
 function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const [buyuk, setBuyuk] = useState<GaleriFoto | null>(null)
-  const src = (g: GaleriFoto) => (g.resim?.startsWith('data:') ? g.resim : `/${g.resim}`)
+  const src = (g: GaleriFoto) => (/^(data:|sb:|idb:|https?:|\/)/.test(g.resim ?? '') ? g.resim : `/${g.resim}`)
   return (
     <>
       <div className="galeri">
         {liste.map((g) => (
           <button key={g.id} className="galeri-kare" style={{ background: `linear-gradient(140deg, ${g.renk}, color-mix(in srgb, ${g.renk} 45%, #111))` }} onClick={() => setBuyuk(g)}>
-            {g.resim ? <img src={src(g)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <I n="image" s={30} c="rgba(255,255,255,.7)" w={1.5} />}
+            {g.resim ? <DepoImg src={src(g)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <I n="image" s={30} c="rgba(255,255,255,.7)" w={1.5} />}
             <span>{g.aciklama}</span>
           </button>
         ))}
@@ -105,7 +106,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
       {buyuk && (
         <Pencere kapat={() => setBuyuk(null)} genislik={760}>
           <div style={{ borderRadius: 12, overflow: 'hidden', background: buyuk.renk, aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
-            {buyuk.resim ? <img src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
+            {buyuk.resim ? <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
           </div>
           <div style={{ marginTop: 10 }}><b>{buyuk.aciklama}</b> <span className="etk">· {buyuk.sezon.replace('-', '–')} sezonu</span></div>
         </Pencere>
@@ -123,7 +124,7 @@ export default function Sezonlar() {
   const ekle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/'))
     if (!f.length) return
-    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: AKTIF_SEZON, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await kucult(x) })))
+    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: s.aktifSezonId, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, galeri: [...yeni, ...v.galeri] }))
     s.tost(`${yeni.length} fotoğraf galeriye eklendi`)
   }
@@ -175,7 +176,7 @@ export function SezonSayfasi() {
   const kadroGuncelle = (f: (l: KadroKisi[]) => KadroKisi[]) => s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: f(x.kadro ?? []) } : x)) }))
   const fotoEkle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/')); if (!f.length) return
-    const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await kucult(x) })))
+    const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('uye', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
   const gecmis = veri.uyeler.flatMap((u) => (u.gecmis ?? []).filter((g) => g.sezon === z.ad).map((g) => ({ ad: u.ad, ...g })))
@@ -184,7 +185,7 @@ export function SezonSayfasi() {
       <Ust baslik={`${z.ad} ${s.t('Sezonu')}`} alt={<><I n="lock" s={12} /> {s.t('salt okunur arşiv')}</>}>
         <span className="sag" style={{ display: 'flex', gap: 8 }}>
           {ana && !z.aktif && <button className="btn ince" onClick={() => setForm(true)}><I n="pencil" s={14} /> Düzenle</button>}
-          {!z.aktif && <button className="btn ince" onClick={() => sezonSec(AKTIF_SEZON)}><I n="rotate" s={14} /> {s.t('Aktif sezona dön')}</button>}
+          {!z.aktif && <button className="btn ince" onClick={() => sezonSec(s.aktifSezonId)}><I n="rotate" s={14} /> {s.t('Aktif sezona dön')}</button>}
         </span>
       </Ust>
       {form && <SezonFormu z={z} kapat={() => setForm(false)} />}
@@ -198,6 +199,7 @@ export function SezonSayfasi() {
               <div className="satir"><span className="etk" style={{ width: 90 }}>Araç</span><b>{z.arac}</b></div>
               <div className="satir"><span className="etk" style={{ width: 90 }}>Sonuç</span>{z.sonuc}</div>
               {!!z.uyeSayisi && <div className="satir"><span className="etk" style={{ width: 90 }}>Üye sayısı</span>{z.uyeSayisi}</div>}
+              {z.ozet?.map((o) => <div key={o.ad} className="satir"><span className="etk" style={{ width: 90 }}>{o.ad}</span>{o.deger}</div>)}
               {z.aciklama && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{z.aciklama}</p>}
             </div>
             <div className="blok">

@@ -1,7 +1,7 @@
 // Üye listesindeki açılır profil kartı, durum seçici ve etkinlik (uygulama) simgeleri
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Uye } from './data/demo'
-import { useS } from './store'
+import { sonGorulmeYazi, useS } from './store'
 import { Av, DURUM, DurumIkon, I } from './ui'
 import { rolAdi } from './Shell'
 import { Banner, bannerTuru } from './bannerlar'
@@ -89,7 +89,7 @@ export function ProfilPopover({ u: ilk, y, kanalId, kapat, tamKart }: { u: Uye; 
         <div className="pp-ad">{u.ad}</div>
         <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}{u.etiketler.length > 0 && u.rol !== 'uye' ? ` · ${u.etiketler.join(', ')}` : u.etiketler.length > 1 ? `, ${u.etiketler.slice(1).join(', ')}` : ''}</div>
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={13} />{u.okul.bolum}</div>}
-        <div className="pp-durum"><DurumIkon d={u.durum} s={9} kenar="var(--panel)" />{DURUM[u.durum][0]}{u.durum !== 'on' && u.sonGorulme !== 'şimdi' && <span className="etk">· {u.sonGorulme}</span>}</div>
+        <div className="pp-durum"><DurumIkon d={u.durum} s={9} kenar="var(--panel)" />{DURUM[u.durum][0]}{u.durum !== 'on' && u.sonGorulme !== 'şimdi' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}</div>
         {u.bio && <div style={{ marginTop: 10, lineHeight: 1.45 }}>{u.bio}</div>}
         {u.uygulama && u.durum !== 'off' && (
           <div className="pp-kutu">

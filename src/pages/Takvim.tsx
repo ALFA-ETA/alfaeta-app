@@ -1,3 +1,4 @@
+import { izinVar } from '../roller'
 import { useState } from 'react'
 import { birim, BIRIMLER, bugunStr, gunStr, strTarih, TOPLANTI_RENK, type BirimId, type Etkinlik } from '../data/demo'
 import { etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
@@ -42,7 +43,7 @@ export default function Takvim() {
         </div>
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Sekme secenek={[['ay', t('Ay')], ['hafta', t('Hafta')], ['liste', t('Liste')]]} deger={gorunum} degis={setGorunum} />
-          {kaptan && <button className="btn" onClick={() => setEkleAcik(true)}><I n="calendar-plus" s={15} /> {t('Ekle')}</button>}
+          {izinVar(s.ben, 'takvim') && <button className="btn" onClick={() => setEkleAcik(true)}><I n="calendar-plus" s={15} /> {t('Ekle')}</button>}
         </div>
       </Ust>
       <div className="icerik">

@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
-import { birim, type Uye } from '../data/demo'
-import { useS, type Ayarlar } from '../store'
+import { useEffect, useRef, useState } from 'react'
+import { aktifSezon, birim, type Uye } from '../data/demo'
+import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { resimYukle } from '../depo'
+import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
+import { TakimLogo } from '../ozelGun'
 
 type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
 const TONLAR = ['#E8474F', '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
@@ -49,7 +52,7 @@ function Profil() {
         const c = document.createElement('canvas'); c.width = c.height = 256
         const k = Math.min(img.width, img.height)
         c.getContext('2d')!.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 256, 256)
-        guncelle({ foto: c.toDataURL('image/jpeg', 0.85) }); s.tost('Profil fotoğrafı güncellendi')
+        void resimYukle(c.toDataURL('image/jpeg', 0.85), 'profil', `profil/${ben!.id}`).then((ref) => { guncelle({ foto: ref }); s.tost('Profil fotoğrafı güncellendi') }).catch((er) => s.tost(er instanceof Error ? er.message : String(er)))
       }
       img.src = r.result as string
     }
@@ -88,29 +91,51 @@ function Profil() {
 
 function Gorunum() {
   const { ayar, ayarla, t } = useS()
-  const tema: [Ayarlar['tema'], string, string, string][] = [['acik', t('Açık'), '#f4f1ee', '#fff'], ['koyu', t('Koyu'), '#141416', '#1c1c20'], ['sistem', t('Sistem'), 'linear-gradient(90deg,#f4f1ee 50%,#141416 50%)', 'linear-gradient(90deg,#fff 50%,#1c1c20 50%)']]
   const baslik = (a: string, b?: string) => <div style={{ margin: '18px 0 8px' }}><div className="form-baslik">{a}</div>{b && <div className="etk">{b}</div>}</div>
   return (
     <>
       <h2>{t('Görünüm')}</h2>
-      {baslik(t('Tema'))}
-      <div style={{ display: 'flex', gap: 10 }}>
-        {tema.map(([k, a, z, p]) => (
-          <button key={k} className={`tema-kart ${ayar.tema === k ? 'secili' : ''}`} onClick={() => ayarla({ tema: k })}>
-            <div style={{ height: 62, borderRadius: 8, background: z, padding: 7, display: 'flex', gap: 5 }}><div style={{ width: 22, borderRadius: 4, background: 'rgba(128,128,128,.25)' }} /><div style={{ flex: 1, borderRadius: 5, background: p, boxShadow: '0 1px 2px rgba(0,0,0,.1)' }} /></div>
-            <div style={{ marginTop: 6, fontWeight: 550, fontSize: 13 }}>{a}</div>
-          </button>
-        ))}
-      </div>
-      {baslik(t('Vurgu rengi'), 'Arka plan, seçili öğeler ve butonlar bu renge döner.')}
-      <div style={{ display: 'flex', gap: 8 }}>
-        {TONLAR.map((c) => <button key={c} className="renk-nokta" style={{ background: c, boxShadow: ayar.ton === c ? `0 0 0 3px var(--panel), 0 0 0 5px ${c}` : undefined }} onClick={() => ayarla({ ton: c })}>{ayar.ton === c && <I n="check" s={14} c="#fff" />}</button>)}
-      </div>
+      {baslik(t('Tema ve renk'), 'Kadranda rengini seç; aşağıdaki kaydırıcı arka planın ne kadar renkli olacağını ayarlar.')}
+      <RenkKadrani />
       <div className="satir" style={{ marginTop: 14 }}><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Renkli arka plan')}</b><div className="etk">Kapalıyken arka plan gri olur.</div></div><Anahtar acik={ayar.renkliYan} degis={(v) => ayarla({ renkliYan: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Yazı boyutu')}</b></div><Sekme secenek={[['kucuk', t('Küçük')], ['normal', t('Normal')], ['buyuk', t('Büyük')]]} deger={ayar.yazi} degis={(v) => ayarla({ yazi: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Kenar çubuğu konumu')}</b><div className="etk">Menüyü sağda kullanmak isteyenler için.</div></div><Sekme secenek={[['sol', t('Sol')], ['sag', t('Sağ')]]} deger={ayar.yan} degis={(v) => ayarla({ yan: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}><I n="languages" s={14} /> {t('Dil')}</b><div className="etk">Mesajlar ve raporlar çevrilmez.</div></div><Sekme secenek={[['tr', 'Türkçe'], ['en', 'English']]} deger={ayar.dil} degis={(v) => ayarla({ dil: v })} /></div>
     </>
+  )
+}
+
+function RenkKadrani() {
+  const { ayar, ayarla, t } = useS()
+  const pad = useRef<HTMLDivElement>(null)
+  const [h, sa, l] = hexHsl(ayar.ton)
+  const [kod, setKod] = useState(ayar.ton)
+  useEffect(() => setKod(ayar.ton), [ayar.ton])
+  // x: renk tonu (0-360), y: açıklık (üst %72, alt %32); doygunluk sabit canlı tutulur
+  const x = h / 360, y = Math.min(1, Math.max(0, (72 - l) / 40))
+  const sec = (e: React.PointerEvent) => {
+    const r = pad.current!.getBoundingClientRect()
+    const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+    ayarla({ ton: hslHex(px * 359.9, Math.max(sa, 70), 72 - py * 40) })
+  }
+  const temalar: [Ayarlar['tema'], string, string][] = [['sistem', 'sparkles', t('Sistem')], ['acik', 'sun', t('Açık')], ['koyu', 'moon', t('Koyu')]]
+  return (
+    <div className="kadran">
+      <div ref={pad} className="kadran-pad" onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); sec(e) }} onPointerMove={(e) => { if (e.buttons) sec(e) }}>
+        <div className="kadran-tema" onPointerDown={(e) => e.stopPropagation()}>
+          {temalar.map(([k, ik, ad]) => <button key={k} className={ayar.tema === k ? 'secili' : ''} onClick={() => ayarla({ tema: k })} data-ipucu={ad} aria-label={ad}><I n={ik} s={15} /></button>)}
+        </div>
+        <span className="kadran-top" style={{ left: `${x * 100}%`, top: `${y * 100}%`, background: ayar.ton }} />
+      </div>
+      <div className="kadran-renkler">
+        {TONLAR.map((c) => <button key={c} className={ayar.ton.toUpperCase() === c.toUpperCase() ? 'secili' : ''} style={{ background: c }} onClick={() => ayarla({ ton: c })} aria-label={c} />)}
+      </div>
+      <div className="kadran-alt">
+        <label>{t('Canlılık')}</label>
+        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 60} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
+        <input className="kadran-kod" value={kod} maxLength={7} onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`; setKod(v); if (/^#[0-9a-f]{6}$/i.test(v)) ayarla({ ton: v.toUpperCase() }) }} aria-label="Renk kodu" />
+      </div>
+    </div>
   )
 }
 
@@ -149,7 +174,11 @@ const adGecerli = (ad: string) => {
   return ''
 }
 const buyukHarf = (ad: string) => ad.trim().split(/\s+/).map((x) => x.charAt(0).toLocaleUpperCase('tr') + x.slice(1).toLocaleLowerCase('tr')).join(' ')
-const sifreDogru = (mail: string, sifre: string) => { const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre) }
+const sifreDogru = async (mail: string, sifre: string) => {
+  // Online: şifre Supabase'de doğrulanır (oturum aynı kişiyle yenilenir); demo: cihazdaki kayıt
+  if (ONLINE && sb) return !(await sb.auth.signInWithPassword({ email: mail.trim().toLowerCase(), password: sifre })).error
+  const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre)
+}
 
 function HesapSatir({ ad, deger, children }: { ad: string; deger: React.ReactNode; children?: React.ReactNode }) {
   return <div className="hesap-satir"><div style={{ flex: 1, minWidth: 0 }}><div className="hs-ad">{ad}</div><div className="hs-deger">{deger}</div></div>{children}</div>
@@ -279,11 +308,13 @@ function SifrePenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
   const [yeni, setYeni] = useState('')
   const [yeni2, setYeni2] = useState('')
   const [hata, setHata] = useState('')
-  const kaydet = () => {
-    if (!sifreDogru(mail, eski)) return setHata('Mevcut şifren yanlış.')
+  const kaydet = async () => {
     if (!sifreUygun(yeni)) return setHata('Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli.')
     if (yeni !== yeni2) return setHata('Yeni şifreler aynı değil.')
-    sifreKaydet(mail, yeni); s.tost('Şifren değişti'); kapat()
+    if (!(await sifreDogru(mail, eski))) return setHata('Mevcut şifren yanlış.')
+    if (ONLINE && sb) { const { error } = await sb.auth.updateUser({ password: yeni }); if (error) return setHata(`Şifre değiştirilemedi: ${error.message}`) }
+    else sifreKaydet(mail, yeni)
+    s.tost('Şifren değişti'); kapat()
   }
   return (
     <Pencere kapat={kapat} genislik={440}>
@@ -330,9 +361,9 @@ function SilPenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
   const ana = u.rol === 'ana'
   const tarih = new Date(Date.now() + 14 * 864e5)
   const tarihYaz = `${tarih.getDate()} ${AYLAR[tarih.getMonth()]} ${tarih.getFullYear()}`
-  const sil = () => {
+  const sil = async () => {
     if (ad.trim().toLocaleLowerCase('tr') !== u.ad.toLocaleLowerCase('tr')) return setHata('Adını ve soyadını tam olarak yaz.')
-    if (!sifreDogru(mail, sifre)) return setHata('Şifren yanlış.')
+    if (!(await sifreDogru(mail, sifre))) return setHata('Şifren yanlış.')
     const z = `${tarih.getFullYear()}-${String(tarih.getMonth() + 1).padStart(2, '0')}-${String(tarih.getDate()).padStart(2, '0')}`
     s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: z, durum: 'off' } : x)) }))
     s.kaydet('hesap', 'hesabını silme isteği verdi', `${tarihYaz} tarihinde kalıcı olarak silinecek. Bu tarihten önce giriş yaparsa istek iptal olur.`)
@@ -393,10 +424,10 @@ function Hakkinda() {
   return (
     <>
       <div style={{ textAlign: 'center', paddingTop: 20 }}>
-        <img src="/logo-k.png" alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
+        <TakimLogo alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
         <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
         <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
-        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} (demo) · 2026–27 sezonu</div>
+        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} {s.online ? '' : ' (demo)'} · {aktifSezon(s.veri).ad} sezonu</div>
         <button className="btn kucuk" style={{ marginTop: 12 }} disabled={bakiyor} onClick={() => { setBakiyor(true); setTimeout(() => { setBakiyor(false); s.tost('En güncel sürümü kullanıyorsun') }, 1200) }}><I n="rotate" s={14} /> {bakiyor ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
       </div>
       <div className="blok" style={{ marginTop: 22 }}>

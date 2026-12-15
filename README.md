@@ -2,7 +2,11 @@
 
 GTÜ Alfa Eta Elektrikli Araç Takımı'nın takım uygulaması (Tauri 2 + React 19 + TypeScript + Vite).
 
-Şu anki sürüm **0.3.2 demo**: veriler cihazda (localStorage) örnek verilerle tutulur. Online sürüm (Supabase, davet kodu + okul maili ile giriş) bu repoda geliştirilecek.
+İki modda çalışır:
+- **Demo** (varsayılan): veriler cihazda (localStorage), örnek verilerle.
+- **Online**: `.env` içinde `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` varsa açılır. Giriş okul maili + maile gelen kod + kişiye özel davet kodu + şifre. Veriler Supabase'te, sohbet gerçek zamanlı. Kurulum: [supabase/KURULUM.md](supabase/KURULUM.md).
+
+Online katman `src/online.ts`: sayfalar aynı kalır; açılışta tablolar okunur, her değişiklikte sadece değişen kayıtlar yazılır, başkalarının değişiklikleri gerçek zamanlı gelir. Yetkiler veritabanında (RLS, `supabase/migrations/0001_sema.sql`).
 
 ## Çalıştırma
 

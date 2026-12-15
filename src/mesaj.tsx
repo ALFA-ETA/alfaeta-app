@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Anket, type Ek, type Mesaj, type TakimEmoji } from './data/demo'
 import { useS } from './store'
-import { Av, boyutYaz, dosyaTuru, I, MenuAyrac, MenuOge, Pencere, SaatSecici, SagMenu, TarihSecici } from './ui'
+import { Av, ekleriYukle, I, MenuAyrac, MenuOge, Pencere, SaatSecici, SagMenu, TarihSecici } from './ui'
 import { Emj, EmojiSecici, HIZLI, sonaEkle } from './emoji'
 import { kanalIzin, kanalListesi } from './hesap'
 import { yeniId } from './hesap'
@@ -362,7 +362,7 @@ export function ArtiMenu({ kanalId, metin, setMetin, setEk, sesBasla }: { kanalI
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <button className={`ikon-btn arti-btn ${acik ? 'acik' : ''}`} data-ipucu={acik ? undefined : 'Ekle'} onClick={() => setAcik(!acik)}><I n="plus" s={18} /></button>
-      <input ref={dosya} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setEk({ ad: f.name, tur: dosyaTuru(f.name), boyut: boyutYaz(f.size) }); e.target.value = '' }} />
+      <input ref={dosya} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const [x] = await ekleriYukle([f], `kanal/${kanalId}`, s.tost); if (x) setEk(x) }} />
       {acik && (
         <div className="arti-menu">
           {kIzin(kanalId, 'dosya') && oge('upload', 'Dosya ya da fotoğraf yükle', 'Dosya Arşivi\'ne de eklenir', () => dosya.current?.click())}
