@@ -205,7 +205,7 @@ function Kokpit({ k }: { k: AracKurulum }) {
         <span className="am-cip izle" data-ipucu="Yarışta uygulamadan araca komut gönderilemez. Votol ayarı sadece garajda USB ile yazılır."><L.Eye size={14} /> Sadece izleme</span>
         <button className="am-btn" onClick={() => s.katmanAc('votol:sag')}><L.Cpu size={14} /> Votol</button>
         {s.kaptan && <button className="am-btn" onClick={() => s.katmanAc('arac-ayar')}><L.Settings2 size={14} /> Ayarlar</button>}
-        {s.kaptan && <button className="am-btn" onClick={arizaYap}>{ariza ? <><L.RotateCcw size={14} /> Arızayı kaldır</> : <><L.Zap size={14} /> Demo: arıza oluştur</>}</button>}
+        {s.kaptan && !s.online && <button className="am-btn" onClick={arizaYap}>{ariza ? <><L.RotateCcw size={14} /> Arızayı kaldır</> : <><L.Zap size={14} /> Demo: arıza oluştur</>}</button>}
         <button className="am-btn am-ses" onClick={sesDegis} title={ses ? 'Sesleri kapat' : 'Sesleri aç'}>{ses ? <L.Volume2 size={15} /> : <L.VolumeX size={15} />}</button>
         <button className="am-btn" onClick={kapat}><L.X size={15} /> Çık <kbd>Esc</kbd></button>
       </div>

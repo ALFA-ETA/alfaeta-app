@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, ESKI_UYELER, type BirimId, type Rol, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
 import { katilim } from '../hesap'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -12,6 +12,8 @@ export default function Ekip() {
   const [ara, setAra] = useState('')
   const [sekme, setSekme] = useState<'agac' | 'eski'>('agac')
   const [sec, setSec] = useState<Uye | null>(null)
+  // Demoda örnek liste; online sürümde geçmiş sezon kadrolarındaki hesapsız isim kayıtları
+  const eskiUyeler = DEMO ? ESKI_UYELER : veri.sezonlar.filter((z) => !z.aktif).flatMap((z) => (z.kadro ?? []).filter((k) => !k.uye).map((k) => ({ ad: k.ad, birim: birim(k.birim).kisa, rol: KADRO_ROL[k.rol], sezon: z.id })))
   const uygun = (u: Uye) => !ara || (u.ad + u.etiketler.join(' ')).toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))
   const ana = veri.uyeler.find((u) => u.rol === 'ana')!
   const birimler: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
@@ -61,8 +63,9 @@ export default function Ekip() {
         ) : (
           <div className="blok">
             <h3>Eski üyeler ve mezunlar <span className="a">hesapsız arşiv kaydı</span></h3>
-            <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Görev</th><th>Sezon</th></tr></thead>
-              <tbody>{ESKI_UYELER.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))).map((u, i) => <tr key={i}><td><b>{u.ad}</b></td><td>{u.birim}</td><td>{u.rol}</td><td>{u.sezon.replace('-', '–')}</td></tr>)}</tbody></table>
+            {!eskiUyeler.length && <div className="etk">Henüz kayıt yok. Geçmiş sezon kadroları Sezonlar ve Galeri'den eklenir.</div>}
+            {eskiUyeler.length > 0 && <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Görev</th><th>Sezon</th></tr></thead>
+              <tbody>{eskiUyeler.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))).map((u, i) => <tr key={i}><td><b>{u.ad}</b></td><td>{u.birim}</td><td>{u.rol}</td><td>{u.sezon.replace('-', '–')}</td></tr>)}</tbody></table>}
           </div>
         )}
       </div>

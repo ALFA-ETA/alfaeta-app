@@ -170,7 +170,7 @@ export default function TTR() {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <span className="etk" style={{ flex: 1, fontSize: 12 }}>Demoda örnek önizleme gösteriliyor. Gerçek sürümde yüklenen Word ya da PDF dosyasının kendisi açılır.</span>
+            <span className="etk" style={{ flex: 1, fontSize: 12 }}>Şimdilik örnek önizleme gösteriliyor. Yüklenen Word ya da PDF dosyasının kendisi sonraki sürümde açılacak.</span>
             <button className="ikon-btn" disabled={sayfaNo <= 1} onClick={() => setSayfaNo(sayfaNo - 1)}><I n="chevron-left" s={16} /></button>
             <span className="etk mono">{sayfaNo} / {onizle.v.sayfa}</span>
             <button className="ikon-btn" disabled={sayfaNo >= onizle.v.sayfa} onClick={() => setSayfaNo(sayfaNo + 1)}><I n="chevron-right" s={16} /></button>

@@ -125,6 +125,9 @@ export const ALT_SISTEMLER: Record<string, string[]> = {
   sosyal: ['Sosyal Medya', 'Sponsorluk', 'Tasarım'],
 }
 
+/** Demo sürümü mü: Supabase anahtarları yoksa uygulama örnek veriyle çalışır. Online sürümde örnek veri ve demo düğmeleri görünmez. */
+export const DEMO = !(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+
 export const KANALLAR: Kanal[] = [
   { id: 'kurallar', ad: 'takım-kuralları', ikon: 'scroll-text', renk: '#6B7280', tur: 'kurallar' },
   { id: 'duyurular', ad: 'duyurular', ikon: 'megaphone', renk: '#E0313B', tur: 'duyuru' },
@@ -182,7 +185,7 @@ export const UYELER: Uye[] = [
 ]
 
 // Hesapsız arşiv kayıtları (eski üyeler, mezunlar)
-export const ESKI_UYELER: { ad: string; birim: string; rol: string; sezon: string }[] = [
+const ESKI_UYELER_DEMO: { ad: string; birim: string; rol: string; sezon: string }[] = [
   { ad: 'Metehan Gümüşoğlu', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2025-26' },
   { ad: 'Taha Alparslan Atabey', birim: 'Elektronik', rol: 'Birim Lideri · Yedek Pilot', sezon: '2025-26' },
   { ad: 'Ali İrfan Akı', birim: 'Mekanik', rol: 'Birim Lideri', sezon: '2025-26' },
@@ -191,6 +194,8 @@ export const ESKI_UYELER: { ad: string; birim: string; rol: string; sezon: strin
   { ad: 'Feyza Kılıç', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2024-25' },
   { ad: 'Serhat Ali Sargın', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2023-24' },
 ]
+/** Online sürümde örnek eski üye listesi yok: geçmiş kadroyu kaptan Sezonlar'dan ekler */
+export const ESKI_UYELER = DEMO ? ESKI_UYELER_DEMO : []
 
 export const SEZONLAR: Sezon[] = [
   { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20 },

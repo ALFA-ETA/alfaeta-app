@@ -146,7 +146,7 @@ function Genel() {
         <div className="etk" style={{ fontSize: 12.5, marginBottom: 10 }}>Uygulamanın açık olduğu bilgisayarı araca bağla. Uygulama aracı tarar, birimlerin girdiği parçaları ve sensörleri bulur, 3D görünümü oluşturur ve arızaları izlemeye başlar. Bağlantı yalnız dinler: uygulamadan araca hiçbir şey gönderilmez.</div>
         {izin && <><button className="btn kirmizi" disabled={!!eksik} onClick={() => { kaydet(k, ''); setKurulum(true) }}><I n="zap" s={14} /> {hazir ? 'Yeniden tara ve kur' : 'Araca bağlan ve kur'}</button>
           {eksik && <span className="etk" style={{ marginLeft: 10, fontSize: 12 }}>{eksik}</span>}</>}
-        <div className="ttr-uyari"><I n="info" s={13} /> Demo sürümünde bağlantı ve tarama benzetilir, yüklenen dosya işlenmez ve 3D'de YANKI modeli gösterilir. Gerçek bağlantı sonraki sürümlerde eklenecek.</div>
+        <div className="ttr-uyari"><I n="info" s={13} /> Bu sürümde bağlantı ve tarama benzetilir, yüklenen dosya işlenmez ve 3D'de YANKI modeli gösterilir. Gerçek bağlantı sonraki sürümlerde eklenecek.</div>
       </div>
       {kurulum && <KurulumPencere k={k} parcalar={parcalar} kapat={() => setKurulum(false)} bitti={(bulunan) => { yaz((x) => ({ ...x, ad: k.ad.trim(), durum: 'hazir', kuran: s.ben?.ad ?? '', kurulumTarih: bugunTarih(), bulunan })); s.kaydet('arac', 'Araç Modu kurulumunu tamamladı', k.ad) }} />}
     </div>

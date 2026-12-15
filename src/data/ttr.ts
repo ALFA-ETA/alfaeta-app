@@ -1,5 +1,5 @@
 // TTR ilerleyişi verisi: bölümler, sürümler ve puan ağırlıklı ilerleme. Veri DemoVeri.ttr içinde kalıcı tutulur.
-import type { BirimId } from './demo'
+import { DEMO, type BirimId } from './demo'
 
 export type TDurum = 'baslamadi' | 'taslak' | 'inceleme' | 'duzeltme' | 'bitti'
 export interface Surum { no: number; yukleyen: string; zaman: string; dosya: string; sayfa: number; kelime: number; sekil: number; not?: string; notYazan?: string; boyut?: string; /** depo.ts referansı */ ref?: string }
@@ -33,6 +33,6 @@ export const TTR_ORNEK: Bolum[] = [
 
 /** Sıfırdan kurulumda: bölümler puanlarıyla gelir, sorumlu ve dosya yoktur. */
 export const ttrBos = (): Bolum[] => TTR_ORNEK.map((b) => ({ ...b, sorumlu: [], durum: 'baslamadi', surumler: [] }))
-export const ttrListesi = (v: { ttr?: Bolum[] }) => v.ttr ?? TTR_ORNEK
+export const ttrListesi = (v: { ttr?: Bolum[] }) => v.ttr ?? (DEMO ? TTR_ORNEK : ttrBos())
 /** Puan ağırlıklı ilerleme, 0..1 */
 export const ttrIlerleme = (l: Bolum[]) => { const t = l.reduce((a, b) => a + b.puan, 0); return t ? l.reduce((a, b) => a + b.puan * ORAN[b.durum], 0) / t : 0 }

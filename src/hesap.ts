@@ -1,6 +1,6 @@
 import { izinVar, uyeRolleri } from './roller'
 import { ttrIlerleme, ttrListesi } from './data/ttr'
-import { birim, bugunStr, gun, KANALLAR, type DemoVeri, type Etkinlik, type Goren, type Kanal, type Uye } from './data/demo'
+import { birim, bugunStr, DEMO, gun, KANALLAR, type DemoVeri, type Etkinlik, type Goren, type Kanal, type Uye } from './data/demo'
 
 export function etkinlikGorur(e: Etkinlik, u: Uye) {
   if (u.rol === 'ana') return true
@@ -28,7 +28,7 @@ export function davetKodu() {
 }
 
 // ---------- Kanallar ----------
-export const kanalListesi = (v: DemoVeri) => v.kanallar ?? KANALLAR
+export const kanalListesi = (v: DemoVeri) => v.kanallar ?? (DEMO ? KANALLAR : KANALLAR.filter((k) => ['kurallar', 'duyurular', 'genel'].includes(k.id)))
 /** null = herkes görür */
 export const kanalGorenleri = (k: Kanal): Goren[] | null => (k.gorenler && k.gorenler.length ? k.gorenler : k.birim ? [k.birim] : null)
 function eskiGorur(k: Kanal, u: Uye) {
