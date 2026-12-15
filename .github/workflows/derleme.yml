@@ -20,7 +20,7 @@ jobs:
       matrix:
         include:
           - ad: mac
-            os: macos-latest
+            os: macos-15-intel
             args: --target universal-apple-darwin --bundles app,dmg
             exe: ''
           - ad: windows
