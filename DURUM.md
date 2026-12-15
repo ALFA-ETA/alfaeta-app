@@ -7,14 +7,15 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
-- Online mod `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` ile açılır; yoksa demo (localStorage). Sürüm derlemesi bu değerleri repodaki `.env.production` dosyasından alır (yeni proje, publishable anahtar). Yerel `npm run dev` demo kalır; online denemek için `.env.local`.
+- Online mod `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` ile açılır; yoksa demo (localStorage). Sürüm derlemesi bunları `.env.production`'dan alır; `npm run dev` demo kalır (online denemek için `.env.local`). Sürüm derlemesi bu değerleri repodaki `.env.production` dosyasından alır (yeni proje, publishable anahtar). Yerel `npm run dev` demo kalır; online denemek için `.env.local`.
 - `alfaeta_app_install` reposu yanlışlıkla herkese açık açıldı: gizli yapılacak, sonra kapatılacak. Kurulum dosyaları için kodsuz, herkese açık `alfaeta-indir` reposu açılacak (Enes açar).
 
 ## Supabase
 - YENİ proje: `alfaeta`, Frankfurt (eu-central-1), ref `xwzgjxmwvwnkknxrhidz` (15.12.2026).
-  - 0001_sema UYGULANDI. 0002_depo ve 0003_sunucu_isleri BEKLİYOR (Supabase bağlayıcısı onay istedi; onayla tekrar uygula).
-- ESKİ proje `ALFAETAGH's Project` (Mumbai, ref qwietswgpuppsddjanxh): deneme kayıtları var (Yusuf ve Cengiz 12.12'de katıldı, giriş başarılı). Yeni proje çalışınca silinecek.
-- Kalan: Auth ayarları (Confirm email, OTP 6 hane, 600 sn, şifre en az 8), kod şablonu `supabase/templates/kod.html`, SMTP (takım Gmail sahibi uygulama şifresini girer), sonra `ilk_kaptan_daveti` ile davetler. Ayrıntı: `supabase/KURULUM.md`.
+  - 0001, 0002, 0003 UYGULANDI (15.12). Auth ayarları tamam: Confirm email açık, şifre en az 8, OTP 6 hane, 600 sn. SMTP: gtualfaeta@gmail.com (Gmail uygulama şifresi, Enes girdi). Confirm sign up ve Magic link/OTP şablonları `supabase/templates/kod.html`, konu "Alfa Eta doğrulama kodun". Mail sınırı 30/saat.
+  - Uygulama bağlantısı: repodaki `.env.production` (URL + publishable anahtar), PR #3.
+  - Enes'in giriş testi için ana kaptan davet kodu üretildi (gmail adresine). KALAN: yeni derlemeyle uçtan uca giriş testi (Enes "birleştir" deyince), sonra kaptanlara `ilk_kaptan_daveti` ile yeni davet.
+- ESKİ proje `ALFAETAGH's Project` (Mumbai, ref qwietswgpuppsddjanxh): deneme kayıtları var (Yusuf ve Cengiz 12.12'de katıldı). Giriş testi geçince Enes'in kararıyla silinecek; ona dokunulmadı.
 - service_role / secret anahtarları ASLA repoya ya da uygulamaya girmez.
 
 ## Sıradaki işler (Enes 15.12 onayladı)
