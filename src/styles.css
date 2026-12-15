@@ -834,7 +834,7 @@ textarea, textarea.alan { resize: none !important; }
 .pc-ad img { width: 16px; height: 16px; border-radius: 4px; background: #fff; pointer-events: none; }
 .pc-btn { width: 46px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: var(--yazi); border-radius: 0; cursor: default; }
 .pc-btn:hover { background: color-mix(in srgb, var(--yazi) 10%, transparent); }
-.pc-btn.kapat:hover { background: #C42B1C; color: #fff; }
+.pc-btn.pc-kapat:hover { background: #C42B1C; color: #fff; }
 
 /* ===== Araç Modu (örnek tasarım): her zaman koyu kokpit ===== */
 .am { position: fixed; inset: 0; z-index: 2500; background: radial-gradient(1200px 700px at 55% 35%, #141b2b 0%, #0b0f18 60%, #07090f 100%); color: #e8ecf4; display: flex; flex-direction: column; padding: calc(10px + var(--ust-bosluk)) 18px 18px; gap: 14px; overflow: auto; font-variant-numeric: tabular-nums; }
@@ -1372,6 +1372,9 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .acilis-arac img { position: relative; z-index: 1; width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
 .acilis-golge { position: absolute; left: 8%; right: 8%; bottom: -5px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); }
 @keyframes acilis-titre { from { transform: translateX(-50%) translateY(0) } to { transform: translateX(-50%) translateY(-1.5px) } }
+/* Ön jant: görselin kendi jantı aynı yerde dönen bir daire olarak üstüne biner (arka teker çamurlukla kapalı) */
+.acilis-teker { position: absolute; z-index: 2; left: 78.125%; top: 60.94%; width: 16%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: url(/yanki.png) 83.49% 63.02% / 624.4% auto no-repeat; animation: acilis-teker .45s linear infinite; }
+@keyframes acilis-teker { to { transform: translate(-50%, -50%) rotate(360deg) } }
 .acilis-yol { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 8px; overflow: hidden;
   background: linear-gradient(#2a2b31, #1d1e22); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
 .acilis-yol i { position: absolute; left: 0; right: -120px; top: 18px; height: 4px; background: repeating-linear-gradient(90deg, #e9e9ec 0 46px, transparent 46px 110px); opacity: .55; animation: acilis-yol .42s linear infinite; }
@@ -1385,7 +1388,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .acilis-hiz { position: absolute; inset: 0 0 40px; -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
 .acilis-hiz i { position: absolute; right: -160px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35)); animation: acilis-hiz 1.1s linear infinite; }
 @keyframes acilis-hiz { to { transform: translateX(-760px) } }
-.acilis.durdu .acilis-yol i, .acilis.durdu .acilis-hiz i, .acilis.durdu .acilis-arac { animation-play-state: paused; }
+.acilis.durdu .acilis-yol i, .acilis.durdu .acilis-hiz i, .acilis.durdu .acilis-arac, .acilis.durdu .acilis-teker { animation-play-state: paused; }
 .acilis.durdu .acilis-hiz { opacity: 0; transition: opacity .4s; }
 .acilis-pil { position: relative; display: flex; align-items: center; gap: 12px; }
 .acilis-hucreler { display: grid; grid-template-columns: repeat(10, 22px); gap: 4px; padding: 5px; border: 2px solid #4a4b52; border-radius: 9px; }
@@ -1442,7 +1445,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .kadran-kod { width: 92px; height: 30px; border-radius: 8px; border: 1px solid var(--cizgi); background: var(--panel); padding: 0 8px; font-family: ui-monospace, monospace; font-size: 12.5px; text-transform: uppercase; }
 
 /* Özel gün logosu (29 Ekim, 10 Kasım) */
-.ozel-logo { position: relative; display: inline-flex; flex: none; }
+.ozel-logo { position: relative; display: inline-flex; flex: none; width: fit-content; height: fit-content; }
 .ozel-logo.ataturk img { filter: grayscale(1) contrast(1.05); }
 .ozel-rozet { position: absolute; right: -5px; bottom: -4px; width: 46%; min-width: 12px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
 .ozel-rozet.bayrak { border-radius: 3px; }

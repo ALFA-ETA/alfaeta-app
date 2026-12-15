@@ -26,7 +26,7 @@ export interface Duyuru { id: string; yazar: string; zaman: string; baslik: stri
 export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
 export interface Anket { soru: string; secenekler: { ad: string; oy: string[] }[] }
 export interface RolTanim { id: string; ad: string; renk: string; emoji?: string; ayri: boolean; izinler: string[]; kilitli?: boolean; oto?: { rol: Rol; birim?: BirimId }; uyeler?: string[]; /** Çalışma alanı rolü (BMS, Fren Sistemi…): üyelik kişinin alan etiketinden gelir */ alan?: BirimId }
-export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme'
+export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme' | 'sezon' | 'arac' | 'ttr' | 'test' | 'dosya'
 export interface Kayit { id: string; kisi: string; tur: KayitTur; metin: string; zaman: string; detay?: string }
 export interface TakimEmoji { id: string; ad: string; resim: string; ekleyen: string }
 /** min/max girilirse değer otomatik "uygun / uygun değil" diye işaretlenir */
@@ -96,6 +96,11 @@ export const aracParcalari = (k?: AracKurulum) => k?.parcalar ?? VARSAYILAN_PARC
 export const VARSAYILAN_ARAC: AracKurulum = { durum: 'atolye', ad: '', seri: 18, paralel: 16, modul: 9, kimya: 'Li-ion NMC 21700', bms: 'Daly 18S', surucu: '2× Votol EM100', motor: '2× 2 kW arka göbek motoru', akimSinir: 25, hizSinir: 45, baglanti: 'lora' }
 export const aracHazir = (z: Sezon) => z.aracModu?.durum === 'hazir'
 export const aktifSezon = (v: { sezonlar: Sezon[] }): Sezon => v.sezonlar.find((z) => z.aktif) ?? v.sezonlar[0] ?? { id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: '' }
+/** Aktif sezonu değiştirir; aktif sezon yoksa aktifSezon'un düştüğü sezonu (o da yoksa yeni boş sezonu) günceller, değişiklik kaybolmaz. */
+export function aktifSezonGuncelle(l: Sezon[], f: (z: Sezon) => Sezon): Sezon[] {
+  const z = aktifSezon({ sezonlar: l })
+  return l.some((x) => x.id === z.id) ? l.map((x) => (x.id === z.id ? f(x) : x)) : [...l, f(z)]
+}
 export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
 export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string }
 export type Goren = BirimId | 'kaptanlar'
@@ -119,6 +124,9 @@ export const ALT_SISTEMLER: Record<string, string[]> = {
   kompozit: ['Gövde/Kabuk', 'Kalıp', 'Yolcu Koltuğu', 'Batarya Kutusu', 'Kapı Paneli'],
   sosyal: ['Sosyal Medya', 'Sponsorluk', 'Tasarım'],
 }
+
+/** Demo sürümü mü: Supabase anahtarları yoksa uygulama örnek veriyle çalışır. Online sürümde örnek veri ve demo düğmeleri görünmez. */
+export const DEMO = !(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 export const KANALLAR: Kanal[] = [
   { id: 'kurallar', ad: 'takım-kuralları', ikon: 'scroll-text', renk: '#6B7280', tur: 'kurallar' },
@@ -177,7 +185,7 @@ export const UYELER: Uye[] = [
 ]
 
 // Hesapsız arşiv kayıtları (eski üyeler, mezunlar)
-export const ESKI_UYELER: { ad: string; birim: string; rol: string; sezon: string }[] = [
+const ESKI_UYELER_DEMO: { ad: string; birim: string; rol: string; sezon: string }[] = [
   { ad: 'Metehan Gümüşoğlu', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2025-26' },
   { ad: 'Taha Alparslan Atabey', birim: 'Elektronik', rol: 'Birim Lideri · Yedek Pilot', sezon: '2025-26' },
   { ad: 'Ali İrfan Akı', birim: 'Mekanik', rol: 'Birim Lideri', sezon: '2025-26' },
@@ -186,6 +194,8 @@ export const ESKI_UYELER: { ad: string; birim: string; rol: string; sezon: strin
   { ad: 'Feyza Kılıç', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2024-25' },
   { ad: 'Serhat Ali Sargın', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2023-24' },
 ]
+/** Online sürümde örnek eski üye listesi yok: geçmiş kadroyu kaptan Sezonlar'dan ekler */
+export const ESKI_UYELER = DEMO ? ESKI_UYELER_DEMO : []
 
 export const SEZONLAR: Sezon[] = [
   { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20 },

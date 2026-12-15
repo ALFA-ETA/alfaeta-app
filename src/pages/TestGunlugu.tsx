@@ -44,7 +44,7 @@ export default function TestGunlugu() {
   const guncelle = (id: string, p: Partial<Test>, metin: string) => {
     s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === id ? { ...x, ...p, gecmis: [...(x.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin, durum: p.sonuc }] } : x)) }))
   }
-  const durumDegis = (x: Test, sonuc: Test['sonuc']) => { guncelle(x.id, { sonuc }, `durumu "${SONUC[sonuc][0]}" yaptı`); s.kaydet('gorev', `${x.baslik} kaydının durumunu ${SONUC[sonuc][0]} yaptı`); s.tost(`Durum: ${SONUC[sonuc][0]}`) }
+  const durumDegis = (x: Test, sonuc: Test['sonuc']) => { guncelle(x.id, { sonuc }, `durumu "${SONUC[sonuc][0]}" yaptı`); s.kaydet('test', `${x.baslik} kaydının durumunu ${SONUC[sonuc][0]} yaptı`); s.tost(`Durum: ${SONUC[sonuc][0]}`) }
   const duzenleyebilir = (x: Test) => kaptan || x.yapanlar.includes(ben!.id) || x.sorumlu === ben!.id
   const Bolum = ({ b, children }: { b: string; children: ReactNode }) => <><div className="tg-bas">{b}</div><div className="tg-icerik">{children}</div></>
 
@@ -165,7 +165,7 @@ function YeniKayit({ ilk, kapat, sec }: { ilk: Partial<Test>; kapat: () => void;
       gecmis: [{ zaman: simdi(), kisi: ben!.id, metin: ariza ? 'arızayı bildirdi' : 'testi kaydetti', durum: ariza ? 'acik' : f.sonuc ?? 'basarili' }],
     }
     s.guncelle((v) => ({ ...v, testler: [t, ...v.testler] }))
-    s.kaydet('gorev', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)
+    s.kaydet('test', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)
     s.tost(ariza && t.onem === 'kritik' ? 'Kritik arıza kaydedildi, kaptanlara bildirim gitti' : 'Kayıt eklendi'); sec(id); kapat()
   }
   const metin = (k: keyof Test, a: string, yer: string, uzun?: boolean) => (

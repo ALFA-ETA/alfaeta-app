@@ -13,7 +13,7 @@ const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package
   award: L.Award, star: L.Star, trophy: L.Trophy, medal: L.Medal, lock: L.Lock, eye: L.Eye, info: L.Info, copy: L.Copy, upload: L.Upload, tag: L.Tag, wifi: L.Wifi, 'wifi-off': L.WifiOff,
   mail: L.Mail, 'map-pin': L.MapPin, 'arrow-right': L.ArrowRight, 'chevron-left': L.ChevronLeft, 'chevron-right': L.ChevronRight,
   clock: L.Clock, shield: L.Shield, 'log-out': L.LogOut, moon: L.Moon, monitor: L.Monitor, image: L.Image, sheet: L.FileSpreadsheet,
-  box: L.Box, file: L.File, folder: L.Folder, 'folder-open': L.FolderOpen, archive: L.Archive, grid: L.LayoutGrid, list: L.List, download: L.Download, alert: L.TriangleAlert,
+  box: L.Box, file: L.File, folder: L.Folder, 'folder-open': L.FolderOpen, 'file-check': L.FileCheck, archive: L.Archive, grid: L.LayoutGrid, list: L.List, download: L.Download, alert: L.TriangleAlert,
   'user-plus': L.UserPlus, pencil: L.Pencil, 'rotate': L.RotateCcw, sparkles: L.Sparkles, globe: L.Globe, wrench: L.Wrench,
   'circle-check': L.CircleCheck, 'calendar-plus': L.CalendarPlus, key: L.KeyRound, crown: L.Crown, volume: L.Volume2, smile: L.Smile,
   car: L.Car, filter: L.Filter, 'chevron-up': L.ChevronUp, pin: L.Pin, help: L.CircleHelp, palette: L.Palette, languages: L.Languages,
@@ -30,8 +30,14 @@ export async function disAc(url: string) {
   try { if ('__TAURI_INTERNALS__' in window) { const { openUrl } = await import('@tauri-apps/plugin-opener'); await openUrl(url); return } } catch { /* */ }
   window.open(url, '_blank', 'noopener')
 }
-const servis = (l: string) => (/meet\.google\./i.test(l) ? 'Google Meet' : /zoom\./i.test(l) ? 'Zoom' : /teams\.(microsoft|live)\./i.test(l) ? 'Microsoft Teams' : /discord\./i.test(l) ? 'Discord' : 'Online toplantı')
+export const servis = (l: string) => (/meet\.google\./i.test(l) ? 'Google Meet' : /zoom\./i.test(l) ? 'Zoom' : /teams\.(microsoft|live)\./i.test(l) ? 'Microsoft Teams' : /discord\./i.test(l) ? 'Discord' : 'Online toplantı')
 export const yerYazi = (e: { toplanti?: boolean; link?: string; yer?: string }) => (e.link ? servis(e.link) : e.yer ?? (e.toplanti ? 'Yer belirtilmedi' : ''))
+
+/** Başındaki emojiyi ayırır: '🏁 Pilotlar' → ['🏁', 'Pilotlar']; emoji yoksa ['', ad] */
+export function basEmoji(ad: string): [string, string] {
+  const m = ad.match(/^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier})*)\s*/u)
+  return m ? [m[1], ad.slice(m[0].length)] : ['', ad]
+}
 
 export const basHarf = (ad: string) => ad.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toLocaleUpperCase('tr')
 

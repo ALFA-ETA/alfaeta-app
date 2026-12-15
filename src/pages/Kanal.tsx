@@ -3,7 +3,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, typ
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
-import { Av, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
+import { Av, basEmoji, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { UyeKarti } from './Ekip'
 import { beniEtiketliyor, EtiketGirdi, EtiketliMetin } from '../etiket'
@@ -205,16 +205,16 @@ function Sohbet({ kanalId }: { kanalId: string }) {
 
     ['Çevrim dışı', '#8E8E93', undefined, ada(uyeler.filter((u) => u.durum === 'off' || u.donduruldu))],
   )
-  const grup = (b: string, renk: string, emoji: string | undefined, l: Uye[]) => l.length > 0 && (
+  const grup = (b: string, renk: string, emoji: string | undefined, l: Uye[]) => { const [be, ba] = basEmoji(b); const em = emoji || be; return l.length > 0 && (
     <div key={b}>
-      <div className="uye-grup">{emoji ? <span className="ug-emoji">{emoji}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{b} — {l.length}</div>
+      <div className="uye-grup">{em ? <span className="ug-emoji">{em}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{em ? ba : b} — {l.length}</div>
       {l.map((u) => (
         <button key={u.id} className={`oge uye-satir ${pop?.u.id === u.id ? 'secili' : ''}`} style={{ opacity: u.durum === 'off' || u.donduruldu ? 0.42 : 1 }} onClick={(e) => setPop(pop?.u.id === u.id ? null : { u, y: e.currentTarget.getBoundingClientRect().top })}>
           <Av u={u} s={32} durum kenar="var(--panel2)" /><div style={{ minWidth: 0 }}><div className="us-ad" style={{ color: yazarRenk(u) }}>{u.ad}</div>{u.donduruldu ? <div className="etk" style={{ fontSize: 11 }}>Hesap dondurulmuş</div> : u.uygulama && u.durum !== 'off' && <div className="etk us-alt">{u.uygulama}{u.proje ? ` · ${u.proje}` : ''}</div>}</div>
         </button>
       ))}
     </div>
-  )
+  ) }
   return (
     <>
       <KanalUst id={kanalId}>

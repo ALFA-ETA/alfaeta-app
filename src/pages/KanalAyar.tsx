@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BIRIMLER, type Kanal, type KanalIzinler } from '../data/demo'
-import { HERKES, KANAL_IZINLERI, kanalGorenleri, kanalListesi, yeniId } from '../hesap'
+import { HERKES, KANAL_IZINLERI, kanalAltYazi, kanalGorenleri, kanalListesi, yeniId } from '../hesap'
 import { roller } from '../roller'
 import { useS } from '../store'
 import { Anahtar, I, Pencere } from '../ui'
@@ -64,7 +64,7 @@ export default function KanalAyar({ kanal, kapat }: { kanal?: Kanal; kapat: () =
     }
     const k: Kanal = { ...(kanal ?? { id: yeniId('kn'), tur: 'sohbet', ozel: true }), ad: temizAd, aciklama: aciklama.trim() || undefined, ikon, renk, izinler: Object.keys(iz).length ? iz : undefined, gorenler: sabit ? undefined : gorenler, birim: sabit ? kanal!.birim : undefined }
     s.guncelle((v) => ({ ...v, kanallar: yeni ? [...l, k] : l.map((x) => (x.id === k.id ? k : x)) }))
-    s.kaydet('kanal', yeni ? `#${temizAd} kanalını oluşturdu` : `#${temizAd} kanalını düzenledi`)
+    s.kaydet('kanal', yeni ? `#${temizAd} kanalını oluşturdu` : `#${temizAd} kanalını düzenledi`, [kanal && kanal.ad !== temizAd && `Ad: #${kanal.ad} → #${temizAd}`, kanalAltYazi(k)].filter(Boolean).join('\n'))
     s.tost(yeni ? `#${temizAd} kanalı eklendi` : 'Kanal güncellendi')
     if (yeni) s.git({ sayfa: 'kanal', kanal: k.id })
     kapat()

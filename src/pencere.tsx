@@ -15,7 +15,7 @@ export default function Surukle() {
         <span className="pc-ad" data-tauri-drag-region><TakimLogo alt="" />Alfa Eta</span>
         <button className="pc-btn" aria-label="Küçült" onClick={() => w.minimize()}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg></button>
         <button className="pc-btn" aria-label="Büyüt" onClick={() => w.toggleMaximize()}><svg width="10" height="10" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" /></svg></button>
-        <button className="pc-btn kapat" aria-label="Kapat" onClick={() => w.close()}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg></button>
+        <button className="pc-btn pc-kapat" aria-label="Kapat" onClick={() => w.close()}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg></button>
       </div>
     </div>
   )
