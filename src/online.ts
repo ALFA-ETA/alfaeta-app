@@ -15,7 +15,8 @@ export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { aut
 type Nesne = Record<string, unknown>
 /** basa: yeni kayıt listenin başına eklenir (en yeni üstte); sona: sona eklenir; sira: kullanıcı sıralar */
 type Dizi = 'basa' | 'sona' | 'sira'
-interface Liste { anahtar: keyof DemoVeri; tablo: string; dizi: Dizi; id: (x: Nesne) => string }
+/** sil: listeden çıkan kayıt arşive düşmez, sunucudan tamamen silinir (ücretsiz katmanda yer kaplamasın) */
+interface Liste { anahtar: keyof DemoVeri; tablo: string; dizi: Dizi; id: (x: Nesne) => string; sil?: boolean }
 const ID = (x: Nesne) => String(x.id)
 const LISTELER: Liste[] = [
   { anahtar: 'uyeler', tablo: 'uyeler', dizi: 'sona', id: ID },
@@ -34,7 +35,7 @@ const LISTELER: Liste[] = [
   { anahtar: 'kanallar', tablo: 'kanallar', dizi: 'sira', id: ID },
   { anahtar: 'roller', tablo: 'roller', dizi: 'sira', id: ID },
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
-  { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase() },
+  { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
 ]
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
@@ -86,7 +87,7 @@ export async function veriYukle(): Promise<DemoVeri> {
 // Her değişiklik veri olarak (kapanış/closure değil) kuyruğa girer ve cihazda saklanır. Bağlantı yoksa iş
 // silinmez: bağlantı gelince (online olayı ya da artan aralıklı deneme) sırayla gönderilir, uygulama kapanıp
 // açılsa da kaybolmaz. Sunucu reddederse (yetki vb.) kullanıcıya söylenir ve sunucudaki doğru hâl yeniden yüklenir.
-type Is = { t: 'ekle'; tablo: string; satirlar: Nesne[] } | { t: 'guncelle'; tablo: string; id: string; deger: Nesne }
+type Is = { t: 'ekle'; tablo: string; satirlar: Nesne[] } | { t: 'guncelle'; tablo: string; id: string; deger: Nesne } | { t: 'sil'; tablo: string; id: string }
 const BEKLEYEN = 'alfaeta-bekleyen'
 let bekleyen: Is[] = (() => { try { return JSON.parse(localStorage.getItem(BEKLEYEN) || '[]') as Is[] } catch { return [] } })()
 let calisiyor = false, kopuk = false, deneme = 0, zaman = 0
@@ -112,6 +113,10 @@ async function calistir(is: Is) {
       for (const r of is.satirlar) { const { id, ...d } = r; const { error: e2 } = await sb!.from(is.tablo).update(d).eq('id', id as string); if (e2) throw agMi(e2) ? new AgHatasi(e2.message) : new Error(e2.message) }
     } else if (error) throw agMi(error) ? new AgHatasi(error.message) : new Error(error.message)
     is.satirlar.forEach((r) => bilinen.add(im(is.tablo, String(r.id))))
+  } else if (is.t === 'sil') {
+    const { error } = await sb!.from(is.tablo).delete().eq('id', is.id)
+    if (error) throw agMi(error) ? new AgHatasi(error.message) : new Error(error.message)
+    bilinen.delete(im(is.tablo, is.id))
   } else {
     const { error } = await sb!.from(is.tablo).update(is.deger).eq('id', is.id)
     if (error) throw agMi(error) ? new AgHatasi(error.message) : new Error(error.message)
@@ -172,8 +177,8 @@ export function farkGonder(eski: DemoVeri, yeni: DemoVeri) {
       else yeniler.push({ id, ...satir })
     })
     if (yeniler.length) isler.push(ekle(l.tablo, l.dizi === 'basa' ? [...yeniler].reverse() : yeniler))
-    // Listeden çıkanlar silinmez, arşivlenir
-    for (const id of eskiler.keys()) if (bilinen.has(im(l.tablo, id))) isler.push(guncelle(l.tablo, id, { arsiv: true }))
+    // Listeden çıkanlar silinmez, arşivlenir (davetler gibi sil: true olanlar hariç)
+    for (const id of eskiler.keys()) if (bilinen.has(im(l.tablo, id))) isler.push(l.sil ? { t: 'sil', tablo: l.tablo, id } : guncelle(l.tablo, id, { arsiv: true }))
   }
   for (const k of TEKIL) {
     if (E[k] === Y[k]) continue
@@ -199,8 +204,8 @@ const TABLO_LISTE = new Map(LISTELER.map((l) => [l.tablo, l]))
 const ayni = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 /** Sunucudan gelen tek bir satır değişikliğini veriye işler (aynıysa veriyi değiştirmez) */
-export function satirIsle(v: DemoVeri, tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number }): DemoVeri {
-  bilinen.add(im(tablo, r.id))
+export function satirIsle(v: DemoVeri, tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number; silindi?: boolean }): DemoVeri {
+  if (r.silindi) bilinen.delete(im(tablo, r.id)); else bilinen.add(im(tablo, r.id))
   const V = v as unknown as Nesne
   if (tablo === 'tekil') {
     const yeniDeger = r.arsiv ? undefined : r.veri
@@ -230,12 +235,14 @@ export function satirIsle(v: DemoVeri, tablo: string, r: { id: string; veri: Nes
 }
 
 let kanal: RealtimeChannel | null = null
-export function canliDinle(isle: (tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number }) => void) {
+export function canliDinle(isle: (tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number; silindi?: boolean }) => void) {
   canliBirak()
   if (!sb) return
   const c = sb.channel('alfaeta-veri')
   for (const t of [...LISTELER.map((l) => l.tablo), 'tekil', 'yoklamalar']) {
     c.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
+      // Silinen satır (DELETE): sadece id gelir, uygulamada arşivlenmiş gibi listeden çıkar
+      if (p.eventType === 'DELETE') { const id = (p.old as { id?: string })?.id; if (id) { isle(t, { id, veri: {}, arsiv: true, silindi: true }) } return }
       const r = p.new as { id?: string; veri: Nesne; arsiv: boolean; sira?: number }
       if (r?.id) isle(t, r as { id: string; veri: Nesne; arsiv: boolean; sira?: number })
     })
