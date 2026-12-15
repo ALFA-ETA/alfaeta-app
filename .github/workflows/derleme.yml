@@ -32,9 +32,7 @@ jobs:
             args: --bundles appimage,deb
             exe: src-tauri/target/release/alfa-eta
     runs-on: ${{ matrix.os }}
-    env:
-      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+    # Supabase adresi ve publishable anahtar repodaki .env.production'dan gelir (secret gerekmez).
     steps:
       - uses: actions/checkout@v4
 
