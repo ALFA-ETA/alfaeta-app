@@ -201,7 +201,7 @@ export default function Giris() {
             <div style={{ opacity: 0.85 }}>Elektrikli Araç Takımı · Takım uygulaması</div>
           </div>
         </div>
-        <div style={{ position: 'relative', padding: '34px 34px 26px', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ position: 'relative', padding: '72px 34px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <div className={`giris-tema ${s.koyuMu ? 'koyu' : ''}`} role="group" aria-label="Tema">
             <button type="button" aria-label="Açık tema" aria-pressed={!s.koyuMu} onClick={() => s.ayarla({ tema: 'acik' })}><I n="sun" s={15} /></button>
             <button type="button" aria-label="Koyu tema" aria-pressed={s.koyuMu} onClick={() => s.ayarla({ tema: 'koyu' })}><I n="moon" s={15} /></button>
