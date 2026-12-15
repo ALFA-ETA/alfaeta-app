@@ -834,7 +834,7 @@ textarea, textarea.alan { resize: none !important; }
 .pc-ad img { width: 16px; height: 16px; border-radius: 4px; background: #fff; pointer-events: none; }
 .pc-btn { width: 46px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: var(--yazi); border-radius: 0; cursor: default; }
 .pc-btn:hover { background: color-mix(in srgb, var(--yazi) 10%, transparent); }
-.pc-btn.kapat:hover { background: #C42B1C; color: #fff; }
+.pc-btn.pc-kapat:hover { background: #C42B1C; color: #fff; }
 
 /* ===== Araç Modu (örnek tasarım): her zaman koyu kokpit ===== */
 .am { position: fixed; inset: 0; z-index: 2500; background: radial-gradient(1200px 700px at 55% 35%, #141b2b 0%, #0b0f18 60%, #07090f 100%); color: #e8ecf4; display: flex; flex-direction: column; padding: calc(10px + var(--ust-bosluk)) 18px 18px; gap: 14px; overflow: auto; font-variant-numeric: tabular-nums; }
