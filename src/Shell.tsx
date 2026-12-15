@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
@@ -31,6 +31,7 @@ import Tur from './pages/Tur'
 import AracModu from './pages/AracModu'
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
+import { pencereModu } from './pencereBoyut'
 import { KMD } from './kisayol'
 import { TakimLogo } from './ozelGun'
 
@@ -60,6 +61,9 @@ export default function Shell() {
   const [acilis, setAcilis] = useState(!acilisGosterildi)
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
 
+  // Veri yüklenirken pencere olduğu gibi kalır; boyut sadece açılış/giriş ile uygulama arasında değişir
+  const pencere = acilis || (s.baglanti !== 'yukleniyor' && (!ben || s.baglanti === 'giris')) ? 'kucuk' : s.baglanti === 'yukleniyor' ? null : 'buyuk'
+  useLayoutEffect(() => { if (pencere) pencereModu(pencere) }, [pencere])
   if (acilis) return <><Surukle /><Acilis bitti={() => { acilisGosterildi = true; setAcilis(false) }} /><Tostlar /></>
   if (s.baglanti === 'yukleniyor') return <><Surukle /><div className="acilis-yukleniyor"><img src="/logo-k.png" alt="" /><span>Takım verileri yükleniyor…</span></div><Tostlar /></>
   if (!ben || s.baglanti === 'giris') return <><Surukle /><Giris /><Tostlar /></>

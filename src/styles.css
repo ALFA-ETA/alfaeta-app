@@ -508,6 +508,13 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .giris-ekran { --ton: #b51c29; --ton-yazi: #b51c29; --btn: #17191d; --btn-ust: #2a2d33; --odak: #17191d; background: var(--notr); }
 :root[data-tema='koyu'] .giris-ekran { --ton: #c4202e; --ton-yazi: #ea6a72; --btn: #c4202e; --btn-ust: #d42a39; --odak: #7d838e; --golge: 0 20px 60px rgba(0, 0, 0, .45); }
 :root[data-tema='koyu'] .giris-link { color: var(--yazi); }
+.giris-ekran { height: 100%; display: grid; place-items: center; padding: 20px; }
+.giris-kart { width: 860px; max-width: 100%; min-height: 600px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-radius: 18px; background: var(--panel); box-shadow: var(--golge); }
+.giris-form { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 72px 34px; }
+/* Uygulamada pencerenin kendisi kart olur: kenar boşluğu, köşe ve gölge yok */
+:root[data-pencere='kucuk'] .giris-ekran { padding: 0; place-items: stretch; }
+:root[data-pencere='kucuk'] .giris-kart { width: 100%; min-height: 100%; border-radius: 0; box-shadow: none; }
+:root[data-pencere='kucuk'] .pc-btn[aria-label='Büyüt'] { display: none; }
 .giris-hata { color: #c62a2a; }
 :root[data-tema='koyu'] .giris-hata { color: #ff8085; }
 .giris-tema { position: absolute; top: 32px; right: 34px; display: flex; padding: 3px; border-radius: 10px; background: var(--dolgu); }
