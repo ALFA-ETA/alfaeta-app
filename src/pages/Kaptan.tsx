@@ -510,7 +510,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
       </div>
       {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, Meet linkiyle katılımcılara bildirim gider.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
     </div>
@@ -652,7 +652,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
       etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),
       ttr: ttrBos(),
     }))
-    s.kaydet('uye', `${z.ad} sezonunu kapattı, ${yeniAd} sezonunu başlattı`, `${devam.length} kişi devam ediyor, ${ayrilan.length} kişi ayrıldı`)
+    s.kaydet('sezon', `${z.ad} sezonunu kapattı, ${yeniAd} sezonunu başlattı`, `${devam.length} kişi devam ediyor, ${ayrilan.length} kişi ayrıldı`)
     s.tost(`${yeniAd} sezonu başladı. ${z.ad} arşivde.`)
     kapat(); s.katmanAc(null); s.git({ sayfa: 'bugun' })
   }

@@ -2,7 +2,7 @@
 // Genel (araç adı, 3D model, bağlantı ve kurulum) takım kaptanında; her birimin parçalarını o birimin kaptanı girer.
 // DEMO: araca bağlanma ve tarama benzetilir, yüklenen 3D dosya işlenmez (YANKI örnek modeli gösterilir).
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aracParcalari, birim, IZLEME, PARCA_DURUM, VARSAYILAN_ARAC, type AracKurulum, type AracParca, type BirimId, type Izleme, type ParcaDurum } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, aracParcalari, birim, IZLEME, PARCA_DURUM, VARSAYILAN_ARAC, type AracKurulum, type AracParca, type BirimId, type Izleme, type ParcaDurum } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { I, Pencere } from '../ui'
@@ -21,7 +21,7 @@ export function useArac() {
   const s = useS()
   const z = aktifSezon(s.veri)
   const k: AracKurulum = { ...VARSAYILAN_ARAC, ad: z.arac && !/tasar/i.test(z.arac) ? z.arac : '', ...z.aracModu }
-  const yaz = (f: (k: AracKurulum) => AracKurulum) => s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.aktif ? { ...x, aracModu: f({ ...VARSAYILAN_ARAC, ad: k.ad, ...x.aracModu }) } : x)) }))
+  const yaz = (f: (k: AracKurulum) => AracKurulum) => s.guncelle((v) => ({ ...v, sezonlar: aktifSezonGuncelle(v.sezonlar, (x) => ({ ...x, aracModu: f({ ...VARSAYILAN_ARAC, ad: k.ad, ...x.aracModu }) })) }))
   return { k, yaz, parcalar: aracParcalari(z.aracModu) }
 }
 
@@ -89,10 +89,10 @@ function Genel() {
     if (!f) return
     if (!/\.(step|stp|stl|glb|gltf|obj)$/i.test(f.name)) { s.tost('Desteklenen dosyalar: STEP, STL, GLB, OBJ'); return }
     kaydet({ ...k, model: { dosya: f.name, boyut: f.size, tarih: bugunTarih() } }, '3D model yüklendi')
-    s.kaydet('uye', 'Araç Modu için 3D model yükledi', f.name)
+    s.kaydet('arac', 'Araç Modu için 3D model yükledi', f.name)
   }
   const ornek = () => kaydet({ ...k, ad: k.ad || 'YANKI', model: { dosya: 'Genel Montaj (Rapor-Step).step', boyut: 96_400_000, tarih: bugunTarih(), ornek: true } }, 'YANKI örnek modeli eklendi')
-  const sifirla = () => { yaz((x) => ({ ...x, durum: 'atolye', kuran: undefined, kurulumTarih: undefined, bulunan: undefined })); s.tost('Araç atölyeye alındı'); s.kaydet('uye', 'Araç Modu kurulumunu sıfırladı') }
+  const sifirla = () => { yaz((x) => ({ ...x, durum: 'atolye', kuran: undefined, kurulumTarih: undefined, bulunan: undefined })); s.tost('Araç atölyeye alındı'); s.kaydet('arac', 'Araç Modu kurulumunu sıfırladı') }
   const hazir = kayitli.durum === 'hazir'
   const eksik = !k.ad.trim() ? 'Önce araç adını gir' : !k.model ? 'Önce 3D modeli yükle' : ''
   const mb = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`)
@@ -148,7 +148,7 @@ function Genel() {
           {eksik && <span className="etk" style={{ marginLeft: 10, fontSize: 12 }}>{eksik}</span>}</>}
         <div className="ttr-uyari"><I n="info" s={13} /> Demo sürümünde bağlantı ve tarama benzetilir, yüklenen dosya işlenmez ve 3D'de YANKI modeli gösterilir. Gerçek bağlantı sonraki sürümlerde eklenecek.</div>
       </div>
-      {kurulum && <KurulumPencere k={k} parcalar={parcalar} kapat={() => setKurulum(false)} bitti={(bulunan) => { yaz((x) => ({ ...x, ad: k.ad.trim(), durum: 'hazir', kuran: s.ben?.ad ?? '', kurulumTarih: bugunTarih(), bulunan })); s.kaydet('uye', 'Araç Modu kurulumunu tamamladı', k.ad) }} />}
+      {kurulum && <KurulumPencere k={k} parcalar={parcalar} kapat={() => setKurulum(false)} bitti={(bulunan) => { yaz((x) => ({ ...x, ad: k.ad.trim(), durum: 'hazir', kuran: s.ben?.ad ?? '', kurulumTarih: bugunTarih(), bulunan })); s.kaydet('arac', 'Araç Modu kurulumunu tamamladı', k.ad) }} />}
     </div>
   )
 }
@@ -215,7 +215,7 @@ function BirimParcalari({ b }: { b: BirimId }) {
     const temiz = l.filter((p) => p.ad.trim()).map((p) => (once.get(p.id) === JSON.stringify({ ...p, guncelleyen: 0, tarih: 0 }) ? p : { ...p, ad: p.ad.trim(), guncelleyen: s.ben?.ad.split(' ')[0], tarih: bugunTarih() }))
     setL(temiz)
     yaz((x) => ({ ...x, ...(b === 'elektronik' ? bat : {}), parcalar: [...aracParcalari(x).filter((p) => p.birim !== b), ...temiz] }))
-    s.kaydet('uye', `Araç ayarlarında ${birim(b).ad} parçalarını güncelledi`); s.tost(`${birim(b).ad} parçaları kaydedildi`)
+    s.kaydet('arac', `Araç ayarlarında ${birim(b).ad} parçalarını güncelledi`); s.tost(`${birim(b).ad} parçaları kaydedildi`)
   }
   const sayi = (v: string) => Math.max(1, Number(v) || 1)
   return (

@@ -26,7 +26,7 @@ export interface Duyuru { id: string; yazar: string; zaman: string; baslik: stri
 export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
 export interface Anket { soru: string; secenekler: { ad: string; oy: string[] }[] }
 export interface RolTanim { id: string; ad: string; renk: string; emoji?: string; ayri: boolean; izinler: string[]; kilitli?: boolean; oto?: { rol: Rol; birim?: BirimId }; uyeler?: string[]; /** Çalışma alanı rolü (BMS, Fren Sistemi…): üyelik kişinin alan etiketinden gelir */ alan?: BirimId }
-export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme'
+export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme' | 'sezon' | 'arac' | 'ttr' | 'test' | 'dosya'
 export interface Kayit { id: string; kisi: string; tur: KayitTur; metin: string; zaman: string; detay?: string }
 export interface TakimEmoji { id: string; ad: string; resim: string; ekleyen: string }
 /** min/max girilirse değer otomatik "uygun / uygun değil" diye işaretlenir */
@@ -96,6 +96,11 @@ export const aracParcalari = (k?: AracKurulum) => k?.parcalar ?? VARSAYILAN_PARC
 export const VARSAYILAN_ARAC: AracKurulum = { durum: 'atolye', ad: '', seri: 18, paralel: 16, modul: 9, kimya: 'Li-ion NMC 21700', bms: 'Daly 18S', surucu: '2× Votol EM100', motor: '2× 2 kW arka göbek motoru', akimSinir: 25, hizSinir: 45, baglanti: 'lora' }
 export const aracHazir = (z: Sezon) => z.aracModu?.durum === 'hazir'
 export const aktifSezon = (v: { sezonlar: Sezon[] }): Sezon => v.sezonlar.find((z) => z.aktif) ?? v.sezonlar[0] ?? { id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: '' }
+/** Aktif sezonu değiştirir; aktif sezon yoksa aktifSezon'un düştüğü sezonu (o da yoksa yeni boş sezonu) günceller, değişiklik kaybolmaz. */
+export function aktifSezonGuncelle(l: Sezon[], f: (z: Sezon) => Sezon): Sezon[] {
+  const z = aktifSezon({ sezonlar: l })
+  return l.some((x) => x.id === z.id) ? l.map((x) => (x.id === z.id ? f(x) : x)) : [...l, f(z)]
+}
 export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
 export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string }
 export type Goren = BirimId | 'kaptanlar'

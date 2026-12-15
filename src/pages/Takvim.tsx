@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { birim, BIRIMLER, bugunStr, gunStr, strTarih, TOPLANTI_RENK, type BirimId, type Etkinlik } from '../data/demo'
 import { etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
-import { Anahtar, Av, birimSecenek, disAc, I, Pencere, Rozet, SaatSecici, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { Anahtar, Av, birimSecenek, disAc, I, Pencere, Rozet, SaatSecici, Secici, Sekme, servis, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
 
 const renk = (e: Etkinlik) => (e.toplanti ? TOPLANTI_RENK : birim(e.birim).renk)
 const ekle = (s: string, n: number) => { const d = strTarih(s); d.setDate(d.getDate() + n); return gunStr(d) }
@@ -144,7 +144,7 @@ function EtkinlikDetay({ e, kapat }: { e: Etkinlik; kapat: () => void }) {
         {e.toplanti && <div><I n="users" s={13} /> Katılımcı: {e.katilimci === 'kaptanlar' ? 'Kaptanlar' : e.katilimci === 'genel' ? 'Tüm takım' : `${birim(e.katilimci).kisa} birimi`}</div>}
       </div>
       {e.gundem && <div style={{ marginTop: 10, background: 'var(--dolgu)', borderRadius: 9, padding: '8px 10px', fontSize: 13 }}><b>Gündem: </b>{e.gundem}</div>}
-      {e.link && !gecti && <button className="btn" style={{ width: '100%', marginTop: 12, background: TOPLANTI_RENK }} onClick={() => disAc(e.link!)}><I n="video" s={15} /> Meet'e katıl</button>}
+      {e.link && !gecti && <button className="btn" style={{ width: '100%', marginTop: 12, background: TOPLANTI_RENK }} onClick={() => disAc(e.link!)}><I n="video" s={15} /> Toplantıya katıl{servis(e.link) !== 'Online toplantı' && ` · ${servis(e.link)}`}</button>}
       {e.link && !gecti && <div className="etk" style={{ marginTop: 6, textAlign: 'center' }}>Bağlantı tarayıcında açılır</div>}
       {gecti && !e.toplanti && yok && <div style={{ marginTop: 12 }}>{yok.includes(ben!.id) ? <Rozet c="#2E9E5B"><I n="check" s={11} /> Katıldın</Rozet> : <Rozet c="#D93838">Katılmadın</Rozet>} <span className="etk">{yok.length} kişi geldi</span></div>}
     </div>
@@ -189,7 +189,7 @@ export function EtkinlikEkle({ kapat, tarih, tur: ilkTur = 'calisma' }: { kapat:
           <Secici<string> deger={bir} degis={(v) => setBir(v as BirimId)} secenekler={[...birimSecenek(birimler as BirimId[], tur === 'toplanti' ? 'Tüm takım' : 'Genel (tüm takım)'), ...(tur === 'toplanti' ? [{ id: 'kaptanlar', ad: 'Sadece kaptanlar', ikon: <I n="crown" s={14} c="#E5A11B" /> }] : [])]} /></div>
         <div className="form-satir"><label>Yer</label><input className="alan" value={yer} onChange={(e) => setYer(e.target.value)} placeholder={tur === 'toplanti' ? 'Atölye ya da boş bırak' : ''} /></div>
       </div>
-      <div className="form-satir"><label>Toplantı linki <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label><input className="alan" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/…" /><div className="etk" style={{ marginTop: 4 }}>Online yapılacaksa Google Meet linkini yapıştır, takvimde "Meet'e katıl" butonu çıkar.</div></div>
+      <div className="form-satir"><label>Toplantı linki <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label><input className="alan" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" /><div className="etk" style={{ marginTop: 4 }}>Online yapılacaksa Meet, Zoom, Teams ya da Discord linkini yapıştır, takvimde "Toplantıya katıl" butonu çıkar.</div></div>
       <div className="form-satir"><label>Gündem</label><textarea className="alan" style={{ minHeight: 60 }} value={gundem} onChange={(e) => setGundem(e.target.value)} placeholder="Konuşulacaklar" /></div>
       {tur === 'toplanti' && (
         <div className="form-satir"><label>Bildirimler</label>

@@ -1436,7 +1436,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .kadran-kod { width: 92px; height: 30px; border-radius: 8px; border: 1px solid var(--cizgi); background: var(--panel); padding: 0 8px; font-family: ui-monospace, monospace; font-size: 12.5px; text-transform: uppercase; }
 
 /* Özel gün logosu (29 Ekim, 10 Kasım) */
-.ozel-logo { position: relative; display: inline-flex; flex: none; }
+.ozel-logo { position: relative; display: inline-flex; flex: none; width: fit-content; height: fit-content; }
 .ozel-logo.ataturk img { filter: grayscale(1) contrast(1.05); }
 .ozel-rozet { position: absolute; right: -5px; bottom: -4px; width: 46%; min-width: 12px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
 .ozel-rozet.bayrak { border-radius: 3px; }

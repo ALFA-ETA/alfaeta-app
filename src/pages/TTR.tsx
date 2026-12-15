@@ -44,13 +44,13 @@ export default function TTR() {
   const sorumluYap = (id: string, l: string[]) => {
     setBolumler((x) => x.map((y) => (y.id === id ? { ...y, sorumlu: l } : y)))
     const bo = bolumler.find((y) => y.id === id)!
-    s.kaydet('gorev', `TTR: ${bo.ad} bölümünün sorumlularını değiştirdi`, l.map((u) => s.uye(u)?.ad).join(', ') || 'Sorumlu yok')
+    s.kaydet('ttr', `TTR: ${bo.ad} bölümünün sorumlularını değiştirdi`, l.map((u) => s.uye(u)?.ad).join(', ') || 'Sorumlu yok')
   }
   const durumYap = (id: string, d: TDurum, notMetni?: string) => {
     setBolumler((l) => l.map((x) => (x.id === id ? { ...x, durum: d, surumler: notMetni ? x.surumler.map((v, i) => (i === x.surumler.length - 1 ? { ...v, not: notMetni, notYazan: ben.id } : v)) : x.surumler } : x)))
     setNot('')
     const bo = bolumler.find((y) => y.id === id)!
-    s.kaydet('gorev', `TTR: ${bo.ad} bölümünü ${d === 'bitti' ? 'onayladı' : d === 'duzeltme' ? 'düzeltmeye gönderdi' : 'incelemeye gönderdi'}`, notMetni)
+    s.kaydet('ttr', `TTR: ${bo.ad} bölümünü ${d === 'bitti' ? 'onayladı' : d === 'duzeltme' ? 'düzeltmeye gönderdi' : 'incelemeye gönderdi'}`, notMetni)
     s.tost(d === 'bitti' ? 'Bölüm onaylandı' : d === 'duzeltme' ? 'Düzeltme istendi, sorumlulara bildirim gitti' : 'İncelemeye gönderildi, kaptanlara bildirim gitti')
   }
   const yukle = async (x: Bolum, f: File) => {
@@ -66,7 +66,7 @@ export default function TTR() {
     const v: Surum = { no, yukleyen: ben.id, zaman: z, dosya: f.name, sayfa: bi.sayfa, kelime: bi.kelime, sekil: bi.sekil, boyut: bi.boyut, ref }
     setBolumler((l) => l.map((y) => (y.id === x.id ? { ...y, durum: 'taslak', surumler: [...y.surumler, v] } : y)))
     s.guncelle((w) => ({ ...w, dosyalar: [{ id: `ttr-${x.id}-${no}`, ad: f.name, klasor: 'ttr', tur: /\.pdf$/i.test(f.name) ? 'pdf' : 'belge', boyut: bi.boyut, ref, yukleyen: ben.id, tarih: bugunStr() }, ...w.dosyalar] }))
-    s.kaydet('gorev', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
+    s.kaydet('ttr', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
     s.tost(`v${no} yüklendi · ${bi.sayfa} sayfa, ${bi.kelime.toLocaleString('tr')} kelime, ${bi.sekil} şekil`)
   }
   const Rozet = ({ d }: { d: TDurum }) => <span className="ttr-durum" style={{ color: DURUM[d][1], background: `${DURUM[d][1]}1F` }}>{DURUM[d][0]}</span>
@@ -133,7 +133,7 @@ export default function TTR() {
                 secenekler={kisiSecenek(s.veri.uyeler.filter((u) => !b.sorumlu.includes(u.id)))} />}
             </div>
           </div>
-          {yetkili(b) && <div className="ttr-son"><span className="etk">Son gün</span><TarihSecici deger={b.son} genislik={200} degis={(t) => { setBolumler((l) => l.map((y) => (y.id === b.id ? { ...y, son: t } : y))); s.kaydet('gorev', `TTR: ${b.ad} bölümünün son gününü ${t} yaptı`) }} /></div>}
+          {yetkili(b) && <div className="ttr-son"><span className="etk">Son gün</span><TarihSecici deger={b.son} genislik={200} degis={(t) => { setBolumler((l) => l.map((y) => (y.id === b.id ? { ...y, son: t } : y))); s.kaydet('ttr', `TTR: ${b.ad} bölümünün son gününü ${t} yaptı`) }} /></div>}
           {b.sorumlu.includes(ben.id) && <div className="ttr-yukle">
             <I n="upload" s={18} /><div><b>Yeni sürüm yükle</b><div className="etk">Word veya PDF. Sayfa, kelime ve şekil sayısı dosyadan okunur.</div></div>
             <button className="btn kucuk" disabled={yukleniyor} onClick={() => dosyaGir.current?.click()}>{yukleniyor ? 'Okunuyor…' : 'Dosya seç'}</button>

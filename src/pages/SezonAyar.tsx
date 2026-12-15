@@ -1,6 +1,6 @@
 // Sezon ayarları: Discord sunucu ayarları gibi tam ekran, sadece takım kaptanı açar. ESC ile kapanır.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_TESLIMLER, VARSAYILAN_YARISMA, type BirimId, type Teslim, type Kanal, type KayitTur, type RolTanim, type Uye } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, BIRIMLER, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_TESLIMLER, VARSAYILAN_YARISMA, type BirimId, type Teslim, type Kanal, type KayitTur, type RolTanim, type Uye } from '../data/demo'
 import { kanalAltYazi, kanalListesi, yeniId } from '../hesap'
 import { useS } from '../store'
 import { Anahtar, Av, DepoImg, I, kisiSecenek, Pencere, Secici, TarihSecici, useTarih } from '../ui'
@@ -75,8 +75,8 @@ function AracYarisma() {
   const deg = (id: string, p: Partial<Teslim>) => setL((a) => a.map((x) => (x.id === id ? { ...x, ...p } : p.yaris ? { ...x, yaris: false } : x)))
   const kaydet = () => {
     const temiz = l.filter((x) => x.ad.trim() && x.tarih).map((x) => ({ ...x, ad: x.ad.trim() })).sort((a, b) => a.tarih.localeCompare(b.tarih))
-    s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.aktif ? { ...x, arac: arac.trim() || undefined, yarisma: yarisma.trim() || VARSAYILAN_YARISMA, takvimNot: not.trim(), teslimler: temiz } : x)) }))
-    setL(temiz); s.kaydet('uye', 'Araç ve yarışma bilgilerini güncelledi'); s.tost('Araç ve yarışma bilgileri güncellendi')
+    s.guncelle((v) => ({ ...v, sezonlar: aktifSezonGuncelle(v.sezonlar, (x) => ({ ...x, arac: arac.trim() || undefined, yarisma: yarisma.trim() || VARSAYILAN_YARISMA, takvimNot: not.trim(), teslimler: temiz })) }))
+    setL(temiz); s.kaydet('sezon', 'Araç ve yarışma bilgilerini güncelledi', [arac.trim() && `Araç: ${arac.trim()}`, `Yarışma: ${yarisma.trim() || VARSAYILAN_YARISMA}`, ...temiz.map((x) => `${x.ad}: ${x.tarih}${x.yaris ? ' (yarış)' : ''}`)].filter(Boolean).join('\n')); s.tost('Araç ve yarışma bilgileri güncellendi')
   }
   return (
     <div>
@@ -132,7 +132,7 @@ function Roller() {
     const k = l.filter((r) => r.id !== surukle)
     const i = k.findIndex((r) => r.id === hedef)
     k.splice(Math.max(1, i), 0, l.find((r) => r.id === surukle)!)
-    kaydet(k); s.kaydet('rol', 'Rollerin sırasını değiştirdi')
+    kaydet(k); s.kaydet('rol', 'Rollerin sırasını değiştirdi', k.map((x) => x.ad).join(' › '))
   }
   if (sec) return <RolDuzen r={sec} geri={() => setSecId(null)} />
   return (
@@ -186,9 +186,9 @@ function RolDuzen({ r: ilk, geri }: { r: RolTanim; geri: () => void }) {
     if (!ad) return s.tost('Rol adı boş olamaz')
     const yeni: RolTanim = { ...r, ad, uyeler: r.alan ? undefined : r.uyeler }
     s.guncelle((v) => ({ ...v, ...(r.alan || ilk.alan ? alanGuncelle(v, ilk, ad, r.alan, au) : {}), roller: roller().map((x) => (x.id === r.id ? yeni : x)) }))
-    s.kaydet('rol', `${ad} rolünü düzenledi`); s.tost('Rol kaydedildi')
+    s.kaydet('rol', `${ad} rolünü düzenledi`, [ilk.ad !== ad && `Ad: ${ilk.ad} → ${ad}`, ilk.renk !== r.renk && `Renk: ${ilk.renk} → ${r.renk}`, izinFark(ilk.izinler, r.izinler), uyeFark((id) => s.uye(id)?.ad ?? 'Silinmiş hesap', ilk.uyeler, yeni.uyeler)].filter(Boolean).join('\n') || undefined); s.tost('Rol kaydedildi')
   }
-  const sil = () => { s.guncelle((v) => ({ ...v, ...(ilk.alan ? alanGuncelle(v, ilk) : {}), roller: roller().filter((x) => x.id !== r.id) })); s.kaydet('rol', `${r.ad} rolünü sildi`); s.tost('Rol silindi'); geri() }
+  const sil = () => { s.guncelle((v) => ({ ...v, ...(ilk.alan ? alanGuncelle(v, ilk) : {}), roller: roller().filter((x) => x.id !== r.id) })); s.kaydet('rol', `${r.ad} rolünü sildi`, r.izinler.length ? `İzinleri: ${r.izinler.map(izinAd).join(', ')}` : undefined); s.tost('Rol silindi'); geri() }
   const uyeler = r.alan ? s.veri.uyeler.filter((u) => au.includes(u.id)) : s.veri.uyeler.filter((u) => rolUyesi(r, u))
   return (
     <div>
@@ -356,8 +356,17 @@ function Kanallar() {
 }
 
 // ---------- Etkinlik kaydı ----------
+const izinAd = (id: string) => IZINLER.find((x) => x[0] === id)?.[1] ?? id
+function izinFark(a: string[], b: string[]) {
+  const ek = b.filter((x) => !a.includes(x)), cik = a.filter((x) => !b.includes(x))
+  return [ek.length && `Verilen izin: ${ek.map(izinAd).join(', ')}`, cik.length && `Alınan izin: ${cik.map(izinAd).join(', ')}`].filter(Boolean).join('\n')
+}
+function uyeFark(uyeAdi: (id: string) => string, a: string[] = [], b: string[] = []) {
+  const ek = b.filter((x) => !a.includes(x)), cik = a.filter((x) => !b.includes(x))
+  return [ek.length && `Eklenen: ${ek.map(uyeAdi).join(', ')}`, cik.length && `Çıkarılan: ${cik.map(uyeAdi).join(', ')}`].filter(Boolean).join('\n')
+}
 const TUR_AD: Record<KayitTur, [string, string]> = {
-  rapor: ['Rapor', 'file-text'], gorev: ['Görev', 'list-checks'], yoklama: ['Yoklama', 'check'], duyuru: ['Duyuru', 'megaphone'], rol: ['Rol', 'shield'],
+  rapor: ['Rapor', 'file-text'], sezon: ['Sezon', 'flag'], arac: ['Araç', 'car'], ttr: ['TTR', 'file-check'], test: ['Test ve arıza', 'activity'], dosya: ['Dosya', 'folder'], gorev: ['Görev', 'list-checks'], yoklama: ['Yoklama', 'check'], duyuru: ['Duyuru', 'megaphone'], rol: ['Rol', 'shield'],
   kanal: ['Kanal', 'message-square'], davet: ['Davet', 'key'], uye: ['Üye', 'users'], emoji: ['Emoji', 'smile'], kural: ['Kurallar', 'scroll-text'], takvim: ['Takvim', 'calendar'], hesap: ['Hesap', 'user-plus'], malzeme: ['Malzeme', 'package'],
 }
 function EtkinlikKaydi() {
@@ -366,16 +375,25 @@ function EtkinlikKaydi() {
   const [kisi, setKisi] = useState<string>('hepsi')
   const [tur, setTur] = useState<string>('hepsi')
   const [acik, setAcik] = useState<string | null>(null)
-  const l = (s.veri.kayitlar ?? []).filter((k) => (kisi === 'hepsi' || k.kisi === kisi) && (tur === 'hepsi' || k.tur === tur)).sort((a, b) => b.zaman.localeCompare(a.zaman))
+  const [donem, setDonem] = useState<string>('hepsi')
+  const [ara, setAra] = useState('')
+  const tum = s.veri.kayitlar ?? []
+  const sinir = donem === 'hepsi' ? '' : gun(-Number(donem))
+  const q = ara.trim().toLocaleLowerCase('tr')
+  const l = tum.filter((k) => (kisi === 'hepsi' || k.kisi === kisi) && (tur === 'hepsi' || k.tur === tur) && (!sinir || k.zaman.slice(0, 10) >= sinir) && (!q || `${s.uye(k.kisi)?.ad ?? ''} ${k.metin} ${k.detay ?? ''}`.toLocaleLowerCase('tr').includes(q))).sort((a, b) => b.zaman.localeCompare(a.zaman))
+  const turler = (Object.keys(TUR_AD) as KayitTur[]).filter((k) => tum.some((x) => x.tur === k))
+  const kisiler = s.veri.uyeler.filter((u) => tum.some((x) => x.kisi === u.id))
   const zamanYaz = (z: string) => { const g = tr.goreli(z.slice(0, 10)); return `${g === 'bugün' || g === 'dün' ? g : tr.kisa(z)} ${z.slice(11, 16)}` }
   return (
     <div style={{ maxWidth: 820 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14 }}>
-        <span className="etk">Kişiye göre</span>
-        <Secici deger={kisi} degis={setKisi} ara genislik={230} kucuk secenekler={[{ id: 'hepsi', ad: 'Herkes', ikon: <I n="users" s={16} /> }, ...kisiSecenek(s.veri.uyeler)]} />
-        <span className="etk" style={{ marginLeft: 8 }}>Eyleme göre</span>
-        <Secici deger={tur} degis={setTur} genislik={180} kucuk secenekler={[{ id: 'hepsi', ad: 'Tümü', ikon: <I n="list" s={15} /> }, ...Object.entries(TUR_AD).map(([k, [a, ik]]) => ({ id: k, ad: a, ikon: <I n={ik} s={15} /> }))]} />
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+        <Secici deger={kisi} degis={setKisi} ara genislik={210} kucuk secenekler={[{ id: 'hepsi', ad: 'Herkes', ikon: <I n="users" s={16} /> }, ...kisiSecenek(kisiler)]} />
+        <Secici deger={tur} degis={setTur} genislik={170} kucuk secenekler={[{ id: 'hepsi', ad: 'Tüm eylemler', ikon: <I n="list" s={15} /> }, ...turler.map((k) => ({ id: k, ad: TUR_AD[k][0], alt: `${tum.filter((x) => x.tur === k).length}`, ikon: <I n={TUR_AD[k][1]} s={15} /> }))]} />
+        <Secici deger={donem} degis={setDonem} genislik={150} kucuk secenekler={[{ id: 'hepsi', ad: 'Her zaman' }, { id: '0', ad: 'Bugün' }, { id: '7', ad: 'Son 7 gün' }, { id: '30', ad: 'Son 30 gün' }]} />
+        <input className="alan" style={{ flex: 1, minWidth: 160, height: 32 }} value={ara} onChange={(e) => setAra(e.target.value)} placeholder="Kayıtlarda ara" />
+        {(kisi !== 'hepsi' || tur !== 'hepsi' || donem !== 'hepsi' || q) && <button className="btn ince kucuk" onClick={() => { setKisi('hepsi'); setTur('hepsi'); setDonem('hepsi'); setAra('') }}>Temizle</button>}
       </div>
+      <div className="etk" style={{ fontSize: 12, marginBottom: 8 }}>{l.length} kayıt</div>
       <div className="blok" style={{ padding: 0, overflow: 'hidden' }}>
         {l.map((k) => {
           const u = s.uye(k.kisi)
@@ -387,7 +405,7 @@ function EtkinlikKaydi() {
                 <div style={{ flex: 1, minWidth: 0 }}><span><b style={{ color: 'var(--yazi)' }}>{u?.ad ?? 'Silinmiş hesap'}</b> {k.metin.charAt(0).toLocaleLowerCase('tr') + k.metin.slice(1)}</span><div className="etk" style={{ fontSize: 12 }}>{zamanYaz(k.zaman)}</div></div>
                 {k.detay && <I n="chevron-right" s={16} style={{ transform: acik === k.id ? 'rotate(90deg)' : undefined, transition: 'transform .15s', color: 'var(--soluk)' }} />}
               </button>
-              {acik === k.id && k.detay && <div className="kayit-detay">{k.detay}</div>}
+              {acik === k.id && k.detay && <div className="kayit-detay" style={{ whiteSpace: 'pre-line' }}>{k.detay}</div>}
             </div>
           )
         })}

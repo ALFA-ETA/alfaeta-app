@@ -67,7 +67,7 @@ export default function Arsiv() {
     setYukleniyor(0)
     if (!l.length) return
     s.guncelle((v) => ({ ...v, dosyalar: [...l, ...v.dosyalar] }))
-    s.kaydet('uye', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(y.sezon!), KISA[y.birim!], y.alan].filter(Boolean).join(' › '))
+    s.kaydet('dosya', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(y.sezon!), KISA[y.birim!], y.alan].filter(Boolean).join(' › '))
     s.tost(`${l.length} dosya yüklendi`)
   }
   const dosyaAc = async (d: Dosya) => {
