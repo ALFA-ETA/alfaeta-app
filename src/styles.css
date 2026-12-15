@@ -499,6 +499,12 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .es-buyuk { font-size: 26px; line-height: 1; display: inline-flex; }
 
 /* ---------- Giriş ve hesap ---------- */
+/* Giriş ekranı (Enes 15.12.2026, "B"): nötr gri zemin, beyaz panel, siyah buton; kırmızı sadece küçük vurguda.
+   Uygulamanın vurgu renginden ve temasından bağımsızdır. */
+.giris-ekran { --ton: #b51c29; --panel: #ffffff; --panel2: #fafafa; --dolgu: #f3f3f4; --yazi: #1c1c1e; --soluk: #6e6e73; --cizgi: #ececec; --golge: 0 1px 3px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .05); color-scheme: light; color: var(--yazi); background: #e6e8eb; }
+.giris-ekran .btn { background: #17191d; }
+.giris-ekran .btn:hover { filter: none; background: #2a2d33; }
+.giris-ekran .alan:focus { border-color: #17191d; box-shadow: 0 0 0 3px rgba(23, 25, 29, .12); }
 .giris-link { color: var(--ton); font-weight: 600; }
 .giris-link:hover { text-decoration: underline; }
 label .giris-link { font-size: 12px; }

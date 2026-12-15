@@ -195,7 +195,7 @@ export default function Giris() {
   const buton: Record<Adim, string> = { giris: 'Giriş yap', 'ilk-mail': 'Kod gönder', 'ilk-kod': 'Doğrula', 'ilk-davet': 'Devam', 'ilk-sifre': 'Takıma katıl', 'unut-mail': 'Kod gönder', 'unut-kod': 'Doğrula', 'unut-sifre': 'Şifreyi kaydet' }
 
   return (
-    <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20 }}>
+    <div className="giris-ekran" style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20 }}>
       <div style={{ width: 860, maxWidth: '100%', background: 'var(--panel)', borderRadius: 18, boxShadow: 'var(--golge)', overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
         <div style={{ background: '#1d2346', color: '#fff', position: 'relative', minHeight: 600, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
           <img src={s.veri.takim?.girisGorsel ?? '/giris.webp'} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
