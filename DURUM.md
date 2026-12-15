@@ -1,5 +1,7 @@
 # Alfa Eta uygulaması: durum ve yapılacaklar (15.12.2026)
 
+
+Geçmiş kararlar, tasarım kuralları ve bekleyen düzeltmeler: `docs/GECMIS-OZET.md` (önce onu da oku).
 Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormadan önerilen seçenekle ilerle ve sonra bildir, token az harca (alt ajan yok; uzun kod yazımı Codex, görseller Antigravity/Gemini).
 
 ## Kod
