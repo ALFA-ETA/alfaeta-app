@@ -4,14 +4,14 @@
 import type { CSSProperties } from 'react'
 
 export type OzelGun = 'cumhuriyet' | 'ataturk' | 'bayram'
-type Gun = { tur: OzelGun; yazi: string }
+type Gun = { tur: OzelGun; yazi: string; resim?: string }
 // Milli bayramlar (sabit tarih): köşede bayrak.
-const OZEL_GUNLER: { ay: number; gun: number; tur: OzelGun; yazi: string }[] = [
-  { ay: 4, gun: 23, tur: 'cumhuriyet', yazi: '23 Nisan Ulusal Egemenlik ve Çocuk Bayramımız kutlu olsun' },
-  { ay: 5, gun: 19, tur: 'cumhuriyet', yazi: '19 Mayıs Atatürk\'ü Anma, Gençlik ve Spor Bayramımız kutlu olsun' },
-  { ay: 8, gun: 30, tur: 'cumhuriyet', yazi: '30 Ağustos Zafer Bayramımız kutlu olsun' },
-  { ay: 10, gun: 29, tur: 'cumhuriyet', yazi: '29 Ekim Cumhuriyet Bayramımız kutlu olsun' },
-  { ay: 11, gun: 10, tur: 'ataturk', yazi: '10 Kasım: Gazi Mustafa Kemal Atatürk\'ü saygı ve özlemle anıyoruz' },
+const OZEL_GUNLER: { ay: number; gun: number; tur: OzelGun; yazi: string; resim: string }[] = [
+  { ay: 4, gun: 23, tur: 'cumhuriyet', yazi: '23 Nisan Ulusal Egemenlik ve Çocuk Bayramımız kutlu olsun', resim: '23nisan' },
+  { ay: 5, gun: 19, tur: 'cumhuriyet', yazi: '19 Mayıs Atatürk\'ü Anma, Gençlik ve Spor Bayramımız kutlu olsun', resim: '19mayis' },
+  { ay: 8, gun: 30, tur: 'cumhuriyet', yazi: '30 Ağustos Zafer Bayramımız kutlu olsun', resim: '30agustos' },
+  { ay: 10, gun: 29, tur: 'cumhuriyet', yazi: '29 Ekim Cumhuriyet Bayramımız kutlu olsun', resim: '29ekim' },
+  { ay: 11, gun: 10, tur: 'ataturk', yazi: '10 Kasım: Gazi Mustafa Kemal Atatürk\'ü saygı ve özlemle anıyoruz', resim: '10kasim' },
 ]
 // Dini bayramlar Hicri takvime göre her yıl kayar, tarih tablosu tutmamak için Umm al-Qura takviminden hesaplanır
 // (2026 ve 2027 Diyanet tarihleriyle birebir: Ramazan 20.03.2026, 09.03.2027; Kurban 27.05.2026, 16.05.2027).
@@ -22,8 +22,8 @@ function diniBayram(t: Date): Gun | null {
   if (!hicri) return null
   const p = Object.fromEntries(hicri.formatToParts(t).map((x) => [x.type, x.value]))
   const ay = Number(p.month), gun = Number(p.day)
-  if (ay === 10 && gun >= 1 && gun <= 3) return { tur: 'bayram', yazi: `Ramazan Bayramımız mübarek olsun${gun > 1 ? ` (bayramın ${gun}. günü)` : ''}` }
-  if (ay === 12 && gun >= 10 && gun <= 13) return { tur: 'bayram', yazi: `Kurban Bayramımız mübarek olsun${gun > 10 ? ` (bayramın ${gun - 9}. günü)` : ''}` }
+  if (ay === 10 && gun >= 1 && gun <= 3) return { tur: 'bayram', resim: 'ramazan', yazi: `Ramazan Bayramımız mübarek olsun${gun > 1 ? ` (bayramın ${gun}. günü)` : ''}` }
+  if (ay === 12 && gun >= 10 && gun <= 13) return { tur: 'bayram', resim: 'ramazan', yazi: `Kurban Bayramımız mübarek olsun${gun > 10 ? ` (bayramın ${gun - 9}. günü)` : ''}` }
   return null
 }
 export function bugunOzel(t = new Date()): Gun | null { return OZEL_GUNLER.find((g) => g.ay === t.getMonth() + 1 && g.gun === t.getDate()) ?? diniBayram(t) }
@@ -65,5 +65,7 @@ export function TakimLogo({ className, style, alt = '', rozet = true }: { classN
 export function OzelGunSerit() {
   const g = bugunOzel()
   if (!g) return null
-  return <div className={`ozel-gun-serit ${g.tur}`}><Rozet tur={g.tur} />{g.yazi}</div>
+  // Görseller public/ozel/ (Antigravity). Kurban görseli gelene kadar Ramazan görseli kullanılır.
+  const st = g.resim ? { backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.25) 55%, transparent), url(/ozel/${g.resim}.webp)` } : undefined
+  return <div className={`ozel-gun-serit ${g.tur} ${g.resim ? 'gorsel' : ''}`} style={st}><Rozet tur={g.tur} />{g.yazi}</div>
 }

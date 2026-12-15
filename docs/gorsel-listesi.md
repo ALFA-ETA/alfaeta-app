@@ -63,3 +63,8 @@ Referans olarak şunları ekle: `yanki.png` ve `yanki-ust.png` (takımın aracı
 ## Not
 - Logo ve uygulama ikonu (amblem) DEĞİŞMEZ.
 - Animasyonlar (açılıştaki araç, hız çizgileri, batarya şarjı) kodda; yeni görseller gelince onlara bağlarım.
+
+## Durum (15.12.2026)
+- 52 görsel `public/` içine yerleştirildi ve bağlandı: bannerlar, emoji, giriş, kapak, doğum günü, özel gün şeritleri (`ozel/`), açılış (arka plan, pist, yandan YANKI), Araç Modu atölye görseli (`arac/atolye.webp`).
+- Rozetler 256 px webp olarak `public/rozetler/` içinde; rozet sistemi ayrı işte bağlanacak. `arac/yanki-ust.webp` Pit Duvarı/telemetri için hazır, henüz bağlı değil.
+- Eksik: `ozel/kurban.webp`. Gelene kadar Kurban Bayramı'nda Ramazan görseli kullanılıyor; dosya gelince `public/ozel/kurban.webp` olarak ekleyip `src/ozelGun.tsx`'te `resim: 'kurban'` yapmak yeterli.

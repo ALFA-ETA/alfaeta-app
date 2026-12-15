@@ -85,7 +85,7 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
       <div className="acilis-ust"><TakimLogo alt="" /><b>Alfa Eta</b><span>Elektrikli Araç Takımı</span></div>
       <div className="acilis-pist" aria-hidden>
         <div className="acilis-hiz">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ top: `${12 + i * 11}%`, animationDelay: `${-i * 0.37}s`, width: `${60 + ((i * 37) % 90)}px` }} />)}</div>
-        <div className="acilis-arac"><img src="/yanki.png" alt="" /><span className="acilis-golge" /></div>
+        <div className="acilis-arac"><img src="/acilis/yanki-yan.webp" alt="" /><span className="acilis-golge" /></div>
         <div className="acilis-yol"><i /></div>
       </div>
       <div className="acilis-pil" role="progressbar" aria-valuemin={0} aria-valuemax={10} aria-valuenow={sarj}>
