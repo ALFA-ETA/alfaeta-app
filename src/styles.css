@@ -1106,6 +1106,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 
 /* Sahne: araç lift üstünde */
 .at-sahne { border: none; background: none; aspect-ratio: 640 / 300; }
+.at-foto { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
 .at-lift { fill: #3a3f48; stroke: #5b6270; }
 .at-lift-ayak { fill: #2c3038; stroke: #474d57; }
 .at-olcu-y { font-size: 9px; }
@@ -1360,22 +1361,27 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 
 /* Açılış ekranı (11.12.2026): YANKI pistte, batarya hücre hücre şarj oluyor */
 .acilis { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; overflow: hidden;
-  color: #e9e9ec; background: radial-gradient(120% 80% at 50% 38%, #26272d 0%, #141518 60%, #0c0c0e 100%); font-size: 13.5px; transition: opacity .38s ease, transform .38s ease; }
+  color: #e9e9ec; background: radial-gradient(120% 80% at 50% 38%, rgba(20,21,24,.55) 0%, rgba(12,12,14,.88) 70%, #0c0c0e 100%), url(/acilis/arka.webp) center / cover, #141518; font-size: 13.5px; transition: opacity .38s ease, transform .38s ease; }
 .acilis.cikis { opacity: 0; transform: scale(1.03); }
 .acilis-ust { position: absolute; top: calc(22px + var(--ust-bosluk)); left: 26px; display: flex; align-items: center; gap: 10px; }
 .acilis-ust img { width: 30px; height: 30px; border-radius: 8px; background: #fff; }
 .acilis-ust b { font-size: 14.5px; }
 .acilis-ust span { color: #8d8e96; font-size: 12.5px; }
 .acilis-pist { position: relative; width: min(560px, 88vw); height: 190px; }
-.acilis-arac { position: absolute; left: 50%; bottom: -42px; z-index: 2; width: 230px; transform: translateX(-50%); animation: acilis-titre .32s ease-in-out infinite alternate; }
+.acilis-arac { position: absolute; left: 50%; bottom: 2px; z-index: 2; width: 240px; transform: translateX(-50%); animation: acilis-titre .32s ease-in-out infinite alternate; }
 .acilis-arac img { position: relative; z-index: 1; width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
-.acilis-golge { position: absolute; left: 12%; right: 10%; bottom: 60px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); }
+.acilis-golge { position: absolute; left: 8%; right: 8%; bottom: -5px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); }
 @keyframes acilis-titre { from { transform: translateX(-50%) translateY(0) } to { transform: translateX(-50%) translateY(-1.5px) } }
 .acilis-yol { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 8px; overflow: hidden;
   background: linear-gradient(#2a2b31, #1d1e22); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
 .acilis-yol i { position: absolute; left: 0; right: -120px; top: 18px; height: 4px; background: repeating-linear-gradient(90deg, #e9e9ec 0 46px, transparent 46px 110px); opacity: .55; animation: acilis-yol .42s linear infinite; }
 .acilis-yol::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: repeating-linear-gradient(90deg, #E0313B 0 22px, #f2f2f2 22px 44px); opacity: .8; }
 @keyframes acilis-yol { to { transform: translateX(-110px) } }
+/* Pist görseli (Antigravity, yatay tekrar eder) */
+.acilis-yol { height: 60px; background: url(/acilis/pist.webp) 0 100% / auto 100% repeat-x; animation: acilis-pist .5s linear infinite; }
+.acilis-yol i, .acilis-yol::before { display: none; }
+@keyframes acilis-pist { to { background-position-x: -192px } }
+.acilis.durdu .acilis-yol { animation-play-state: paused; }
 .acilis-hiz { position: absolute; inset: 0 0 40px; -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
 .acilis-hiz i { position: absolute; right: -160px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35)); animation: acilis-hiz 1.1s linear infinite; }
 @keyframes acilis-hiz { to { transform: translateX(-760px) } }
@@ -1413,7 +1419,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
   background: #D93838; color: #fff; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: serit-gel .25s ease; }
 .baglanti-serit.geldi { background: #2E9E5B; }
 @keyframes serit-gel { from { opacity: 0; transform: translate(-50%, -8px) } }
-@media (prefers-reduced-motion: reduce) { .acilis-yol i, .acilis-hiz i, .acilis-arac, .acilis-hucreler i.sarj { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .acilis-yol, .acilis-yol i, .acilis-hiz i, .acilis-arac, .acilis-hucreler i.sarj { animation: none; } }
 
 /* Renk kadranı (Arc gibi, 11.12.2026): x = renk tonu, y = açıklık; altta hazır renkler, canlılık ve kod */
 .kadran { border-radius: 16px; padding: 12px; background: var(--dolgu); max-width: 460px; }
@@ -1449,6 +1455,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .ozel-gun-serit .ozel-rozet.hilal { width: 24px; }
 .tepe-logo .ozel-rozet.hilal { width: 18px; right: -6px; bottom: -6px; }
 .ozel-gun-serit .ozel-rozet { position: static; width: 28px; }
+.ozel-gun-serit.gorsel { min-height: 64px; padding: 14px 18px; background-size: cover; background-position: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .tepe-logo:has(.ozel-logo) { overflow: visible; }
 .tepe-logo .ozel-logo { width: 100%; height: 100%; }
 .tepe-logo .ozel-logo img { border-radius: 11px; }
