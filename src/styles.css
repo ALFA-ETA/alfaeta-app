@@ -1461,3 +1461,17 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .tepe-logo .ozel-logo img { border-radius: 11px; }
 .tepe-logo .ozel-rozet.bayrak { width: 22px; right: -7px; bottom: -5px; }
 .tepe-logo .ozel-rozet.kurdele { width: 15px; right: -5px; bottom: -6px; }
+
+/* Rozetler */
+.rozet-serit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rozet-serit img { display: block; border-radius: 50%; }
+.rozet-tumu { margin-left: auto; font-size: 12.5px; }
+.rozet-tumu:hover { color: var(--yazi, inherit); text-decoration: underline; }
+.rozet-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 300px; overflow-y: auto; }
+.rozet-oge { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: var(--panel2); font-size: 12px; }
+.rozet-oge img { width: 40px; height: 40px; flex: none; }
+.rozet-oge.kilitli img { filter: grayscale(1); opacity: .35; }
+.rozet-ad { font-weight: 600; font-size: 13px; display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
+.rozet-ad span { font-size: 11.5px; font-weight: 600; }
+.rozet-cubuk { height: 4px; border-radius: 4px; background: var(--cizgi); margin-top: 5px; overflow: hidden; }
+.rozet-cubuk i { display: block; height: 100%; border-radius: 4px; }
