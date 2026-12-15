@@ -1386,6 +1386,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 /* Açılış ekranı (11.12.2026): YANKI pistte, batarya hücre hücre şarj oluyor */
 .acilis { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; overflow: hidden;
   color: #e9e9ec; background: radial-gradient(120% 80% at 50% 38%, #26272d 0%, #141518 60%, #0c0c0e 100%); font-size: 13.5px; transition: opacity .38s ease, transform .38s ease; }
+.acilis { --btn: #c4202e; --btn-ust: #d42a39; } /* açılış hep koyu, açık temada da kırmızı buton */
 .acilis.cikis { opacity: 0; transform: scale(1.03); }
 .acilis-ust { position: absolute; top: calc(22px + var(--ust-bosluk)); left: 26px; display: flex; align-items: center; gap: 10px; }
 .acilis-ust img { width: 30px; height: 30px; border-radius: 8px; background: #fff; }
