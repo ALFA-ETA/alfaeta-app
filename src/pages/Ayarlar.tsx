@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from '../data/demo'
-import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
+import { hexHsl, hslHex, TAKIM_TON, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
@@ -12,7 +12,7 @@ import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './
 import { TakimLogo } from '../ozelGun'
 
 type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
-const TONLAR = ['#E8474F', '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
+const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
 
 export default function AyarlarPenceresi() {
   const s = useS()
@@ -132,7 +132,7 @@ function RenkKadrani() {
       </div>
       <div className="kadran-alt">
         <label>{t('Canlılık')}</label>
-        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 60} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
+        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 0} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
         <input className="kadran-kod" value={kod} maxLength={7} onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`; setKod(v); if (/^#[0-9a-f]{6}$/i.test(v)) ayarla({ ton: v.toUpperCase() }) }} aria-label="Renk kodu" />
       </div>
     </div>
