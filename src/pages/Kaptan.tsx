@@ -1,6 +1,6 @@
 import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, birim, bugunStr, gun, KURALLAR, sezonYili, TAKIM_BILGI, type BirimId, type DemoVeri, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, birim, bugunStr, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
@@ -10,6 +10,7 @@ import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
 import { UyeKarti } from './Ekip'
+import { SezonFormu } from './Sezonlar'
 
 type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon'
 
@@ -646,9 +647,10 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
   const s = useS()
   const { veri } = s
   const z = aktifSezon(veri)
-  const y = Number(z.id.slice(0, 4)) + 1
-  const yeniId = `${y}-${String(y + 1).slice(2)}`
-  const yeniAd = `${y}–${String(y + 1).slice(2)}`
+  // Yeni aktif sezon kaptanın seçimidir (varsayılan bir sonraki yıl); arşivde varsa o sezon yeniden aktif olur
+  const [y, setY] = useState(sezonBasYil(z.id) + 1)
+  const { id: yeniId, ad: yeniAd } = sezonKimlik(y)
+  const arsivdeki = veri.sezonlar.find((x) => x.id === yeniId && x.id !== z.id)
   const [adim, setAdim] = useState(1)
   const [anladim, setAnladim] = useState(false)
   const [devam, setDevam] = useState<string[]>(veri.uyeler.map((u) => u.id))
@@ -656,7 +658,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
   const SIRA: BirimId[] = ['genel', 'kompozit', 'mekanik', 'elektronik', 'sosyal']
   const ayrilan = veri.uyeler.filter((u) => !devam.includes(u.id))
   const bitir = () => {
-    if (veri.sezonlar.some((x) => x.id === yeniId)) return s.tost(`${yeniAd} sezonu zaten var`)
+    if (yeniId === z.id) return s.tost('Yeni sezon şu anki sezonla aynı olamaz')
     const bugun = bugunStr()
     const yoklamaSay = Object.keys(veri.yoklama).length
     const ort = yoklamaSay && veri.uyeler.length ? Math.round((Object.values(veri.yoklama).reduce((t, l) => t + l.length, 0) / (yoklamaSay * veri.uyeler.length)) * 100) : 0
@@ -672,8 +674,8 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
     s.guncelle((v) => ({
       ...v,
       sezonlar: [
-        { id: yeniId, ad: yeniAd, aktif: true, kaptan: ben.ad, uyeSayisi: devam.length },
-        ...v.sezonlar.map((x) => (x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: v.uyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
+        ...(arsivdeki ? [] : [{ id: yeniId, ad: yeniAd, aktif: true, kaptan: ben.ad, uyeSayisi: devam.length }]),
+        ...v.sezonlar.map((x) => (x.id === yeniId ? { ...x, aktif: true, uyeSayisi: devam.length } : x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: v.uyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
       ],
       uyeler: v.uyeler.map((u) => {
         const birimKaptani = u.rol === 'kaptan'
@@ -693,7 +695,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
     <Pencere kapat={kapat} genislik={adim === 3 ? 640 : 480}>
       <div className="etk" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>ADIM {adim} / 4</div>
       {adim === 1 && <>
-        <h2>{z.ad} sezonunu kapat?</h2>
+        <h2>{z.ad} sezonunu arşivle?</h2>
         <ul className="sk-liste">
           <li>Raporlar, görevler, yoklamalar, test kayıtları ve galeri <b>{z.ad}</b> arşivine geçer ve salt okunur olur.</li>
           <li>Dosya Arşivi'ndeki {z.ad} klasörü korunur.</li>
@@ -704,8 +706,10 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
         <div className="sk-alt"><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn kirmizi" disabled={!anladim} onClick={() => setAdim(2)}>Devam et</button></div>
       </>}
       {adim === 2 && <>
-        <h2>Yeni sezon: {yeniAd}</h2>
-        <div className="etk" style={{ margin: '6px 0 12px' }}>Yeni sezon boş başlar: yoklama, görev ve raporlar sıfırdan. Birimler, çalışma alanları, roller, kanallar ve takım kuralları aynen taşınır. Araç ve yarışma takvimini sonra Sezon ayarları'ndan girersin.</div>
+        <h2>Yeni aktif sezon</h2>
+        <div className="form-satir" style={{ marginTop: 8 }}><label>Hangi sezona geçilecek?</label>
+          <Secici<number> genislik="100%" deger={y} degis={setY} secenekler={Array.from({ length: 8 }, (_, i) => sezonBasYil(z.id) + 2 - i).filter((x) => x !== sezonBasYil(z.id)).map((x) => ({ id: x, ad: sezonKimlik(x).ad, alt: veri.sezonlar.some((o) => o.id === sezonKimlik(x).id) ? 'arşivde var, yeniden açılır' : x > sezonBasYil(z.id) ? 'yeni' : 'yeni (geçmiş yıl)' }))} /></div>
+        <div className="etk" style={{ margin: '6px 0 12px' }}>{arsivdeki ? `${yeniAd} arşivden yeniden aktif olur; kadrosu, galerisi ve bilgileri korunur.` : 'Yeni sezon boş başlar.'} Yoklama, görev ve raporlar sıfırdan başlar. Birimler, çalışma alanları, roller, kanallar ve takım kuralları aynen taşınır. Araç ve yarışma takvimini sonra Sezon ayarları'ndan girersin.</div>
         <label className="sk-onay"><input type="checkbox" checked={kaptanSifirla} onChange={(e) => setKaptanSifirla(e.target.checked)} /> Birim kaptanlıklarını sıfırla (yeni kaptanları sonra atarsın). Eski kaptanlar "{z.ad} Kaptanı" rozetini korur.</label>
         <div className="sk-alt"><button className="btn ince" onClick={() => setAdim(1)}>Geri</button><button className="btn" onClick={() => setAdim(3)}>Devam et</button></div>
       </>}
@@ -748,26 +752,98 @@ export function SezonSekme() {
   const s = useS()
   const { veri } = s
   const [onay, setOnay] = useState(false)
+  const [yeni, setYeni] = useState(false)
+  const [duzelt, setDuzelt] = useState(false)
+  const [sil, setSil] = useState<Sezon | null>(null)
   const aktif = aktifSezon(veri)
-  const kaptanlar = veri.uyeler.filter((u) => u.rol !== 'uye')
+  const liste = [...veri.sezonlar].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id))
   return (
-    <div className="izgara" style={{ gridTemplateColumns: '1fr 1fr' }}>
+    <div style={{ maxWidth: 820 }}>
       <div className="blok">
         <h3>Aktif sezon: {aktif.ad}</h3>
-        <div className="satir"><span className="etk" style={{ width: 100 }}>Kaptan</span>{aktif.kaptan}</div>
+        <div className="satir"><span className="etk" style={{ width: 100 }}>Kaptan</span>{aktif.kaptan || '—'}</div>
         <div className="satir"><span className="etk" style={{ width: 100 }}>Üye</span>{veri.uyeler.length}</div>
-        <div className="satir"><span className="etk" style={{ width: 100 }}>Araç</span>{aktif.arac}</div>
-        <div className="cizgi-ust" style={{ paddingTop: 12, marginTop: 6 }}>
-          <div className="etk" style={{ marginBottom: 10 }}>Sezon kapanınca raporlar, görevler, yoklamalar ve galeri arşive alınır, salt okunur olur. Üyeler yeni sezona aktarılır, kaptanlar yeniden atanır.</div>
-          <button className="btn kirmizi" onClick={() => setOnay(true)}><I n="power" s={14} /> Sezonu kapat, yeni sezonu başlat</button>
+        <div className="satir"><span className="etk" style={{ width: 100 }}>Araç</span>{aktif.arac || '—'}</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <button className="btn ince" onClick={() => setDuzelt(true)}><I n="pencil" s={14} /> Sezon yılını düzelt</button>
+          <button className="btn kirmizi" onClick={() => setOnay(true)}><I n="archive" s={14} /> Sezonu arşivle, yeni sezona geç</button>
         </div>
+        <div className="etk" style={{ fontSize: 12.5, marginTop: 8 }}>Arşivlenen sezonun raporları, görevleri ve yoklamaları salt okunur olur. Geçeceğin sezonu kendin seçersin.</div>
       </div>
-      <div className="blok">
-        <h3>Kaptanlar</h3>
-        {kaptanlar.map((u) => <div key={u.id} className="satir"><Av u={u} s={26} /><b style={{ fontWeight: 550 }}>{u.ad}</b><span className="sag etk">{rolAdi(u)}</span></div>)}
-        <div className="etk" style={{ marginTop: 8 }}>Kaptan atamasını sadece ana kaptan yapar.</div>
+      <div className="blok" style={{ marginTop: 12 }}>
+        <h3>Tüm sezonlar <button className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={() => setYeni(true)}><I n="plus" s={13} /> Geçmiş sezon ekle</button></h3>
+        {liste.map((z) => (
+          <div key={z.id} className="satir">
+            <b style={{ width: 80 }}>{z.ad}</b>
+            <span className="etk" style={{ flex: 1, minWidth: 0 }}>{[z.kaptan && z.kaptan !== '—' && z.kaptan, z.arac && z.arac !== '—' && z.arac, (z.kadro?.length ?? 0) > 0 && `${z.kadro!.length} kişilik kadro`].filter(Boolean).join(' · ') || 'Bilgi yok'}</span>
+            {z.id === aktif.id ? <Rozet c="#2E9E5B">Aktif</Rozet> : <Rozet c="#8E8E93">Arşivde</Rozet>}
+            <button className="ikon-btn" title="Aç" onClick={() => { s.katmanAc(null); s.sezonSec(z.id) }}><I n="arrow-right" s={14} /></button>
+            {z.id !== aktif.id && <button className="ikon-btn" title="Sezonu sil" onClick={() => setSil(z)}><I n="trash" s={14} /></button>}
+          </div>
+        ))}
+        <div className="etk" style={{ fontSize: 12.5, marginTop: 8 }}>Geçmiş sezonun kadrosunu, galerisini ve bilgilerini sezonu açıp oradan eklersin. Eklenen geçmiş sezon doğrudan arşivde durur.</div>
       </div>
       {onay && <SezonKapat kapat={() => setOnay(false)} />}
+      {yeni && <SezonFormu kapat={() => setYeni(false)} />}
+      {duzelt && <SezonYilDuzelt kapat={() => setDuzelt(false)} />}
+      {sil && <SezonSil z={sil} kapat={() => setSil(null)} />}
     </div>
+  )
+}
+
+// Aktif sezonun yılı yanlış girildiyse düzeltilir: kimlik ve ad değişir, sezona bağlı kayıtlar (galeri, dosyalar, ayrılanlar) yeni kimliğe taşınır
+function SezonYilDuzelt({ kapat }: { kapat: () => void }) {
+  const s = useS()
+  const z = aktifSezon(s.veri)
+  const [y, setY] = useState(sezonBasYil(z.id))
+  const k = sezonKimlik(y)
+  const dolu = k.id !== z.id && s.veri.sezonlar.some((x) => x.id === k.id)
+  const kaydet = () => {
+    if (k.id === z.id) return kapat()
+    if (dolu) return
+    const tas = (id?: string) => (id === z.id ? k.id : id)
+    s.guncelle((v) => ({
+      ...v,
+      sezonlar: v.sezonlar.some((x) => x.id === z.id) ? v.sezonlar.map((x) => (x.id === z.id ? { ...x, id: k.id, ad: k.ad } : x)) : [...v.sezonlar, { ...z, id: k.id, ad: k.ad }],
+      galeri: v.galeri.map((g) => (g.sezon === z.id ? { ...g, sezon: k.id } : g)),
+      dosyalar: v.dosyalar.map((f) => (f.sezon === z.id ? { ...f, sezon: k.id } : f)),
+      uyeler: v.uyeler.map((u) => (u.ayrildi === z.id ? { ...u, ayrildi: tas(u.ayrildi) } : u)),
+    }))
+    s.kaydet('sezon', 'Aktif sezonun yılını düzeltti', `${z.ad} → ${k.ad}`); s.tost(`Aktif sezon artık ${k.ad}`); kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={420}>
+      <h2>Sezon yılını düzelt</h2>
+      <div className="etk" style={{ margin: '4px 0 12px' }}>Kurulumda yanlış sezon seçildiyse buradan düzelt. Veriler silinmez, sadece sezonun adı değişir.</div>
+      <div className="form-satir"><label>Mevcut sezon</label><Secici<number> genislik="100%" deger={y} degis={setY} secenekler={Array.from({ length: 8 }, (_, i) => sezonYili() + 1 - i).map((x) => ({ id: x, ad: sezonKimlik(x).ad }))} />
+        {dolu && <div className="etk" style={{ color: '#D93838', marginTop: 4 }}>{k.ad} arşivde zaten var. Önce onu sil ya da başka yıl seç.</div>}</div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={dolu} onClick={kaydet}><I n="check" s={14} /> Kaydet</button></div>
+    </Pencere>
+  )
+}
+
+// Arşivdeki bir sezonu tamamen siler (sezon kaydı ve galerisi). Dosya Arşivi'nde o sezona ait dosya varsa önce onlar kaldırılmalı.
+function SezonSil({ z, kapat }: { z: Sezon; kapat: () => void }) {
+  const s = useS()
+  const [onay, setOnay] = useState(false)
+  const dosya = s.veri.dosyalar.filter((f) => f.sezon === z.id).length
+  const foto = s.veri.galeri.filter((g) => g.sezon === z.id).length
+  const sil = () => {
+    s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.filter((x) => x.id !== z.id), galeri: v.galeri.filter((g) => g.sezon !== z.id) }))
+    s.kaydet('sezon', `${z.ad} sezonunu sildi`, [z.kadro?.length && `${z.kadro.length} kişilik kadro`, foto && `${foto} fotoğraf`].filter(Boolean).join(' · ') || undefined)
+    s.tost(`${z.ad} sezonu silindi`); kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={440}>
+      <h2>{z.ad} sezonunu sil</h2>
+      {dosya > 0 ? <>
+        <div className="etk" style={{ margin: '6px 0 14px' }}>Dosya Arşivi'nde bu sezona ait {dosya} dosya var. Sezonu silmeden önce onları sil ya da başka sezona taşı.</div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={kapat}>Tamam</button></div>
+      </> : <>
+        <div className="etk" style={{ margin: '6px 0 12px' }}>Sezonun bilgileri, kadrosu{foto ? ` ve ${foto} galeri fotoğrafı` : ''} kalıcı olarak silinir. Bu işlem geri alınamaz.</div>
+        <label className="sk-onay"><input type="checkbox" checked={onay} onChange={(e) => setOnay(e.target.checked)} /> {z.ad} sezonunun kalıcı olarak silineceğini anladım</label>
+        <div className="sk-alt"><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn kirmizi" disabled={!onay} onClick={sil}><I n="trash" s={14} /> Sil</button></div>
+      </>}
+    </Pencere>
   )
 }

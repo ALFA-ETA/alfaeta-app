@@ -22,7 +22,7 @@ function kucult(f: File): Promise<string> {
 }
 
 // Geçmiş sezon ekleme / düzenleme (sadece takım kaptanı). Kapak ve fotoğraflar o sezonun galerisine eklenir.
-function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
+export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const s = useS()
   const simdi = Number(aktifSezon(s.veri).id.slice(0, 4))
   const [yil, setYil] = useState(() => z ? Number(z.id.slice(0, 4)) : Array.from({ length: 12 }, (_, i) => simdi - 1 - i).find((y) => !s.veri.sezonlar.some((x) => x.id === `${y}-${String(y + 1).slice(2)}`)) ?? simdi - 1)
