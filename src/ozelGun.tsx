@@ -23,7 +23,7 @@ function diniBayram(t: Date): Gun | null {
   const p = Object.fromEntries(hicri.formatToParts(t).map((x) => [x.type, x.value]))
   const ay = Number(p.month), gun = Number(p.day)
   if (ay === 10 && gun >= 1 && gun <= 3) return { tur: 'bayram', resim: 'ramazan', yazi: `Ramazan Bayramımız mübarek olsun${gun > 1 ? ` (bayramın ${gun}. günü)` : ''}` }
-  if (ay === 12 && gun >= 10 && gun <= 13) return { tur: 'bayram', resim: 'ramazan', yazi: `Kurban Bayramımız mübarek olsun${gun > 10 ? ` (bayramın ${gun - 9}. günü)` : ''}` }
+  if (ay === 12 && gun >= 10 && gun <= 13) return { tur: 'bayram', resim: 'kurban', yazi: `Kurban Bayramımız mübarek olsun${gun > 10 ? ` (bayramın ${gun - 9}. günü)` : ''}` }
   return null
 }
 export function bugunOzel(t = new Date()): Gun | null { return OZEL_GUNLER.find((g) => g.ay === t.getMonth() + 1 && g.gun === t.getDate()) ?? diniBayram(t) }
