@@ -506,7 +506,13 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .giris-ekran .btn:hover { filter: none; background: #2a2d33; }
 .giris-ekran .alan:focus { border-color: #17191d; box-shadow: 0 0 0 3px rgba(23, 25, 29, .12); }
 .giris-hata { color: #c62a2a; }
-.giris-tema { position: absolute; top: 28px; right: 28px; }
+.giris-tema { position: absolute; top: 32px; right: 34px; display: flex; padding: 3px; border-radius: 10px; background: var(--dolgu); }
+.giris-tema::before { content: ''; position: absolute; top: 3px; left: 3px; width: 34px; height: 26px; border-radius: 7px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .16); transition: transform .22s ease; }
+.giris-tema.koyu::before { transform: translateX(34px); background: #4a4e57; }
+.giris-tema button { position: relative; width: 34px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: var(--soluk); transition: color .2s; }
+.giris-tema button[aria-pressed='true'] { color: var(--yazi); }
+.giris-tema button:focus-visible { outline: 2px solid var(--soluk); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .giris-tema::before { transition: none; } }
 :root[data-tema='koyu'] .giris-ekran { --ton: #c4202e; --panel: #1c1e23; --panel2: #25282e; --dolgu: #31343b; --yazi: #eceef1; --soluk: #a0a5ae; --cizgi: #353941; --golge: 0 20px 60px rgba(0, 0, 0, .45); color-scheme: dark; background: #121418; }
 :root[data-tema='koyu'] .giris-ekran .btn { background: #c4202e; }
 :root[data-tema='koyu'] .giris-ekran .btn:hover { background: #d42a39; }

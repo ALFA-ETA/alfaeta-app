@@ -202,7 +202,10 @@ export default function Giris() {
           </div>
         </div>
         <div style={{ position: 'relative', padding: '34px 34px 26px', display: 'flex', flexDirection: 'column' }}>
-          <button type="button" className="ikon-btn giris-tema" data-ipucu={s.koyuMu ? 'Açık tema' : 'Koyu tema'} aria-label={s.koyuMu ? 'Açık tema' : 'Koyu tema'} onClick={() => s.ayarla({ tema: s.koyuMu ? 'acik' : 'koyu' })}><I n={s.koyuMu ? 'sun' : 'moon'} s={17} /></button>
+          <div className={`giris-tema ${s.koyuMu ? 'koyu' : ''}`} role="group" aria-label="Tema">
+            <button type="button" aria-label="Açık tema" aria-pressed={!s.koyuMu} onClick={() => s.ayarla({ tema: 'acik' })}><I n="sun" s={15} /></button>
+            <button type="button" aria-label="Koyu tema" aria-pressed={s.koyuMu} onClick={() => s.ayarla({ tema: 'koyu' })}><I n="moon" s={15} /></button>
+          </div>
           <h2 style={{ margin: '0 0 4px', fontSize: 22 }}>{baslik}</h2>
           {ilk && <div className="giris-adim">{['Mail', 'Kod', 'Davet', 'Şifre'].map((a, i) => <span key={a} className={i <= adimNo ? 'tamam' : ''}><i>{i < adimNo ? <I n="check" s={10} w={3} /> : i + 1}</i>{a}</span>)}</div>}
           <div className="etk" style={{ fontSize: 13, marginBottom: 16 }}>{aciklama[adim]}</div>
