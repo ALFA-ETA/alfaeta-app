@@ -1,5 +1,7 @@
 // t() ile sarılmamış arayüz metinlerinin İngilizcesi (ceviriDom.ts kullanır). Anahtar: ekranda görünen Türkçe metin (boşlukları sadeleşmiş).
+import { ROZET_EN } from './rozetEn'
 export const EN_EK: Record<string, string> = {
+  ...ROZET_EN,
   "YANKI, Alfa Eta'nın 2026 aracı. Bu ekranda pistte o gidiyor.": "YANKI is Alfa Eta's 2026 car. That's it driving on the track here.",
   "Yüksek gerilim çalışmalarına en az iki kişiyle girilir.": "High-voltage work is always done by at least two people.",
   "Çalışma bitince alet ve malzemeler yerine konur.": "When work is done, tools and materials go back in place.",

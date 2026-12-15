@@ -7,6 +7,7 @@ import { rolAdi } from './Shell'
 import { Banner, bannerTuru } from './bannerlar'
 import { rolUyesi, roller, uyeRolleri } from './roller'
 import { yeniId } from './hesap'
+import { kazanilan, RozetSerit } from './rozet'
 
 // Algılanan uygulamalar: sadece bu liste (kişi açarsa). Simge = kısaltma + ürün rengi.
 export const UYGULAMALAR: [string, string, string][] = [
@@ -104,6 +105,7 @@ export function ProfilPopover({ u: ilk, y, kanalId, kapat, tamKart }: { u: Uye; 
             </div>
           </div>
         )}
+        {kazanilan(veri, u).length > 0 && <div className="pp-kutu"><div className="pp-baslik">Rozetler</div><RozetSerit v={veri} u={u} en={7} s={28} /></div>}
         <div className="pp-kutu">
           <div className="pp-baslik">Roller</div>
           <div className="pp-roller">

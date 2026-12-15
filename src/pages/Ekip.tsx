@@ -5,6 +5,7 @@ import { sonGorulmeYazi, useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
+import { RozetBolum } from '../rozet'
 
 export default function Ekip() {
   const s = useS()
@@ -100,6 +101,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           <div className="sayi-kutu"><b>{u.katilis}</b><span className="etk">katılış</span></div>
           {kaptan ? <div className="sayi-kutu"><b>%{k.genel.yuzde}</b><span className="etk">katılım</span></div> : <div className="sayi-kutu"><b>{gorev.filter((g) => g.durum === 'bitti').length}</b><span className="etk">biten görev</span></div>}
         </div>
+        <RozetBolum v={veri} u={u} />
         {u.gecmis && u.gecmis.length > 0 && (
           <>
             <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
