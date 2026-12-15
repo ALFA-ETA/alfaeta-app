@@ -7,11 +7,11 @@ import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
-export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
 
 export interface Ayarlar {
-  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean
+  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean; pitMod?: 'atolye' | 'pist' | 'yonetim'
   bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
   uygulamaDurumu: boolean; projeGoster: boolean
 }

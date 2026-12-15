@@ -1461,3 +1461,55 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .tepe-logo .ozel-logo img { border-radius: 11px; }
 .tepe-logo .ozel-rozet.bayrak { width: 22px; right: -7px; bottom: -5px; }
 .tepe-logo .ozel-rozet.kurdele { width: 15px; right: -5px; bottom: -6px; }
+
+/* ---------- Pit Duvarı ---------- */
+.pit-mod { display: flex; gap: 2px; background: var(--dolgu); border-radius: 9px; padding: 3px; }
+.pit-mod button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 7px; color: var(--soluk); font-weight: 550; font-size: 13px; }
+.pit-mod button:hover { color: var(--yazi); }
+.pit-mod button.secili { background: var(--panel); color: var(--yazi); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.pit-serit { display: flex; gap: 22px; align-items: center; padding: 9px 26px; border-bottom: 1px solid var(--cizgi); font-size: 13px; color: var(--soluk); }
+.pit-serit span { display: inline-flex; align-items: center; gap: 6px; }
+.pit-serit b { color: inherit; font-weight: 650; }
+.pit-serit span:not(.etk) b { color: var(--yazi); }
+.pit-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; grid-auto-flow: dense; }
+.pit-panel { border: 1px solid var(--cizgi); border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; min-height: 220px; max-height: 420px; transition: border-color .15s, opacity .15s; }
+.pit-panel.genis { grid-column: span 2; }
+@media (max-width: 760px) { .pit-panel.genis { grid-column: auto; } }
+.pit-panel.hedef { border-color: var(--ton); }
+.pit-panel.tasinan { opacity: .45; }
+.pit-panel header { display: flex; align-items: center; gap: 7px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--cizgi); font-size: 13.5px; cursor: grab; user-select: none; }
+.pit-panel header .ikon-btn { width: 26px; height: 26px; opacity: 0; transition: opacity .15s; }
+.pit-panel:hover header .ikon-btn { opacity: 1; }
+.pit-govde { padding: 6px 14px 12px; overflow-y: auto; flex: 1; min-height: 0; }
+.pit-satir { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--cizgi); font-size: 13.5px; }
+.pit-satir:first-child { border-top: 0; }
+button.pit-satir, button.pit-ad { text-align: left; }
+.pit-ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pit-kutu { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--cizgi); flex-shrink: 0; }
+.pit-kutu:hover { border-color: var(--ton); background: color-mix(in srgb, var(--ton) 12%, var(--panel)); }
+.pit-onem { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
+.pit-alt { margin-top: 6px; font-size: 12.5px; color: var(--soluk); }
+.pit-alt:hover { color: var(--yazi); text-decoration: underline; }
+.pit-yuzler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pit-mesajlar { flex: 1; overflow-y: auto; min-height: 0; }
+.pit-mesaj { display: flex; gap: 8px; padding: 6px 0; font-size: 13px; line-height: 1.45; }
+.pit-tek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pit-sayilar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 8px; }
+.pit-sayilar div { display: flex; flex-direction: column; }
+.pit-sayilar b { font-size: 20px; font-weight: 650; }
+.pit-sayilar small { font-size: 12px; font-weight: 500; color: var(--soluk); }
+.pit-govde input[type=range] { accent-color: var(--ton); }
+.pit-grafik { width: 100%; height: 110px; display: block; background: var(--panel2); border-radius: 8px; }
+.pit-arac { position: relative; }
+.pit-arac img { width: 100%; display: block; }
+.pit-nokta { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 99px; background: rgba(255,255,255,.92); border: 3px solid #3E7BE0; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform .12s; }
+.pit-nokta:hover { transform: scale(1.3); }
+.pit-nokta.ariza { border-color: #d93838; }
+.pit-buyuk { margin: 6px 0 8px; }
+.pit-buyuk b { font-size: 26px; font-weight: 700; }
+.pit-cubuk { height: 6px; border-radius: 99px; background: var(--dolgu); overflow: hidden; }
+.pit-cubuk i { display: block; height: 100%; background: var(--ton); border-radius: 99px; }
+.pit-cekmece { position: fixed; top: 10px; right: 10px; bottom: 10px; width: 380px; z-index: 91; background: var(--panel); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.22); padding: 16px 18px; overflow-y: auto; animation: pitKay .18s ease-out; }
+@keyframes pitKay { from { transform: translateX(24px); opacity: 0; } }
+.pit-cek-baslik { display: flex; justify-content: space-between; font-weight: 650; font-size: 13px; margin: 14px 0 2px; }
+.pit-yok { padding: 6px 0; }
