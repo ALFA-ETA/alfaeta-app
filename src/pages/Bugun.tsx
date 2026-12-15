@@ -1,17 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, bugunStr, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
-import { duyuruGorur, etkinlikGorur, takimEnerjisi, siraliEtkinlik, yeniId } from '../hesap'
+import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
-import { Av, ekleriYukle, EkKart, I, Pil, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
+import { Av, ekleriYukle, EkKart, I, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
   const s = useS()
   const { ben, veri, t } = s
   const tr = useTarih()
-  const [bildirimAcik, setBildirimAcik] = useState(false)
+  const [bildirimAcik, setBildirimAcik] = useState(s.konum.sekme === 'bildirim')
+  useEffect(() => { if (s.konum.sekme === 'bildirim') setBildirimAcik(true) }, [s.konum.sekme])
+  const bildirimKapat = () => { setBildirimAcik(false); if (s.konum.sekme === 'bildirim') s.git({ sayfa: 'bugun' }) }
   const gorevler = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').sort((a, b) => a.son.localeCompare(b.son))
   const b = bugunStr()
   const hafta = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(7) && etkinlikGorur(e, ben!))).slice(0, 5)
@@ -39,16 +41,16 @@ export default function Bugun() {
     <>
       <Ust baslik={t('Bugün')} alt={tr.uzun(b)}>
         <div className="sag" style={{ position: 'relative' }}>
-          <button className={`ikon-btn ${bildirimAcik ? 'secili' : ''}`} onClick={() => setBildirimAcik(!bildirimAcik)} data-ipucu={bildirimAcik ? undefined : t('Bildirimler')}>
+          <button className={`ikon-btn ${bildirimAcik ? 'secili' : ''}`} onClick={() => bildirimAcik ? bildirimKapat() : setBildirimAcik(true)} data-ipucu={bildirimAcik ? undefined : t('Bildirimler')}>
             <I n="bell" s={19} />{bildirimler.length > 0 && <span className="zil-sayi">{bildirimler.length}</span>}
           </button>
           {bildirimAcik && (
             <>
-              <div style={{ position: 'fixed', inset: 0, zIndex: 80 }} onClick={() => setBildirimAcik(false)} />
+              <div style={{ position: 'fixed', inset: 0, zIndex: 80 }} onClick={bildirimKapat} />
               <div className="acilir bildirim-pop">
                 <div className="arac-baslik"><I n="bell" s={14} /> {t('Bildirimler')}{bildirimler.length > 0 && <span className="etk" style={{ marginLeft: 'auto', fontWeight: 500 }}>{bildirimler.length} okunmamış</span>}</div>
                 {bildirimler.map((x) => (
-                  <div key={x.id} className="bildirim" onClick={() => { okundu([x.id]); x.git(); setBildirimAcik(false) }}>
+                  <div key={x.id} className="bildirim" onClick={() => { okundu([x.id]); setBildirimAcik(false); x.git() }}>
                     <span className="bl-av">{x.u ? <Av u={x.u} s={36} /> : <span className="bot-av av" style={{ width: 36, height: 36 }}><img src="/logo-k.png" alt="" /></span>}<span className="bl-ik"><I n={x.ik} s={10} w={2.4} /></span></span>
                     <div style={{ minWidth: 0, flex: 1 }}><div className="bl-baslik">{x.baslik}</div><div className="etk bl-alt">{x.alt}</div><div className="etk" style={{ fontSize: 11 }}>{tr.goreli(x.zaman.slice(0, 10))}{x.zaman.slice(11, 16) !== '00:00' ? ` ${x.zaman.slice(11, 16)}` : ''}</div></div>
                     <button className="bl-tik" data-ipucu="Okundu" onClick={(e) => { e.stopPropagation(); okundu([x.id]) }}><I n="check" s={15} /></button>
@@ -63,9 +65,9 @@ export default function Bugun() {
       </Ust>
       <div className="icerik">
         <OzelGunSerit />
-        <PitDuvari />
-        <div className="izgara" style={{ gridTemplateColumns: '1.35fr 1fr' }}>
-          <div className="izgara">
+        <div className="bugun-grid">
+          <PitDuvari />
+          <div className="bugun-sol">
             <div className="blok">
               <h3>{t('Sana verilen görevler')} <button className="a" onClick={() => s.git({ sayfa: 'gorevler' })}>{t('Tümü')}</button></h3>
               {gorevler.length === 0 && <div className="bos">Bekleyen görevin yok.</div>}
@@ -81,8 +83,8 @@ export default function Bugun() {
             </div>
             <RaporFormu />
           </div>
-          <div className="izgara">
-            <div className="blok" data-tur="takvim-ozet">
+          <div className="bugun-sag">
+            <div className="blok bugun-hafta" data-tur="takvim-ozet">
               <h3>{t('Bu hafta')} <button className="a" onClick={() => s.git({ sayfa: 'takvim' })}>{t('Takvim')}</button></h3>
               {hafta.map((e) => (
                 <button key={e.id} className="gun" style={{ width: '100%', textAlign: 'left' }} onClick={() => s.git({ sayfa: 'takvim', sekme: e.id })}>
@@ -93,7 +95,7 @@ export default function Bugun() {
               ))}
             </div>
             {sonDuyuru && (
-              <button className="blok" style={{ textAlign: 'left' }} onClick={() => s.git({ sayfa: 'kanal', kanal: 'duyurular' })}>
+              <button className="blok bugun-duyuru" style={{ textAlign: 'left' }} onClick={() => s.git({ sayfa: 'kanal', kanal: 'duyurular' })}>
                 <h3>{t('Son duyuru')}</h3>
                 <div style={{ display: 'flex', gap: 10 }}><Av u={s.uye(sonDuyuru.yazar)} s={30} /><div><b>{s.uye(sonDuyuru.yazar)?.ad}</b> <span className="etk">{tr.goreli(sonDuyuru.zaman)}</span><div style={{ fontWeight: 600, marginTop: 2 }}>{sonDuyuru.baslik}</div><div className="etk" style={{ fontSize: 13 }}>{sonDuyuru.metin}</div></div></div>
               </button>
@@ -153,8 +155,6 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
 function PitDuvari() {
   const { veri, ana, katmanAc } = useS()
   const kalan = (t: string) => Math.ceil((new Date(t + 'T00:00').getTime() - new Date(bugunStr() + 'T00:00').getTime()) / 864e5)
-  const en = takimEnerjisi(veri)
-  const enerji = en.toplam
   const sezon = aktifSezon(veri)
   const teslimler = [...sezonTeslimleri(sezon)].sort((x, y) => x.tarih.localeCompare(y.tarih))
   const yarisT = teslimler.find((x) => x.yaris) ?? teslimler[teslimler.length - 1]
@@ -163,17 +163,12 @@ function PitDuvari() {
   const ay = yarisT ? new Date(yarisT.tarih + 'T00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : ''
   return (
     <div className="pit">
-      <div className="blok">
-        <div className="pit-etiket"><I n="battery" s={15} /> Takım enerjisi</div>
-        <Pil yuzde={enerji} genislik={190} />
-        <div className="enerji-parca">{en.parcalar.map((p) => <span key={p.ad} data-ipucu={p.veriYok ? `${p.ad}: henüz veri yok, enerjiye katılmıyor` : `${p.ad}: %${p.yuzde} · enerjiye katkısı ${Math.round(p.yuzde * p.agirlik)} puan (ağırlık %${Math.round(p.agirlik * 100)})`} style={p.veriYok ? { opacity: 0.5 } : undefined}><i style={{ background: p.renk }} />{p.ad} <b>{p.veriYok ? '—' : `%${p.yuzde}`}</b></span>)}</div>
-      </div>
-      <div className="blok">
+      <div className="blok pit-yaris">
         <div className="pit-etiket"><I n="flag" s={15} /> Yarış haftasına</div>
         <div><span className="pit-sayi">{yaris}</span> <span style={{ fontWeight: 650 }}>gün</span></div>
         <div className="etk" style={{ fontSize: 12 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
       </div>
-      <div className="blok">
+      <div className="blok pit-teslim">
         <div className="pit-etiket"><I n="calendar" s={15} /> Teslim tarihleri{ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Teslim tarihlerini düzenle" onClick={() => katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /></button>}</div>
         <div>{sonraki.map((x) => <div key={x.id} className="teslim"><i style={{ background: x.renk }} />{x.ad}<b>{kalan(x.tarih)} gün</b></div>)}</div>
         <div className="etk" style={{ fontSize: 11.5 }}>{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>

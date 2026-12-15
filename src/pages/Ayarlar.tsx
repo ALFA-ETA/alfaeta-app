@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from '../data/demo'
 import { hexHsl, hslHex, TAKIM_TON, useS, type Ayarlar } from '../store'
-import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { Anahtar, Av, BirimRozet, DepoImg, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
@@ -42,6 +42,27 @@ function Profil() {
   const s = useS()
   const { ben, t } = s
   const [bio, setBio] = useState(ben!.bio ?? '')
+  const bannerSec = (f?: File) => {
+    if (!f) return
+    const r = new FileReader()
+    r.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = 1200; c.height = 390 // profil kartının oranı; 2x ekrana yeter, depoda az yer tutar
+        const o = Math.max(c.width / img.width, c.height / img.height), w = img.width * o, h = img.height * o
+        const x = c.getContext('2d')!
+        x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height) // saydam görseller JPEG'de bozulmasın
+        x.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
+        void resimYukle(c.toDataURL('image/jpeg', 0.82), 'profil-banner', `profil/${ben!.id}`).then((ref) => {
+          s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben!.id ? { ...u, banner: ref } : u) }))
+          s.tost('Profil bannerı güncellendi')
+        }).catch((e) => s.tost(e instanceof Error ? e.message : String(e)))
+      }
+      img.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
+      img.src = String(r.result)
+    }
+    r.readAsDataURL(f)
+  }
   const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
   const foto = (f?: File) => {
     if (!f) return
@@ -74,6 +95,11 @@ function Profil() {
           <div className="etiket-satir">{ben!.birim !== 'genel' && <BirimRozet b={ben!.birim} />}<KidemRozet u={ben!} /></div>
           {ben!.foto && <button className="etk" style={{ marginTop: 6 }} onClick={() => guncelle({ foto: undefined })}>Fotoğrafı kaldır</button>}
         </div>
+      </div>
+      <div className="gorunum-banner">
+        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. Görsel otomatik kırpılır.</div></div>
+        <div className="gorunum-banner-onizleme">{ben?.banner ? <DepoImg src={ben.banner} alt="Profil bannerı" /> : <Banner tur={bannerTuru(ben!)} yukseklik={88} />}</div>
+        <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { bannerSec(e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
       </div>
       <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Takımda ne yapıyorsun, neyle ilgileniyorsun?" /></div>
       <div className="form-satir"><label>Okuduğun bölüm</label>
@@ -217,7 +243,7 @@ function Hesap() {
     <>
       <h2>{t('Hesabım')}</h2>
       <div className="hesap-kart">
-        <Banner tur={bannerTuru(u)} yukseklik={92} />
+        <Banner tur={bannerTuru(u)} yukseklik={92} ozel={u.banner} />
         <div className="hk-ust"><Av u={u} s={72} durum kenar="var(--panel2)" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 750 }}>{u.ad}</div><div className="etk">{rolAdi(u)}</div></div></div>
         <div className="hk-govde">
           <HesapSatir ad="Ad Soyad" deger={u.ad}><button className="btn ince kucuk" onClick={() => setPencere('ad')}>Düzenle</button></HesapSatir>

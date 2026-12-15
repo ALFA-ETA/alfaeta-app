@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useS } from '../store'
-import { bugunStr, type Uye } from '../data/demo'
+import { bugunStr, DEMO, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { I } from '../ui'
 import { ONLINE, sb } from '../online'
@@ -234,6 +234,10 @@ export default function Giris() {
             {ilk && <>Hesabın var mı? <button className="giris-link" onClick={() => git('giris')}>Giriş yap</button></>}
             {unut && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
           </div>
+          {DEMO && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => {
+            if (!s.veri.uyeler.some((u) => u.id === 'enes')) return s.tost('Demo hesabı bulunamadı. Örnek veriyi yeniden yükle.')
+            s.girisYap('enes')
+          }}><I n="arrow-right" s={15} /> Demo olarak gir</button>}
         </div>
       </div>
     </div>

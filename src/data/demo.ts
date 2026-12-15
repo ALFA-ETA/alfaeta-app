@@ -10,7 +10,7 @@ export type Durum = 'on' | 'idle' | 'dnd' | 'off'
 export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
-  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
+  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
 }
 export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }

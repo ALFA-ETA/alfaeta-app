@@ -1,12 +1,11 @@
 // Üye listesindeki açılır profil kartı, durum seçici ve etkinlik (uygulama) simgeleri
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Uye } from './data/demo'
-import { sonGorulmeYazi, useS } from './store'
-import { Av, DURUM, DurumIkon, I } from './ui'
+import { useS } from './store'
+import { Av, DurumIkon, I } from './ui'
 import { rolAdi } from './Shell'
 import { Banner, bannerTuru } from './bannerlar'
 import { rolUyesi, roller, uyeRolleri } from './roller'
-import { yeniId } from './hesap'
 import { kazanilan, RozetSerit } from './rozet'
 
 // Algılanan uygulamalar: sadece bu liste (kişi açarsa). Simge = kısaltma + ürün rengi.
@@ -50,13 +49,12 @@ export const etkinlikFiltre = (u: Uye, benId: string | undefined, ayar: { uygula
   u.id !== benId ? u : !ayar.uygulamaDurumu ? { ...u, uygulama: undefined, proje: undefined } : ayar.projeGoster ? u : { ...u, proje: undefined }
 
 /** Kanal üye listesinde kişiye tıklayınca listenin solunda açılan kart */
-export function ProfilPopover({ u: ilk, y, kanalId, kapat, tamKart }: { u: Uye; y: number; kanalId: string; kapat: () => void; tamKart: (u: Uye) => void }) {
+export function ProfilPopover({ u: ilk, y, kapat, tamKart }: { u: Uye; y: number; kapat: () => void; tamKart: (u: Uye) => void }) {
   const s = useS()
   const { veri, ana, ben } = s
   const u = etkinlikFiltre(veri.uyeler.find((x) => x.id === ilk.id) ?? ilk, ben?.id, s.ayar)
   const ref = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(y)
-  const [mesaj, setMesaj] = useState('')
   const [rolEkle, setRolEkle] = useState(false)
   useLayoutEffect(() => {
     const h = ref.current?.offsetHeight ?? 0
@@ -70,27 +68,21 @@ export function ProfilPopover({ u: ilk, y, kanalId, kapat, tamKart }: { u: Uye; 
   }, [kapat])
   const benim = u.id === ben?.id
   const rl = uyeRolleri(u)
+  const rozetVar = kazanilan(veri, u).length > 0
   const ozelRoller = roller().filter((r) => !r.oto)
   const rolDegis = (id: string, ekle: boolean) => {
     const r = roller().find((x) => x.id === id)!
     s.guncelle((v) => ({ ...v, roller: roller().map((x) => (x.id === id ? { ...x, uyeler: ekle ? [...(x.uyeler ?? []), u.id] : (x.uyeler ?? []).filter((y) => y !== u.id) } : x)) }))
     s.kaydet('rol', `${u.ad} kişisine ${r.ad} rolünü ${ekle ? 'verdi' : 'aldı'}`.replace('rolünü aldı', 'rolünü geri aldı'))
   }
-  const gonder = () => {
-    if (!mesaj.trim()) return
-    const d = new Date(); const z = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-    s.guncelle((v) => ({ ...v, mesajlar: [...v.mesajlar, { id: yeniId('m'), kanal: kanalId, yazar: ben!.id, zaman: z, metin: `@${u.ad} ${mesaj.trim()}` }] }))
-    setMesaj(''); kapat(); s.tost(`${u.ad.split(' ')[0]} etiketlenerek kanala yazıldı`)
-  }
   return (
     <div ref={ref} className="profil-pop" style={{ top }}>
-      <Banner tur={bannerTuru(u)} yukseklik={104} />
+      <Banner tur={bannerTuru(u)} yukseklik={104} ozel={u.banner} />
       <button className="pp-av" title="Profil kartını aç" onClick={() => { kapat(); tamKart(u) }}><Av u={u} s={84} durum kenar="var(--panel)" /></button>
       <div className="pp-govde">
         <div className="pp-ad">{u.ad}</div>
-        <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}{u.etiketler.length > 0 && u.rol !== 'uye' ? ` · ${u.etiketler.join(', ')}` : u.etiketler.length > 1 ? `, ${u.etiketler.slice(1).join(', ')}` : ''}</div>
+        {rozetVar && <div className="pp-kimlik-rozetleri"><RozetSerit v={veri} u={u} en={7} s={28} /></div>}
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={13} />{u.okul.bolum}</div>}
-        <div className="pp-durum"><DurumIkon d={u.durum} s={9} kenar="var(--panel)" />{DURUM[u.durum][0]}{u.durum !== 'on' && u.sonGorulme !== 'şimdi' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}</div>
         {u.bio && <div style={{ marginTop: 10, lineHeight: 1.45 }}>{u.bio}</div>}
         {u.uygulama && u.durum !== 'off' && (
           <div className="pp-kutu">
@@ -105,35 +97,24 @@ export function ProfilPopover({ u: ilk, y, kanalId, kapat, tamKart }: { u: Uye; 
             </div>
           </div>
         )}
-        {kazanilan(veri, u).length > 0 && <div className="pp-kutu"><div className="pp-baslik">Rozetler</div><RozetSerit v={veri} u={u} en={7} s={28} /></div>}
-        <div className="pp-kutu">
-          <div className="pp-baslik">Roller</div>
-          <div className="pp-roller">
-            {rl.map((r) => (
-              <span key={r.id} className="pp-rol">
-                {ana && !r.oto ? <button className="pp-rol-x" style={{ background: r.renk }} title="Rolü kaldır" onClick={() => rolDegis(r.id, false)}><I n="x" s={9} w={3} /></button> : r.emoji ? <span style={{ fontSize: 12 }}>{r.emoji}</span> : <i style={{ background: r.renk }} />}
-                {r.ad}
-              </span>
-            ))}
-            {ana && <button className="pp-rol ekle" title="Rol ekle" onClick={() => setRolEkle(!rolEkle)}><I n="plus" s={12} /></button>}
-          </div>
-          {rolEkle && (
-            <div className="pp-rol-liste">
-              {ozelRoller.filter((r) => !rolUyesi(r, u)).map((r) => <button key={r.id} className="oge" onClick={() => { rolDegis(r.id, true); setRolEkle(false) }}>{r.emoji ? <span>{r.emoji}</span> : <i style={{ width: 10, height: 10, borderRadius: 10, background: r.renk }} />}{r.ad}</button>)}
-              {ozelRoller.every((r) => rolUyesi(r, u)) && <div className="etk" style={{ padding: 8 }}>Eklenecek rol yok. Sezon ayarları &gt; Roller'den yeni rol oluştur.</div>}
-              <div className="etk" style={{ padding: '6px 8px 2px', fontSize: 11.5 }}>Birim ve kaptanlık rolleri otomatiktir, "Rolü düzenle"den değişir.</div>
-            </div>
-          )}
+        <div className="pp-roller">
+          {rl.map((r) => (
+            <span key={r.id} className="pp-rol">
+              {ana && !r.oto ? <button className="pp-rol-x" style={{ background: r.renk }} title="Rolü kaldır" onClick={() => rolDegis(r.id, false)}><I n="x" s={9} w={3} /></button> : r.emoji ? <span style={{ fontSize: 12 }}>{r.emoji}</span> : <i style={{ background: r.renk }} />}
+              {r.ad}
+            </span>
+          ))}
+          {ana && <button className="pp-rol ekle" title="Rol ekle" onClick={() => setRolEkle(!rolEkle)}><I n="plus" s={12} /></button>}
         </div>
+        {rolEkle && (
+          <div className="pp-rol-liste">
+            {ozelRoller.filter((r) => !rolUyesi(r, u)).map((r) => <button key={r.id} className="oge" onClick={() => { rolDegis(r.id, true); setRolEkle(false) }}>{r.emoji ? <span>{r.emoji}</span> : <i style={{ width: 10, height: 10, borderRadius: 10, background: r.renk }} />}{r.ad}</button>)}
+            {ozelRoller.every((r) => rolUyesi(r, u)) && <div className="etk" style={{ padding: 8 }}>Eklenecek rol yok. Sezon ayarları &gt; Roller'den yeni rol oluştur.</div>}
+          </div>
+        )}
         {benim && <div style={{ display: 'flex', marginTop: 12 }}>
           <button className="btn ince kucuk" style={{ flex: 1 }} onClick={() => { kapat(); s.katmanAc('ayarlar') }}><I n="pencil" s={13} /> Profili düzenle</button>
         </div>}
-        {!benim && (
-          <div className="pp-mesaj">
-            <input value={mesaj} onChange={(e) => setMesaj(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') gonder() }} placeholder={`@${u.ad.split(' ')[0]} etiketleyerek yaz…`} />
-            <button onClick={gonder} disabled={!mesaj.trim()}><I n="send" s={14} /></button>
-          </div>
-        )}
       </div>
     </div>
   )
@@ -159,7 +140,7 @@ export function DurumMenu({ kapat }: { kapat: () => void }) {
   return (
     <div ref={ref} className="durum-menu">
       <div className="dm-ust">
-        <Banner tur={bannerTuru(ben)} yukseklik={64} />
+        <Banner tur={bannerTuru(ben)} yukseklik={64} ozel={ben.banner} />
         <div style={{ padding: '0 14px', marginTop: -26, display: 'flex', alignItems: 'flex-end', gap: 10 }}>
           <span style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={ben} s={52} durum kenar="var(--panel)" /></span>
         </div>

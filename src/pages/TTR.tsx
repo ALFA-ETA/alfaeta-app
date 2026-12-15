@@ -23,6 +23,7 @@ export default function TTR() {
   const [yukleniyor, setYukleniyor] = useState(false)
   const [sec, setSec] = useState<string | null>(s.konum.sayfa === 'ttr' ? s.konum.sekme ?? null : null)
   const [filtre, setFiltre] = useState<'hepsi' | 'benim'>('hepsi')
+  const [birimFiltre, setBirimFiltre] = useState<'hepsi' | BirimId>('hepsi')
   const [not, setNot] = useState('')
   const ben = s.ben!
   // Bölümü sadece takım kaptanı ya da o birimin kaptanı yönetir; kişi kendi yazdığı bölümü onaylayamaz
@@ -40,6 +41,7 @@ export default function TTR() {
     return { bi, p, y: p ? l.reduce((a, b) => a + b.puan * ORAN[b.durum], 0) / p : 0 }
   })
   const liste = bolumler.filter((b) => filtre === 'hepsi' || b.sorumlu.includes(ben.id))
+  const gorunenListe = liste.filter((b) => birimFiltre === 'hepsi' || b.birim === birimFiltre)
   const b = bolumler.find((x) => x.id === sec)
   const sorumluYap = (id: string, l: string[]) => {
     setBolumler((x) => x.map((y) => (y.id === id ? { ...y, sorumlu: l } : y)))
@@ -81,9 +83,10 @@ export default function TTR() {
           <div className="blok ttr-ozet">
             <div className="ttr-halka" style={{ background: `conic-gradient(var(--ton) ${ilerleme * 360}deg, var(--dolgu) 0)` }}><div><b>%{Math.round(ilerleme * 100)}</b><span className="etk">puana göre</span></div></div>
             <div style={{ display: 'grid', gap: 6 }}>
-              <div><b style={{ fontSize: 22 }}>{kalanGun} gün</b> <span className="etk">teslime kaldı · {tarihY(TESLIM)}</span></div>
-              <div className="etk">{bolumler.filter((x) => x.durum === 'bitti').length}/{bolumler.length} bölüm bitti · {sayfa}/200 sayfa · {sekil} şekil</div>
+              <div><b style={{ fontSize: 22 }}>{kalanGun} gün</b> <span className="etk">son teslim tarihine · {tarihY(TESLIM)}</span></div>
+              <div className="etk">{bolumler.filter((x) => x.durum === 'bitti').length}/{bolumler.length} bölüm onaylandı · toplam {sayfa} sayfa, {sekil} şekil</div>
               <div className="ttr-cubuk ince"><i style={{ width: `${(sayfa / 200) * 100}%` }} /></div>
+              <div className="etk" style={{ fontSize: 11 }}>Sayfa sınırı: 200</div>
             </div>
           </div>
           <div className="blok">
@@ -93,23 +96,28 @@ export default function TTR() {
             ))}
           </div>
           <div className="blok">
-            <h3>Şartname kontrolü</h3>
-            {KURALLAR.map(([k, f]) => { const r = f({ sayfa, sekil }); return <div key={k} className="ttr-kural"><I n={r === true ? 'circle-check' : 'circle'} s={14} />{k}</div> })}
-            <div className="etk" style={{ fontSize: 11.5, marginTop: 4 }}>Sayfa sınırı yüklenen dosyalardan otomatik kontrol edilir, diğerleri son okumada kaptan işaretler.</div>
-            <div className="ttr-uyari"><I n="alert" s={13} /> Yapay zekâyla yazılmış metin diskalifiye sebebi. Her bölümü sorumlusu kendisi yazar.</div>
+            <details className="ttr-sartname">
+              <summary><b>Şartname ve yazım kuralları</b><span className="etk">Kontrol listesi</span></summary>
+              <div className="ttr-sartname-icerik">
+                {KURALLAR.map(([k, f]) => { const r = f({ sayfa, sekil }); return <div key={k} className="ttr-kural"><I n={r === true ? 'circle-check' : 'circle'} s={14} />{k}</div> })}
+                <div className="etk" style={{ fontSize: 11.5, marginTop: 4 }}>Sayfa sınırı yüklenen dosyalardan otomatik kontrol edilir, diğerleri son okumada kaptan işaretler.</div>
+                <div className="ttr-uyari"><I n="alert" s={13} /> Yapay zekâyla yazılmış metin diskalifiye sebebi. Her bölümü sorumlusu kendisi yazar.</div>
+              </div>
+            </details>
           </div>
         </div>
 
         <div className="blok" style={{ padding: 0, marginTop: 14 }}>
+          <div className="ttr-liste-bas"><div><h3 style={{ margin: 0 }}>Rapor bölümleri</h3><span className="etk">Detay ve dosyalar için bir bölüm seç</span></div><div className="ttr-liste-arac"><span className="etk">{gorunenListe.length} bölüm</span><Secici<'hepsi' | BirimId> kucuk genislik={190} yer="Tüm birimler" deger={birimFiltre} degis={(v) => { setBirimFiltre(v); setSec(null) }} secenekler={[{ id: 'hepsi', ad: 'Tüm birimler' }, ...(['genel', 'elektronik', 'mekanik', 'kompozit'] as BirimId[]).map((bi) => ({ id: bi, ad: birim(bi).ad }))]} /></div></div>
           <div className="ttr-satir ttr-bas etk"><span>Bölüm</span><span>Puan</span><span>Sorumlu</span><span>Son sürüm</span><span>Durum</span></div>
-          {liste.map((x) => {
+          {gorunenListe.map((x) => {
             const o = son(x)
             return (
-              <button key={x.id} className={`ttr-satir ${sec === x.id ? 'secili' : ''}`} onClick={() => setSec(sec === x.id ? null : x.id)}>
-                <span><i className="ttr-nokta" style={{ background: birim(x.birim).renk }} /><b>{x.ad}</b></span>
+              <button key={x.id} className={`ttr-satir ${sec === x.id ? 'secili' : ''}`} onClick={() => setSec(x.id)}>
+                <span className="ttr-bolum-ad"><i className="ttr-nokta" style={{ background: birim(x.birim).renk }} /><span><b>{x.ad}</b><small>{birim(x.birim).kisa} · son gün {tarihY(x.son)}</small></span></span>
                 <span className="mono">{x.puan}</span>
-                <span className="ttr-kisiler">{x.sorumlu.map((id) => <Av key={id} u={s.uye(id)} s={22} />)}<span className="etk">{x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ')}</span></span>
-                <span className="etk">{o ? `v${o.no} · ${o.sayfa} s · ${o.kelime.toLocaleString('tr')} kelime` : 'Dosya yok'}</span>
+                <span className="ttr-kisiler">{x.sorumlu.map((id) => <Av key={id} u={s.uye(id)} s={22} />)}<span className="etk">{x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'Atanmadı'}</span></span>
+                <span className="etk">{o ? `v${o.no} · ${o.sayfa} s · ${o.kelime.toLocaleString('tr')} kelime` : 'Henüz dosya yok'}</span>
                 <span><Rozet d={x.durum} /></span>
               </button>
             )

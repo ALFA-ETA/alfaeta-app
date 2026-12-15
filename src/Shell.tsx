@@ -137,7 +137,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   type MOge = [SayfaId, string, string, number?, boolean?]
   // Kenar çubuğu grupları: başlık '' = başlıksız (Bugün). Başlıklar katlanabilir.
   const gruplar: [string, MOge[]][] = aktif
-    ? [['', [['bugun', 'sun', 'Bugün'], ['pit', 'gauge', 'Pit Duvarı']]],
+    ? [['', [['bugun', 'sun', 'Bugün']]],
       ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
       ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
       ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
@@ -189,7 +189,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı izleme` : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
-      <button className="ara-btn" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
+      <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
       {!aktif && (
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
@@ -207,10 +207,13 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         ))}
         {aktif && (
           <>
+            <div className="bolum">Takım bilgisi</div>
+            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'duyurular' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'duyurular' })} data-tur="duyurular"><I n="megaphone" s={16} />Duyurular{okunmamis('duyurular') && !sessizMi(kt.tercih('duyurular')) && <i className="oge-nokta" title="Okunmamış duyuru var" />}</button>
+            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'kurallar' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'kurallar' })} data-tur="kurallar"><I n="scroll-text" s={16} />Takım kuralları{okunmamis('kurallar') && <i className="oge-nokta" title="Kuralları henüz okumadın" />}</button>
             <div className="bolum">{t('Kanallar')}{s.ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 22, height: 22 }} title="Kanal ekle" onClick={() => setKanalEkle(true)}><I n="plus" s={14} /></button>}</div>
-            <div data-tur="kanallar">
-              {[...kanalListesi(veri)].filter((k) => s.kanalGorunur(k.id)).sort((a, b) => (kt.sabit.includes(b.id) ? 1 : 0) - (kt.sabit.includes(a.id) ? 1 : 0)).map((k) => {
-                const sessiz = sessizMi(kt.tercih(k.id)) || (s.ayar.pitMod === 'pist' && k.id === 'genel')
+            <div data-tur="sohbet">
+              {[...kanalListesi(veri)].filter((k) => k.tur === 'sohbet' && s.kanalGorunur(k.id)).sort((a, b) => (kt.sabit.includes(b.id) ? 1 : 0) - (kt.sabit.includes(a.id) ? 1 : 0)).map((k) => {
+                const sessiz = sessizMi(kt.tercih(k.id))
                 const yeni = okunmamis(k.id) && !sessiz
                 const sec = konum.sayfa === 'kanal' && konum.kanal === k.id
                 return (
@@ -280,7 +283,7 @@ function AraPenceresi() {
   const [q, setQ] = useState('')
   const sonuc = useMemo(() => {
     const k = q.trim().toLocaleLowerCase('tr')
-    const sayfalar: [SayfaId, string, string][] = [['bugun', 'sun', 'Bugün'], ['pit', 'gauge', 'Pit Duvarı'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+    const sayfalar: [SayfaId, string, string][] = [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))

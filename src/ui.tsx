@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { depoOnbellek, depoRef, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
 import { birim, sezonYili, type BirimId, type Ek, type Uye } from './data/demo'
@@ -188,17 +188,39 @@ export function Secici<T extends string | number>({ deger, degis, secenekler, ar
   const [acik, setAcik] = useState(false)
   const [q, setQ] = useState('')
   const [imlec, setImlec] = useState(0)
+  const [listaKonum, setListaKonum] = useState<CSSProperties>()
   const kutu = useRef<HTMLDivElement>(null)
   const liste = useRef<HTMLDivElement>(null)
   const sec = secenekler.find((x) => x.id === deger)
   const sonuc = q.trim() ? secenekler.filter((x) => (x.ad + ' ' + (x.alt ?? '')).toLocaleLowerCase('tr').includes(q.trim().toLocaleLowerCase('tr'))) : secenekler
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!acik) return
+    const yerles = () => {
+      const btn = kutu.current?.querySelector('.secici-btn')
+      if (!btn) return
+      const r = btn.getBoundingClientRect()
+      const bosAlta = window.innerHeight - r.bottom - 12
+      const bosUste = r.top - 12
+      const yukari = bosAlta < 220 && bosUste > bosAlta
+      const maxYukseklik = Math.max(120, Math.min(300, (yukari ? bosUste : bosAlta) - 8))
+      const yatay = sagaYasla ? { right: Math.max(8, window.innerWidth - r.right), left: 'auto' } : { left: Math.max(8, Math.min(r.left, window.innerWidth - Math.min(360, Math.max(r.width, 120)) - 8)) }
+      setListaKonum({ position: 'fixed', ...yatay, top: yukari ? undefined : r.bottom + 6, bottom: yukari ? window.innerHeight - r.top + 6 : undefined, minWidth: r.width, maxWidth: 'min(360px, calc(100vw - 16px))', zIndex: 500, ['--secici-max-yukseklik' as string]: `${maxYukseklik}px` })
+    }
+    yerles()
+    window.addEventListener('resize', yerles)
+    window.addEventListener('scroll', yerles, true)
     setImlec(Math.max(0, sonuc.findIndex((x) => x.id === deger)))
     const f = (e: MouseEvent) => { if (!kutu.current?.contains(e.target as Node)) setAcik(false) }
-    document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f)
+    document.addEventListener('mousedown', f); return () => { document.removeEventListener('mousedown', f); window.removeEventListener('resize', yerles); window.removeEventListener('scroll', yerles, true) }
   }, [acik]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { liste.current?.querySelector('.imlec')?.scrollIntoView({ block: 'nearest' }) }, [imlec, acik])
+  useEffect(() => {
+    const container = liste.current
+    const item = container?.querySelector<HTMLElement>('.imlec')
+    if (!container || !item) return
+    const c = container.getBoundingClientRect(), r = item.getBoundingClientRect()
+    if (r.bottom > c.bottom) container.scrollTop += r.bottom - c.bottom
+    else if (r.top < c.top) container.scrollTop -= c.top - r.top
+  }, [imlec, acik])
   const tus = (e: React.KeyboardEvent) => {
     if (!acik) { if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); setAcik(true) } return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setImlec((i) => Math.min(sonuc.length - 1, i + 1)) }
@@ -213,7 +235,7 @@ export function Secici<T extends string | number>({ deger, degis, secenekler, ar
         {sec?.ikon}<span className="secici-ad" style={{ color: sec?.renk }}>{sec ? sec.ad : <span className="etk">{yer}</span>}</span><I n="chevron-down" s={14} style={{ marginLeft: 'auto', flexShrink: 0, opacity: 0.6, transform: acik ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }} />
       </button>
       {acik && (
-        <div className="secici-liste" style={sagaYasla ? { right: 0, left: 'auto' } : undefined}>
+        <div className="secici-liste" style={listaKonum}>
           {ara && <div className="secici-ara"><I n="search" s={14} /><input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setImlec(0) }} placeholder="Ara" /></div>}
           <div ref={liste} className="secici-kaydir">
             {sonuc.map((x, i) => {

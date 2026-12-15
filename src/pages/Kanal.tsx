@@ -158,7 +158,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const simdi = simdiStr()
   const mesajlar = veri.mesajlar.filter((m) => m.kanal === kanalId && (!m.zamanli || m.zamanli <= simdi || m.yazar === ben!.id)).sort((a, b) => a.zaman.localeCompare(b.zaman))
   const uyeler = veri.uyeler.filter((u) => kanalGorur(k, u)).map((u) => etkinlikFiltre(u, ben?.id, s.ayar))
-  const [uyeAcik, setUyeAcik] = useState(() => { try { return localStorage.getItem('alfaeta-uye-panel') !== 'kapali' } catch { return true } })
+  const [uyeAcik, setUyeAcik] = useState(() => { try { return localStorage.getItem('alfaeta-uye-panel') === 'acik' } catch { return false } })
   const uyeDegis = () => setUyeAcik((a) => { try { localStorage.setItem('alfaeta-uye-panel', a ? 'kapali' : 'acik') } catch { /* */ } return !a })
   useEffect(() => { alt.current?.scrollIntoView() }, [mesajlar.length])
   const ekle = (p: Partial<Mesaj>) => s.guncelle((v) => ({ ...v, mesajlar: [...v.mesajlar, { id: yeniId('m'), kanal: kanalId, yazar: ben!.id, zaman: simdiStr(), metin: '', ...p }] }))
@@ -224,19 +224,25 @@ function Sohbet({ kanalId }: { kanalId: string }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div className="icerik" style={{ paddingBottom: 8 }}>
             {mesajlar.length === 0 && <div className="bos">Henüz mesaj yok. İlk mesajı sen yaz.</div>}
-            {mesajlar.map((m) => {
+            {mesajlar.map((m, index) => {
               const g = m.zaman.slice(0, 10); const ayr = g !== sonGun; sonGun = g
+              const onceki = mesajlar[index - 1]
+              const oncekiMs = onceki ? Date.parse(onceki.zaman) : NaN
+              const simdikiMs = Date.parse(m.zaman)
               const u = s.uye(m.yazar)
               const bekliyor = !!m.zamanli && m.zamanli > simdi
+              const oncekiBekliyor = !!onceki?.zamanli && onceki.zamanli > simdi
+              const birlesik = !!onceki && !ayr && onceki.yazar === m.yazar && !bekliyor && !oncekiBekliyor && Number.isFinite(oncekiMs) && Number.isFinite(simdikiMs) && simdikiMs >= oncekiMs && simdikiMs - oncekiMs <= 7 * 60_000
               return (
                 <div key={m.id}>
                   {ayr && <div className="ayrac"><i />{tr.goreli(g) === 'bugün' || tr.goreli(g) === 'dün' ? tr.goreli(g) : tr.uzun(g)}<i /></div>}
-                  <div id={`m-${m.id}`} className={`mesaj ${beniEtiketliyor(m.metin, ben!) ? 'sana' : ''} ${bekliyor ? 'zamanli' : ''} ${menu?.m.id === m.id || secici?.id === m.id ? 'aktif' : ''}`} onContextMenu={(e) => { if (bekliyor) return; e.preventDefault(); setMenu({ m, x: e.clientX, y: e.clientY }) }}>
-                    {m.yazar === 'alfaeta' ? <BotAv /> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
+                  <div id={`m-${m.id}`} className={`mesaj ${birlesik ? 'mesaj-devam' : ''} ${beniEtiketliyor(m.metin, ben!) ? 'sana' : ''} ${bekliyor ? 'zamanli' : ''} ${menu?.m.id === m.id || secici?.id === m.id ? 'aktif' : ''}`} onContextMenu={(e) => { if (bekliyor) return; e.preventDefault(); setMenu({ m, x: e.clientX, y: e.clientY }) }}>
+                    {birlesik ? <div className="mesaj-devam-bos"><span>{m.zaman.slice(11, 16)}</span></div> : m.yazar === 'alfaeta' ? <BotAv /> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      {m.yazar === 'alfaeta'
+                      {!birlesik && (m.yazar === 'alfaeta'
                         ? <div><b>AlfaEta</b><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
-                        : <div><b style={{ color: u ? yazarRenk(u) : undefined }}>{u?.ad}</b><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>}
+                        : <div><b style={{ color: u ? yazarRenk(u) : undefined }}>{u?.ad}</b><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
+                      {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
                       {m.metin && <div className="metin" translate="no"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}
                       {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
@@ -267,7 +273,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
         {uyeAcik && <div className="uye-panel">
           {gruplar.map(([b, r, e, l]) => grup(b, r, e, l))}
         </div>}
-        {pop && uyeAcik && <ProfilPopover u={pop.u} y={pop.y} kanalId={kanalId} kapat={() => setPop(null)} tamKart={setKart} />}
+        {pop && uyeAcik && <ProfilPopover u={pop.u} y={pop.y} kapat={() => setPop(null)} tamKart={setKart} />}
       </div>
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
       {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} />}

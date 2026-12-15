@@ -85,7 +85,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const durum = DURUM[u.durum]
   return (
     <Pencere kapat={kapat} genislik={460} style={{ padding: 0, overflow: 'hidden' }}>
-      <Banner tur={bannerTuru(u)} yukseklik={150} />
+      <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} />
       <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
         <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} /></div>
         <h2 style={{ margin: '6px 0 2px' }}>{u.ad}</h2>
