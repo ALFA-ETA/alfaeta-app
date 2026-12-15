@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, ESKI_UYELER, type BirimId, type Rol, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
 import { katilim } from '../hesap'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
+import { RozetBolum } from '../rozet'
 
 export default function Ekip() {
   const s = useS()
@@ -12,6 +13,8 @@ export default function Ekip() {
   const [ara, setAra] = useState('')
   const [sekme, setSekme] = useState<'agac' | 'eski'>('agac')
   const [sec, setSec] = useState<Uye | null>(null)
+  // Demoda örnek liste; online sürümde geçmiş sezon kadrolarındaki hesapsız isim kayıtları
+  const eskiUyeler = DEMO ? ESKI_UYELER : veri.sezonlar.filter((z) => !z.aktif).flatMap((z) => (z.kadro ?? []).filter((k) => !k.uye).map((k) => ({ ad: k.ad, birim: birim(k.birim).kisa, rol: KADRO_ROL[k.rol], sezon: z.id })))
   const uygun = (u: Uye) => !ara || (u.ad + u.etiketler.join(' ')).toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))
   const ana = veri.uyeler.find((u) => u.rol === 'ana')!
   const birimler: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
@@ -61,8 +64,9 @@ export default function Ekip() {
         ) : (
           <div className="blok">
             <h3>Eski üyeler ve mezunlar <span className="a">hesapsız arşiv kaydı</span></h3>
-            <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Görev</th><th>Sezon</th></tr></thead>
-              <tbody>{ESKI_UYELER.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))).map((u, i) => <tr key={i}><td><b>{u.ad}</b></td><td>{u.birim}</td><td>{u.rol}</td><td>{u.sezon.replace('-', '–')}</td></tr>)}</tbody></table>
+            {!eskiUyeler.length && <div className="etk">Henüz kayıt yok. Geçmiş sezon kadroları Sezonlar ve Galeri'den eklenir.</div>}
+            {eskiUyeler.length > 0 && <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Görev</th><th>Sezon</th></tr></thead>
+              <tbody>{eskiUyeler.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))).map((u, i) => <tr key={i}><td><b>{u.ad}</b></td><td>{u.birim}</td><td>{u.rol}</td><td>{u.sezon.replace('-', '–')}</td></tr>)}</tbody></table>}
           </div>
         )}
       </div>
@@ -100,6 +104,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           <div className="sayi-kutu"><b>{u.katilis}</b><span className="etk">katılış</span></div>
           {kaptan ? <div className="sayi-kutu"><b>%{k.genel.yuzde}</b><span className="etk">katılım</span></div> : <div className="sayi-kutu"><b>{gorev.filter((g) => g.durum === 'bitti').length}</b><span className="etk">biten görev</span></div>}
         </div>
+        <RozetBolum v={veri} u={u} />
         {u.gecmis && u.gecmis.length > 0 && (
           <>
             <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
@@ -129,7 +134,7 @@ function RolDuzenle({ u, bitti }: { u: Uye; bitti: () => void }) {
   }
   return (
     <div className="blok" style={{ marginTop: 14, background: 'var(--panel2)' }}>
-      <h3><I n="shield" s={15} c="var(--ton)" /> Rolü düzenle <span className="a">sadece ana kaptan</span></h3>
+      <h3><I n="shield" s={15} c="var(--ton-yazi)" /> Rolü düzenle <span className="a">sadece ana kaptan</span></h3>
       <div className="yan-yana">
         <div className="form-satir"><label>Birim</label><Secici<BirimId> deger={b} degis={(x) => { setB(x); setEt(et.filter((y) => ALT_SISTEMLER[x]?.includes(y))) }} secenekler={birimSecenek(['kompozit', 'mekanik', 'elektronik', 'sosyal'])} /></div>
         <div className="form-satir"><label>Yetki</label><Secici<Rol> deger={rol} degis={setRol} secenekler={[{ id: 'uye', ad: 'Üye' }, { id: 'kaptan', ad: 'Birim kaptanı', ikon: <I n="crown" s={14} c="#E5A11B" /> }]} /></div>

@@ -1,9 +1,9 @@
 // Sıfırdan kurulum sihirbazı: uygulama ilk kez açıldığında takım kaptanı takımı adım adım kurar.
 import { useState } from 'react'
-import { BIRIMLER, okulMaili, type BirimId } from '../data/demo'
+import { BIRIMLER, okulMaili, sezonKimlik, sezonYili, type BirimId } from '../data/demo'
 import { davetKodu } from '../hesap'
 import { useS } from '../store'
-import { I } from '../ui'
+import { I, Secici } from '../ui'
 
 const ADIMLAR = ['Hoş geldin', 'Takım ve sezon', 'Birimler', 'Kaptanlar', 'Hazır']
 type Davet = { ad: string; mail: string; birim: BirimId; kod?: string }
@@ -13,7 +13,9 @@ export default function Kurulum() {
   const v = s.veri
   const [adim, setAdim] = useState(0)
   const [ad, setAd] = useState(s.ben!.ad)
-  const [takim, setTakim] = useState({ ad: v.takim?.ad ?? '', alt: v.takim?.alt ?? '', sezon: '2026–27', arac: '' })
+  const [takim, setTakim] = useState({ ad: v.takim?.ad ?? '', alt: v.takim?.alt ?? '', arac: '' })
+  const [yil, setYil] = useState(sezonYili())
+  const sz = sezonKimlik(yil)
   const [alanlar, setAlanlar] = useState<Record<string, string[]>>(v.alanlar ?? {})
   const [yeniAlan, setYeniAlan] = useState<Record<string, string>>({})
   const [davetler, setDavetler] = useState<Davet[]>([
@@ -29,7 +31,7 @@ export default function Kurulum() {
       ...x, kurulum: false, alanlar,
       uyeler: x.uyeler.map((u) => (u.id === s.ben?.id ? { ...u, ad: ad.trim() || u.ad, mail: okulMaili(ad.trim() || u.ad) } : u)),
       takim: { ...x.takim!, ad: takim.ad.trim() || x.takim!.ad, alt: takim.alt.trim(), araclar: takim.arac.trim() },
-      sezonlar: x.sezonlar.map((z2) => (z2.aktif ? { ...z2, ad: takim.sezon.trim() || z2.ad, kaptan: ad.trim() || z2.kaptan, arac: takim.arac.trim() || undefined } : z2)),
+      sezonlar: x.sezonlar.map((z2) => (z2.aktif ? { ...z2, id: sz.id, ad: sz.ad, kaptan: ad.trim() || z2.kaptan, arac: takim.arac.trim() || undefined } : z2)),
       davetler: kodlu.map((d) => ({ kod: d.kod!, mail: d.mail, ad: d.ad.trim(), rol: 'kaptan' as const, birim: d.birim, yil: new Date().getFullYear(), etiketler: [`${BIRIMLER.find((b) => b.id === d.birim)!.kisa} Kaptanı`], zaman: z })),
     }))
     s.kaydet('davet', 'Uygulamayı sıfırdan kurdu', `${kodlu.length} birim kaptanına davet kodu oluşturuldu`)
@@ -59,10 +61,10 @@ export default function Kurulum() {
               <div className="form-satir"><label>Takım adı</label><input className="alan" value={takim.ad} onChange={(e) => setTakim({ ...takim, ad: e.target.value })} /></div>
               <div className="form-satir"><label>Alt yazı</label><input className="alan" value={takim.alt} onChange={(e) => setTakim({ ...takim, alt: e.target.value })} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div className="form-satir"><label>Bu sezon</label><input className="alan" value={takim.sezon} onChange={(e) => setTakim({ ...takim, sezon: e.target.value })} /></div>
+                <div className="form-satir"><label>Mevcut sezon</label><Secici<number> genislik="100%" deger={yil} degis={setYil} secenekler={Array.from({ length: 8 }, (_, i) => sezonYili() + 1 - i).map((y) => ({ id: y, ad: sezonKimlik(y).ad }))} /></div>
                 <div className="form-satir"><label>Bu sezonun aracı (isteğe bağlı)</label><input className="alan" placeholder="Henüz adı yoksa boş bırak" value={takim.arac} onChange={(e) => setTakim({ ...takim, arac: e.target.value })} /></div>
               </div>
-              <div className="kurulum-not"><I n="info" s={14} /> Geçmiş sezonları (2023–24, 2024–25…) şimdi girmen gerekmiyor. Kurulumdan sonra Sezonlar ve Galeri'den istediğin zaman eklersin.</div>
+              <div className="kurulum-not"><I n="info" s={14} /> Şu an içinde bulunduğun sezonu seç. Geçmiş sezonları şimdi girmen gerekmiyor, sonra Sezon ayarları &gt; Sezonlar'dan eklersin. Yanlış seçersen oradan düzeltebilirsin.</div>
             </>
           )}
           {adim === 2 && (
@@ -107,7 +109,7 @@ export default function Kurulum() {
               <h2 style={{ textAlign: 'center' }}>Takım hazır</h2>
               <div className="blok kurulum-ozet">
                 <div className="satir"><span className="etk">Takım</span><b>{takim.ad}</b></div>
-                <div className="satir"><span className="etk">Sezon</span><b>{takim.sezon}{takim.arac && ` · ${takim.arac}`}</b></div>
+                <div className="satir"><span className="etk">Sezon</span><b>{sz.ad}{takim.arac && ` · ${takim.arac}`}</b></div>
                 <div className="satir"><span className="etk">Kanallar</span><b>takım-kuralları, duyurular, genel</b></div>
                 <div className="satir"><span className="etk">Birimler</span><b>{birimler.length} birim, {Object.values(alanlar).flat().length} çalışma alanı</b></div>
                 <div className="satir"><span className="etk">Davet</span><b>{dolu.length ? `${dolu.length} birim kaptanı` : 'Daha sonra'}</b></div>

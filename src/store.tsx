@@ -7,17 +7,30 @@ import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
-export type SayfaId = 'bugun' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
 
 export interface Ayarlar {
-  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean
+  tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean; pitMod?: 'atolye' | 'pist' | 'yonetim'
   bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
-  uygulamaDurumu: boolean; projeGoster: boolean
+  uygulamaDurumu: boolean; projeGoster: boolean; renkSurum?: number
 }
+/** Takım rengi: bu seçiliyken uygulama giriş ekranıyla birebir aynı renkleri kullanır (styles.css, data-takim) */
+export const TAKIM_TON = '#B51C29'
+const TAKIM_TON_KOYU = '#C4202E'
+const RENK_SURUM = 2
 const VARSAYILAN_AYAR: Ayarlar = {
-  tema: 'acik', ton: '#E8474F', yazi: 'normal', yan: 'sol', renkliYan: true, dil: 'tr',
+  tema: 'acik', ton: TAKIM_TON, canlilik: 0, renkSurum: RENK_SURUM, yazi: 'normal', yan: 'sol', renkliYan: true, dil: 'tr',
   bildirim: { duyuru: true, gorev: true, toplanti: true, mesaj: false, ses: true }, uygulamaDurumu: true, projeGoster: false,
+}
+
+/** Kayıtlı ayarı tamamlar. Renk sürümü eskiyse: eski varsayılan mercan kırmızısı yeni takım rengine geçer, kişinin kendi seçtiği renk korunur */
+function ayarTamamla(a?: Partial<Ayarlar>): Ayarlar {
+  if (!a) return VARSAYILAN_AYAR
+  const y = { ...VARSAYILAN_AYAR, ...a }
+  if (a.renkSurum === RENK_SURUM) return y
+  const eski = !a.ton || a.ton.toUpperCase() === '#E8474F'
+  return { ...y, renkSurum: RENK_SURUM, ton: eski ? TAKIM_TON : y.ton, canlilik: eski ? 0 : a.canlilik ?? 60 }
 }
 
 interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
@@ -110,7 +123,7 @@ function yukle(): Kayit {
   if (ONLINE) {
     try {
       const k = JSON.parse(localStorage.getItem(ANAHTAR) ?? '{}') as Partial<Kayit>
-      return { ayar: { ...VARSAYILAN_AYAR, ...k.ayar }, veri: bosOnline(), oturum: null, turGoruldu: k.turGoruldu ?? [], okunanKanal: k.okunanKanal ?? {}, surum: SURUM }
+      return { ayar: ayarTamamla(k.ayar), veri: bosOnline(), oturum: null, turGoruldu: k.turGoruldu ?? [], okunanKanal: k.okunanKanal ?? {}, surum: SURUM }
     } catch { return { ayar: VARSAYILAN_AYAR, veri: bosOnline(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM } }
   }
   try {
@@ -118,10 +131,10 @@ function yukle(): Kayit {
     if (s) {
       const k = JSON.parse(s) as Kayit
       // Eksik alanlar boş değerle tamamlanır (eski kayıtta olmayan yeni alanlar yüzünden sayfa bozulmasın), mevcut veri korunur
-      if (k.surum === SURUM) return { ...k, veri: suresiDolanlariSil(eksikTamamla(k.veri)), okunanKanal: k.okunanKanal ?? {}, turGoruldu: k.turGoruldu ?? [], ayar: { ...VARSAYILAN_AYAR, ...k.ayar } }
+      if (k.surum === SURUM) return { ...k, veri: suresiDolanlariSil(eksikTamamla(k.veri)), okunanKanal: k.okunanKanal ?? {}, turGoruldu: k.turGoruldu ?? [], ayar: ayarTamamla(k.ayar) }
       // Veri yapısı değişmiş eski demo: eski veri silinmez, yedek anahtara taşınır; kişisel ayarlar korunur
       try { localStorage.setItem(`${ANAHTAR}-yedek-${k.surum ?? 'eski'}`, s) } catch { /* yer yok */ }
-      return { ayar: { ...VARSAYILAN_AYAR, ...k.ayar }, veri: demoVeri(), oturum: k.oturum ?? null, turGoruldu: k.turGoruldu ?? [], okunanKanal: {}, surum: SURUM }
+      return { ayar: ayarTamamla(k.ayar), veri: demoVeri(), oturum: k.oturum ?? null, turGoruldu: k.turGoruldu ?? [], okunanKanal: {}, surum: SURUM }
     }
   } catch { /* boş */ }
   return { ayar: VARSAYILAN_AYAR, veri: demoVeri(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM }
@@ -246,12 +259,15 @@ export function Saglayici({ children }: { children: ReactNode }) {
     r.dataset.renkli = ayar.renkliYan ? 'evet' : 'hayir'
     r.dataset.mac = /Mac/.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window ? 'evet' : 'hayir'
     r.dataset.win = /Windows/.test(navigator.userAgent) ? 'evet' : 'hayir'
-    r.style.setProperty('--ton', ayar.ton)
-    // Canlılık (0-100): arka planın vurgu rengini ne kadar taşıdığı; ikinci ton biraz kaydırılmış renk (Arc gibi geçişli zemin)
-    const c = ayar.canlilik ?? 60
-    r.style.setProperty('--k-acik', `${Math.round(8 + c * 0.47)}%`)
-    r.style.setProperty('--k-koyu', `${Math.round(6 + c * 0.34)}%`)
-    r.style.setProperty('--ton2', tonKaydir(ayar.ton, 32))
+    const takim = ayar.ton.toUpperCase() === TAKIM_TON
+    const ton = takim && koyuMu ? TAKIM_TON_KOYU : ayar.ton
+    r.dataset.takim = takim ? 'evet' : 'hayir'
+    r.style.setProperty('--ton', ton)
+    // Canlılık (0-100): arka planın vurgu rengini ne kadar taşıdığı (0 = nötr gri); ikinci ton biraz kaydırılmış renk (Arc gibi geçişli zemin)
+    const c = ayar.canlilik ?? 0
+    r.style.setProperty('--k-acik', `${Math.round(c * 0.55)}%`)
+    r.style.setProperty('--k-koyu', `${Math.round(c * 0.4)}%`)
+    r.style.setProperty('--ton2', tonKaydir(ton, 32))
     r.lang = ayar.dil
     if (ayar.dil === 'en') domCeviriBaslat(); else domCeviriDurdur()
   }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil, ayar.canlilik])

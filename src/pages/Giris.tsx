@@ -2,10 +2,8 @@ import { useState } from 'react'
 import { useS } from '../store'
 import { bugunStr, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
-import { Av, I } from '../ui'
-import { rolAdi } from '../Shell'
+import { I } from '../ui'
 import { ONLINE, sb } from '../online'
-import { TakimLogo } from '../ozelGun'
 
 // Demo hesapları: şifreler sadece bu bilgisayarda (localStorage) tutulur
 const HESAP = 'alfaeta-hesaplar'
@@ -50,7 +48,6 @@ export default function Giris() {
   const [kod, setKod] = useState('')
   const [davet, setDavet] = useState('')
   const [hata, setHata] = useState('')
-  const kisiler = ['enes', 'cengiz', 'yusuf'].map((id) => s.uye(id)!).filter(Boolean)
 
   const git = (a: Adim) => { setAdim(a); setHata(''); setKod(''); setSifre(''); setSifre2('') }
   const mailOk = () => /^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())
@@ -195,18 +192,21 @@ export default function Giris() {
   const buton: Record<Adim, string> = { giris: 'Giriş yap', 'ilk-mail': 'Kod gönder', 'ilk-kod': 'Doğrula', 'ilk-davet': 'Devam', 'ilk-sifre': 'Takıma katıl', 'unut-mail': 'Kod gönder', 'unut-kod': 'Doğrula', 'unut-sifre': 'Şifreyi kaydet' }
 
   return (
-    <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 20 }}>
-      <div style={{ width: 860, maxWidth: '100%', background: 'var(--panel)', borderRadius: 18, boxShadow: 'var(--golge)', overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-        <div style={{ background: '#1d2346', color: '#fff', position: 'relative', minHeight: 600, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
-          <img src={s.veri.takim?.girisGorsel ?? '/giris.webp'} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-          <div style={{ position: 'relative', padding: 26, background: 'linear-gradient(transparent, rgba(10,12,30,.85))' }}>
+    <div className="giris-ekran">
+      <div className="giris-kart">
+        <div style={{ background: '#1d2346', color: '#fff', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
+          <img src={s.veri.takim?.girisGorsel ?? '/giris.webp'} alt="" data-tauri-drag-region style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          <div data-tauri-drag-region style={{ position: 'relative', padding: 26, background: 'linear-gradient(transparent, rgba(10,12,30,.85))' }}>
             <div style={{ fontSize: 26, fontWeight: 800 }}>Alfa Eta</div>
             <div style={{ opacity: 0.85 }}>Elektrikli Araç Takımı · Takım uygulaması</div>
           </div>
         </div>
-        <div style={{ padding: '34px 34px 26px', display: 'flex', flexDirection: 'column' }}>
-          <TakimLogo alt="" style={{ width: 48, height: 48, borderRadius: 12, border: '1px solid var(--cizgi)' }} />
-          <h2 style={{ margin: '14px 0 4px', fontSize: 22 }}>{baslik}</h2>
+        <div className="giris-form">
+          <div className={`giris-tema ${s.koyuMu ? 'koyu' : ''}`} role="group" aria-label="Tema">
+            <button type="button" aria-label="Açık tema" aria-pressed={!s.koyuMu} onClick={() => s.ayarla({ tema: 'acik' })}><I n="sun" s={15} /></button>
+            <button type="button" aria-label="Koyu tema" aria-pressed={s.koyuMu} onClick={() => s.ayarla({ tema: 'koyu' })}><I n="moon" s={15} /></button>
+          </div>
+          <h2 style={{ margin: '0 0 4px', fontSize: 22 }}>{baslik}</h2>
           {ilk && <div className="giris-adim">{['Mail', 'Kod', 'Davet', 'Şifre'].map((a, i) => <span key={a} className={i <= adimNo ? 'tamam' : ''}><i>{i < adimNo ? <I n="check" s={10} w={3} /> : i + 1}</i>{a}</span>)}</div>}
           <div className="etk" style={{ fontSize: 13, marginBottom: 16 }}>{aciklama[adim]}</div>
 
@@ -226,7 +226,7 @@ export default function Giris() {
             <div className="form-satir" style={{ marginBottom: 6 }}><label>Şifre tekrar</label><SifreAlan deger={sifre2} degis={setSifre2} yer="Aynı şifreyi yaz" enter={ileri} /></div>
             <SifreKurallari sifre={sifre} />
           </>}
-          {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 6 }}>{hata}</div>}
+          {hata && <div className="giris-hata" style={{ fontSize: 12.5, marginTop: 6 }}>{hata}</div>}
           <button className="btn" style={{ marginTop: 12, padding: '10px 13px' }} onClick={ileri} disabled={bekle}>{bekle ? 'Bekle…' : buton[adim]} <I n="arrow-right" s={15} /></button>
           {(adim === 'ilk-kod' || adim === 'unut-kod') && <button className="etk giris-link" style={{ marginTop: 10 }} onClick={() => { if (!ONLINE) return s.tost('Kod yeniden gönderildi'); void sb!.auth.signInWithOtp({ email: mail.trim().toLowerCase(), options: { shouldCreateUser: adim === 'ilk-kod' } }).then(({ error }) => (error ? setHata('Çok sık denedin. Biraz bekleyip tekrar dene.') : s.tost('Kod yeniden gönderildi'))) }}>Kodu tekrar gönder</button>}
           <div className="etk" style={{ marginTop: 12, fontSize: 13, textAlign: 'center' }}>
@@ -234,22 +234,6 @@ export default function Giris() {
             {ilk && <>Hesabın var mı? <button className="giris-link" onClick={() => git('giris')}>Giriş yap</button></>}
             {unut && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
           </div>
-
-          {!ONLINE && <div style={{ marginTop: 'auto', paddingTop: 20 }}>
-            <div className="etk" style={{ fontWeight: 600, marginBottom: 8 }}>DEMO · HIZLI GİRİŞ</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {kisiler.map((u) => (
-                <button key={u.id} className="agac-kart" style={{ ['--c' as string]: 'var(--ton)' }} onClick={() => s.girisYap(u.id)}>
-                  <Av u={u} s={30} /><div style={{ minWidth: 0 }}><b>{u.ad}</b><div className="etk">{rolAdi(u)} {u.rol === 'uye' ? '(üye görünümü)' : '(kaptan görünümü)'}</div></div>
-                  <I n="arrow-right" s={15} style={{ marginLeft: 'auto', opacity: 0.5 }} />
-                </button>
-              ))}
-              <button className="agac-kart" style={{ ['--c' as string]: 'var(--ton)' }} onClick={() => s.sifirdanBasla()}>
-                <span className="kurulum-mini"><I n="sparkles" s={15} /></span><div style={{ minWidth: 0 }}><b>Sıfırdan kurulum</b><div className="etk">Boş uygulama, kaptanın ilk kurulumu</div></div>
-                <I n="arrow-right" s={15} style={{ marginLeft: 'auto', opacity: 0.5 }} />
-              </button>
-            </div>
-          </div>}
         </div>
       </div>
     </div>

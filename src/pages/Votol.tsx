@@ -227,7 +227,7 @@ export default function Votol() {
         setOkunan(yeni); setDuzen({}); setYazPencere(false); sesYazildi(); setTx((x) => x + 9)
         aracYaz((x) => ({ ...x, votol: { ...x.votol, [surucu]: yeni } }))
         s.guncelle((v) => ({ ...v, testler: [{ id: yeniId('ts'), tarih: gun(0), saat: new Date().toTimeString().slice(0, 5), baslik: `${ad} Votol ayarları değiştirildi`, altSistem: 'Motor Sürücü', birim: 'elektronik', tur: 'test', sonuc: 'basarili', yapanlar: s.ben ? [s.ben.id] : [], amac: `Araç Modu › Votol sürücüler üzerinden ${baglanti === 'usb' ? 'USB kabloyla garajda yazıldı' : 'sanal sürücüde denendi (demo, araca gitmedi)'} (${aktifSezon(v).ad}).`, olcumler: degisen.map((a) => ({ ad: a.ad, deger: `${yaz(a, okunan[a.k])} → ${yaz(a, duzen[a.k])}` })), ekler: [] }, ...v.testler] }))
-        s.kaydet('uye', `${ad} Votol ayarlarını yazdı`, degisen.map((a) => a.ad).join(', '))
+        s.kaydet('arac', `${ad} Votol ayarlarını yazdı`, degisen.map((a) => a.ad).join(', '))
         setMesaj(`${degisen.length} ayar yazıldı ve geri okunarak doğrulandı. Test Günlüğü'ne kaydedildi.`)
       }} />}
     </div>

@@ -81,17 +81,7 @@ function Atolye({ k }: { k?: AracKurulum }) {
       </div>
       <div className="am-izgara at-govde">
         <div className="at-sahne">
-          <svg viewBox="0 0 640 300" className="at-cizim" aria-hidden>
-            <path className="at-hat" d="M70 200 C 90 150, 150 120, 230 104 C 300 90, 380 70, 440 92 C 500 112, 560 150, 580 196 L 580 214 L 70 214 Z" />
-            <path className="at-hat at-ic" d="M250 106 C 300 96, 370 86, 420 100 L 430 150 L 240 150 Z" />
-            <circle className="at-hat at-teker" cx="170" cy="214" r="38" /><circle className="at-hat at-teker" cx="480" cy="214" r="38" />
-            <circle className="at-jant" cx="170" cy="214" r="18" /><circle className="at-jant" cx="480" cy="214" r="18" />
-            <rect x="90" y="254" width="460" height="9" rx="2" className="at-lift" />
-            <rect x="118" y="263" width="12" height="37" className="at-lift-ayak" /><rect x="510" y="263" width="12" height="37" className="at-lift-ayak" />
-            <path className="at-olcu" d="M70 238 H580 M70 232 V244 M580 232 V244" /><text x="325" y="232" className="at-olcu-y">ÖLÇÜLER BELİRLENİYOR</text>
-          </svg>
-          <div className="at-anahtar"><L.Wrench size={30} strokeWidth={1.6} /></div>
-          {[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className="at-kivilcim" style={{ animationDelay: `${i * 0.37}s`, left: `${46 + (i % 3) * 3}%` }} />)}
+          <img className="at-foto" src="/arac/atolye.webp" alt="" />
         </div>
         <div className="at-pano">
           <div className="at-pano-ust"><span>İŞ EMRİ</span><b>{z.ad}</b></div>
@@ -205,7 +195,7 @@ function Kokpit({ k }: { k: AracKurulum }) {
         <span className="am-cip izle" data-ipucu="Yarışta uygulamadan araca komut gönderilemez. Votol ayarı sadece garajda USB ile yazılır."><L.Eye size={14} /> Sadece izleme</span>
         <button className="am-btn" onClick={() => s.katmanAc('votol:sag')}><L.Cpu size={14} /> Votol</button>
         {s.kaptan && <button className="am-btn" onClick={() => s.katmanAc('arac-ayar')}><L.Settings2 size={14} /> Ayarlar</button>}
-        {s.kaptan && <button className="am-btn" onClick={arizaYap}>{ariza ? <><L.RotateCcw size={14} /> Arızayı kaldır</> : <><L.Zap size={14} /> Demo: arıza oluştur</>}</button>}
+        {s.kaptan && !s.online && <button className="am-btn" onClick={arizaYap}>{ariza ? <><L.RotateCcw size={14} /> Arızayı kaldır</> : <><L.Zap size={14} /> Demo: arıza oluştur</>}</button>}
         <button className="am-btn am-ses" onClick={sesDegis} title={ses ? 'Sesleri kapat' : 'Sesleri aç'}>{ses ? <L.Volume2 size={15} /> : <L.VolumeX size={15} />}</button>
         <button className="am-btn" onClick={kapat}><L.X size={15} /> Çık <kbd>Esc</kbd></button>
       </div>

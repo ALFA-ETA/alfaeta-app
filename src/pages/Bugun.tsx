@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { birim, bugunStr, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, birim, bugunStr, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, takimEnerjisi, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -30,7 +30,8 @@ export default function Bugun() {
   const bildirimler = tumBildirim.filter((x) => !okunan.includes(x.id))
   const bitir = (id: string) => {
     s.guncelle((v) => ({ ...v, gorevler: v.gorevler.map((g) => (g.id === id ? { ...g, durum: 'bitti', bitis: bugunStr() } : g)) }))
-    s.kaydet('gorev', `${veri.gorevler.find((g) => g.id === id)?.baslik} görevini bitirdi`)
+    const g = veri.gorevler.find((x) => x.id === id)
+    s.kaydet('gorev', `${g?.baslik} görevini bitirdi`, g && `Veren: ${s.uye(g.atayan)?.ad ?? '—'} · Son gün: ${g.son}`)
     s.tost('Görev tamamlandı, kaptanın görecek')
   }
 
@@ -135,7 +136,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     <div className="blok" data-tur="rapor">
       <h3>{t('Haftalık rapor')}</h3>
       <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-        <Secici<string> genislik="100%" deger={calisma} degis={setCalisma} secenekler={[...calismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#E8474F' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
+        <Secici<string> genislik="100%" deger={calisma} degis={setCalisma} secenekler={[...calismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
       </div>
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
       {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
@@ -150,11 +151,11 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
 }
 
 function PitDuvari() {
-  const { veri } = useS()
+  const { veri, ana, katmanAc } = useS()
   const kalan = (t: string) => Math.ceil((new Date(t + 'T00:00').getTime() - new Date(bugunStr() + 'T00:00').getTime()) / 864e5)
   const en = takimEnerjisi(veri)
   const enerji = en.toplam
-  const sezon = veri.sezonlar.find((z) => z.aktif)
+  const sezon = aktifSezon(veri)
   const teslimler = [...sezonTeslimleri(sezon)].sort((x, y) => x.tarih.localeCompare(y.tarih))
   const yarisT = teslimler.find((x) => x.yaris) ?? teslimler[teslimler.length - 1]
   const yaris = yarisT ? Math.max(0, kalan(yarisT.tarih)) : 0
@@ -165,7 +166,7 @@ function PitDuvari() {
       <div className="blok">
         <div className="pit-etiket"><I n="battery" s={15} /> Takım enerjisi</div>
         <Pil yuzde={enerji} genislik={190} />
-        <div className="enerji-parca">{en.parcalar.map((p) => <span key={p.ad} data-ipucu={`${p.ad}: %${p.yuzde} · enerjiye katkısı ${Math.round(p.yuzde * p.agirlik)} puan (ağırlık %${p.agirlik * 100})`}><i style={{ background: p.renk }} />{p.ad} <b>%{p.yuzde}</b></span>)}</div>
+        <div className="enerji-parca">{en.parcalar.map((p) => <span key={p.ad} data-ipucu={p.veriYok ? `${p.ad}: henüz veri yok, enerjiye katılmıyor` : `${p.ad}: %${p.yuzde} · enerjiye katkısı ${Math.round(p.yuzde * p.agirlik)} puan (ağırlık %${Math.round(p.agirlik * 100)})`} style={p.veriYok ? { opacity: 0.5 } : undefined}><i style={{ background: p.renk }} />{p.ad} <b>{p.veriYok ? '—' : `%${p.yuzde}`}</b></span>)}</div>
       </div>
       <div className="blok">
         <div className="pit-etiket"><I n="flag" s={15} /> Yarış haftasına</div>
@@ -173,7 +174,7 @@ function PitDuvari() {
         <div className="etk" style={{ fontSize: 12 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
       </div>
       <div className="blok">
-        <div className="pit-etiket"><I n="calendar" s={15} /> Teslim tarihleri</div>
+        <div className="pit-etiket"><I n="calendar" s={15} /> Teslim tarihleri{ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Teslim tarihlerini düzenle" onClick={() => katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /></button>}</div>
         <div>{sonraki.map((x) => <div key={x.id} className="teslim"><i style={{ background: x.renk }} />{x.ad}<b>{kalan(x.tarih)} gün</b></div>)}</div>
         <div className="etk" style={{ fontSize: 11.5 }}>{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>
       </div>

@@ -3,7 +3,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, typ
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
-import { Av, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
+import { Av, basEmoji, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { UyeKarti } from './Ekip'
 import { beniEtiketliyor, EtiketGirdi, EtiketliMetin } from '../etiket'
@@ -55,7 +55,7 @@ function Kurallar() {
           {(veri.kurallar ?? KURALLAR).map((b, i) => (
             <div key={i} className="blok" style={{ marginBottom: 10 }}>
               <h3><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5 }}>{i + 1}</span>{b.baslik}</h3>
-              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
+              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton-yazi)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
             </div>
           ))}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: kaptan ? undefined : 'center', gap: 12, marginTop: 14 }}>
@@ -205,16 +205,16 @@ function Sohbet({ kanalId }: { kanalId: string }) {
 
     ['Çevrim dışı', '#8E8E93', undefined, ada(uyeler.filter((u) => u.durum === 'off' || u.donduruldu))],
   )
-  const grup = (b: string, renk: string, emoji: string | undefined, l: Uye[]) => l.length > 0 && (
+  const grup = (b: string, renk: string, emoji: string | undefined, l: Uye[]) => { const [be, ba] = basEmoji(b); const em = emoji || be; return l.length > 0 && (
     <div key={b}>
-      <div className="uye-grup">{emoji ? <span className="ug-emoji">{emoji}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{b} — {l.length}</div>
+      <div className="uye-grup">{em ? <span className="ug-emoji">{em}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{em ? ba : b} — {l.length}</div>
       {l.map((u) => (
         <button key={u.id} className={`oge uye-satir ${pop?.u.id === u.id ? 'secili' : ''}`} style={{ opacity: u.durum === 'off' || u.donduruldu ? 0.42 : 1 }} onClick={(e) => setPop(pop?.u.id === u.id ? null : { u, y: e.currentTarget.getBoundingClientRect().top })}>
           <Av u={u} s={32} durum kenar="var(--panel2)" /><div style={{ minWidth: 0 }}><div className="us-ad" style={{ color: yazarRenk(u) }}>{u.ad}</div>{u.donduruldu ? <div className="etk" style={{ fontSize: 11 }}>Hesap dondurulmuş</div> : u.uygulama && u.durum !== 'off' && <div className="etk us-alt">{u.uygulama}{u.proje ? ` · ${u.proje}` : ''}</div>}</div>
         </button>
       ))}
     </div>
-  )
+  ) }
   return (
     <>
       <KanalUst id={kanalId}>
@@ -259,7 +259,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                 <ArtiMenu kanalId={kanalId} metin={metin} setMetin={setMetin} setEk={setEk} sesBasla={() => setKayit(true)} />
                 <EtiketGirdi deger={metin} degis={setMetin} gonder={gonder} uyeler={uyeler} emojiler={emojiler} girdiRef={girdi} yer={`#${k.ad} kanalına yaz · @ ile etiketle`} />
                 <button className="ikon-btn" data-ipucu="Emoji" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSecici({ id: 'yaz', x: r.right, y: r.top - 430 }) }}><I n="smile-plus" s={18} /></button>
-                <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton)' : undefined }}><I n="send" s={17} /></button>
+                <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton-yazi)' : undefined }}><I n="send" s={17} /></button>
               </>}
             </div>}
           </div>

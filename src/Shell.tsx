@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
@@ -29,8 +29,10 @@ import MalzemeSayfasi from './pages/Malzeme'
 import { sesHazirla } from './ses'
 import Tur from './pages/Tur'
 import AracModu from './pages/AracModu'
+import PitDuvari from './pages/PitDuvari'
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
+import { pencereModu } from './pencereBoyut'
 import { KMD } from './kisayol'
 import { TakimLogo } from './ozelGun'
 
@@ -60,6 +62,9 @@ export default function Shell() {
   const [acilis, setAcilis] = useState(!acilisGosterildi)
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
 
+  // Veri yüklenirken pencere olduğu gibi kalır; boyut sadece açılış/giriş ile uygulama arasında değişir
+  const pencere = acilis || (s.baglanti !== 'yukleniyor' && (!ben || s.baglanti === 'giris')) ? 'kucuk' : s.baglanti === 'yukleniyor' ? null : 'buyuk'
+  useLayoutEffect(() => { if (pencere) pencereModu(pencere) }, [pencere])
   if (acilis) return <><Surukle /><Acilis bitti={() => { acilisGosterildi = true; setAcilis(false) }} /><Tostlar /></>
   if (s.baglanti === 'yukleniyor') return <><Surukle /><div className="acilis-yukleniyor"><img src="/logo-k.png" alt="" /><span>Takım verileri yükleniyor…</span></div><Tostlar /></>
   if (!ben || s.baglanti === 'giris') return <><Surukle /><Giris /><Tostlar /></>
@@ -97,6 +102,7 @@ function Icerik() {
   const { konum, sezon, aktifSezonId } = useS()
   if (sezon !== aktifSezonId && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
   switch (konum.sayfa) {
+    case 'pit': return <PitDuvari />
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
     case 'ttr': return <TTR />
@@ -131,7 +137,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   type MOge = [SayfaId, string, string, number?, boolean?]
   // Kenar çubuğu grupları: başlık '' = başlıksız (Bugün). Başlıklar katlanabilir.
   const gruplar: [string, MOge[]][] = aktif
-    ? [['', [['bugun', 'sun', 'Bugün']]],
+    ? [['', [['bugun', 'sun', 'Bugün'], ['pit', 'gauge', 'Pit Duvarı']]],
       ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
       ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
       ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
@@ -204,7 +210,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
             <div className="bolum">{t('Kanallar')}{s.ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 22, height: 22 }} title="Kanal ekle" onClick={() => setKanalEkle(true)}><I n="plus" s={14} /></button>}</div>
             <div data-tur="kanallar">
               {[...kanalListesi(veri)].filter((k) => s.kanalGorunur(k.id)).sort((a, b) => (kt.sabit.includes(b.id) ? 1 : 0) - (kt.sabit.includes(a.id) ? 1 : 0)).map((k) => {
-                const sessiz = sessizMi(kt.tercih(k.id))
+                const sessiz = sessizMi(kt.tercih(k.id)) || (s.ayar.pitMod === 'pist' && k.id === 'genel')
                 const yeni = okunmamis(k.id) && !sessiz
                 const sec = konum.sayfa === 'kanal' && konum.kanal === k.id
                 return (
@@ -274,7 +280,7 @@ function AraPenceresi() {
   const [q, setQ] = useState('')
   const sonuc = useMemo(() => {
     const k = q.trim().toLocaleLowerCase('tr')
-    const sayfalar: [SayfaId, string, string][] = [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+    const sayfalar: [SayfaId, string, string][] = [['bugun', 'sun', 'Bugün'], ['pit', 'gauge', 'Pit Duvarı'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))

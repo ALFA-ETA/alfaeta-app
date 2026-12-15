@@ -1,6 +1,6 @@
 import { izinVar, uyeRolleri } from './roller'
 import { ttrIlerleme, ttrListesi } from './data/ttr'
-import { birim, bugunStr, gun, KANALLAR, type DemoVeri, type Etkinlik, type Goren, type Kanal, type Uye } from './data/demo'
+import { birim, bugunStr, DEMO, gun, KANALLAR, type DemoVeri, type Etkinlik, type Goren, type Kanal, type Uye } from './data/demo'
 
 export function etkinlikGorur(e: Etkinlik, u: Uye) {
   if (u.rol === 'ana') return true
@@ -28,7 +28,7 @@ export function davetKodu() {
 }
 
 // ---------- Kanallar ----------
-export const kanalListesi = (v: DemoVeri) => v.kanallar ?? KANALLAR
+export const kanalListesi = (v: DemoVeri) => v.kanallar ?? (DEMO ? KANALLAR : KANALLAR.filter((k) => ['kurallar', 'duyurular', 'genel'].includes(k.id)))
 /** null = herkes görür */
 export const kanalGorenleri = (k: Kanal): Goren[] | null => (k.gorenler && k.gorenler.length ? k.gorenler : k.birim ? [k.birim] : null)
 function eskiGorur(k: Kanal, u: Uye) {
@@ -93,15 +93,23 @@ export function kanalAltYazi(k: Kanal) {
 /** Birim hedefli duyuruyu o birim, kaptanlar ve yazan görür; 'genel' hedefli duyuruyu herkes görür. */
 export const duyuruGorur = (d: { hedef: string; yazar: string }, u: { id: string; rol: string; birim: string }) => d.hedef === 'genel' || u.rol !== 'uye' || u.birim === d.hedef || d.yazar === u.id
 
-/** Takım enerjisi: yoklama, tamamlanan görevler, haftalık raporlar ve TTR ilerleyişinin ağırlıklı ortalaması (0-100). */
+/** Takım enerjisi: yoklama, görevler, haftalık raporlar ve TTR ilerleyişinin ağırlıklı ortalaması (0-100).
+ *  Verisi olmayan parça (hiç yoklama alınmamış, vadesi gelmiş görev yok…) hesaba katılmaz, ağırlığı diğerlerine dağılır. */
 export function takimEnerjisi(v: DemoVeri) {
   const uyeler = v.uyeler.filter((u) => !u.donduruldu)
   const n = Math.max(1, uyeler.length)
-  const yoklama = uyeler.reduce((a, u) => a + katilim(v, u).genel.yuzde, 0) / n
-  const gorev = v.gorevler.length ? (v.gorevler.filter((g) => g.durum === 'bitti').length / v.gorevler.length) * 100 : 0
+  const b = bugunStr()
+  const yoklamali = v.etkinlikler.some((e) => e.tarih < b && !e.toplanti && v.yoklama[e.id])
+  const yoklama = yoklamali ? uyeler.reduce((a, u) => a + katilim(v, u).genel.yuzde, 0) / n : null
+  // Vadesi gelmemiş bekleyen görev enerjiyi düşürmez: bitenler + süresi geçmiş bekleyenler sayılır
+  const vadeli = v.gorevler.filter((g) => g.durum === 'bitti' || g.son <= b)
+  const gorev = vadeli.length ? (vadeli.filter((g) => g.durum === 'bitti').length / vadeli.length) * 100 : null
   const hafta = gun(-7)
-  const rapor = (uyeler.filter((u) => v.raporlar.some((r) => r.uye === u.id && r.tarih >= hafta)).length / n) * 100
-  const ttr = ttrIlerleme(ttrListesi(v)) * 100
-  const parcalar: [string, number, number, string][] = [['Yoklama', yoklama, 0.3, '#E0313B'], ['Görevler', gorev, 0.25, '#2E9E5B'], ['Raporlar', rapor, 0.2, '#3E7BE0'], ['TTR', ttr, 0.25, '#C9A227']]
-  return { toplam: Math.round(parcalar.reduce((a, [, y, w]) => a + y * w, 0)), parcalar: parcalar.map(([ad, y, w, r]) => ({ ad, yuzde: Math.round(y), agirlik: w, renk: r })) }
+  const rapor = uyeler.length ? (uyeler.filter((u) => v.raporlar.some((r) => r.uye === u.id && r.tarih >= hafta)).length / n) * 100 : null
+  const tl = ttrListesi(v)
+  const ttr = tl.length ? ttrIlerleme(tl) * 100 : null
+  const ham: [string, number | null, number, string][] = [['Yoklama', yoklama, 0.3, '#E0313B'], ['Görevler', gorev, 0.25, '#2E9E5B'], ['Raporlar', rapor, 0.2, '#3E7BE0'], ['TTR', ttr, 0.25, '#C9A227']]
+  const topW = ham.reduce((a, [, y, w]) => a + (y === null ? 0 : w), 0)
+  const parcalar = ham.map(([ad, y, w, renk]) => ({ ad, yuzde: Math.round(y ?? 0), agirlik: y === null || !topW ? 0 : w / topW, renk, veriYok: y === null }))
+  return { toplam: Math.round(ham.reduce((a, [, y], i) => a + (y ?? 0) * parcalar[i].agirlik, 0)), parcalar }
 }

@@ -22,7 +22,7 @@ function kucult(f: File): Promise<string> {
 }
 
 // Geçmiş sezon ekleme / düzenleme (sadece takım kaptanı). Kapak ve fotoğraflar o sezonun galerisine eklenir.
-function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
+export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const s = useS()
   const simdi = Number(aktifSezon(s.veri).id.slice(0, 4))
   const [yil, setYil] = useState(() => z ? Number(z.id.slice(0, 4)) : Array.from({ length: 12 }, (_, i) => simdi - 1 - i).find((y) => !s.veri.sezonlar.some((x) => x.id === `${y}-${String(y + 1).slice(2)}`)) ?? simdi - 1)
@@ -36,7 +36,7 @@ function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
     const yeni: Sezon = { ...(z ?? { id, ad, aktif: false, kadro: [] }), kaptan: f.kaptan.trim() || '—', arac: f.arac.trim() || '—', sonuc: f.sonuc.trim() || 'Bilgi eklenmedi', aciklama: f.aciklama.trim() || undefined, uyeSayisi: Number(f.uyeSayisi) || 0 }
     const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, sezonlar: z ? v.sezonlar.map((x) => (x.id === z.id ? yeni : x)) : [...v.sezonlar, yeni].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id)), galeri: [...g, ...v.galeri] }))
-    s.kaydet('uye', z ? `${yeni.ad} sezonunun bilgilerini düzenledi` : `Geçmiş sezon ekledi: ${yeni.ad}`, [yeni.arac, yeni.sonuc].filter(Boolean).join(' · '))
+    s.kaydet('sezon', z ? `${yeni.ad} sezonunun bilgilerini düzenledi` : `Geçmiş sezon ekledi: ${yeni.ad}`, [yeni.arac, yeni.sonuc].filter(Boolean).join(' · '))
     s.tost(z ? 'Sezon bilgileri güncellendi' : `${yeni.ad} sezonu eklendi, Dosya Arşivi'nde klasörü de açıldı`)
     kapat()
   }
@@ -70,9 +70,14 @@ function KadroEkle({ z, kapat }: { z: Sezon; kapat: () => void }) {
   const [rol, setRol] = useState<KadroKisi['rol']>('uye')
   const u = uye ? s.uye(uye) : undefined
   const kaydet = () => {
-    const k: KadroKisi = tip === 'hesap' ? { id: yeniId('kd'), ad: u!.ad, birim: bi, rol, uye: u!.id } : { id: yeniId('kd'), ad: ad.trim(), birim: bi, rol }
+    // İsimle eklenen kişinin hesabı varsa sahipsiz kayıt açılmaz, doğrudan hesaba bağlanır
+    const esAd = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr')
+    const hesapli = tip === 'isim' ? s.veri.uyeler.find((x) => esAd(x.ad) === esAd(ad)) : u
+    if (tip === 'isim' && !ad.trim()) return
+    if ((z.kadro ?? []).some((x) => (hesapli && x.uye === hesapli.id) || esAd(x.ad) === esAd(hesapli?.ad ?? ad))) return s.tost(`${hesapli?.ad ?? ad.trim()} zaten ${z.ad} kadrosunda`)
+    const k: KadroKisi = hesapli ? { id: yeniId('kd'), ad: hesapli.ad, birim: bi, rol, uye: hesapli.id } : { id: yeniId('kd'), ad: ad.trim(), birim: bi, rol }
     s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: [...(x.kadro ?? []), k] } : x)) }))
-    s.kaydet('uye', `${z.ad} kadrosuna ${k.ad} kişisini ekledi`, `${birim(k.birim).kisa} · ${KADRO_ROL[k.rol]}${k.uye ? ' · hesaba bağlı' : ''}`)
+    s.kaydet('sezon', `${z.ad} kadrosuna ${k.ad} kişisini ekledi`, `${birim(k.birim).kisa} · ${KADRO_ROL[k.rol]}${k.uye ? ' · hesaba bağlı' : ''}`)
     s.tost(`${k.ad} ${z.ad} kadrosuna eklendi`); kapat()
   }
   return (
@@ -177,7 +182,7 @@ export function SezonSayfasi() {
   const fotoEkle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/')); if (!f.length) return
     const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
-    s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('uye', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
+    s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
   const gecmis = veri.uyeler.flatMap((u) => (u.gecmis ?? []).filter((g) => g.sezon === z.ad).map((g) => ({ ad: u.ad, ...g })))
   return (
@@ -211,9 +216,9 @@ export function SezonSayfasi() {
                   <b>{k.ad}</b><span className="etk">{birim(k.birim).kisa}</span>
                   <span className="sag etk" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{KADRO_ROL[k.rol]}
                     {!k.uye && ana && (bagla === k.id
-                      ? <Secici kucuk ara genislik={200} yer="Hesap seç" deger={undefined} degis={(id: string) => { kadroGuncelle((l) => l.map((x) => (x.id === k.id ? { ...x, uye: id } : x))); s.kaydet('uye', `${z.ad} kadrosunda ${k.ad} kaydını hesaba bağladı`); setBagla(null) }} secenekler={kisiSecenek(s.veri.uyeler)} />
+                      ? <Secici kucuk ara genislik={200} yer="Hesap seç" deger={undefined} degis={(id: string) => { kadroGuncelle((l) => l.map((x) => (x.id === k.id ? { ...x, uye: id } : x))); s.kaydet('sezon', `${z.ad} kadrosunda ${k.ad} kaydını hesaba bağladı`); setBagla(null) }} secenekler={kisiSecenek(s.veri.uyeler)} />
                       : <button className="etk giris-link" onClick={() => setBagla(k.id)}>Hesaba bağla</button>)}
-                    {ana && <button className="ikon-btn" style={{ width: 24, height: 24 }} aria-label="Kadrodan çıkar" onClick={() => { kadroGuncelle((l) => l.filter((x) => x.id !== k.id)); s.kaydet('uye', `${z.ad} kadrosundan ${k.ad} kaydını çıkardı`) }}><I n="x" s={13} /></button>}
+                    {ana && <button className="ikon-btn" style={{ width: 24, height: 24 }} aria-label="Kadrodan çıkar" onClick={() => { kadroGuncelle((l) => l.filter((x) => x.id !== k.id)); s.kaydet('sezon', `${z.ad} kadrosundan ${k.ad} kaydını çıkardı`) }}><I n="x" s={13} /></button>}
                   </span>
                 </div>
               ))}

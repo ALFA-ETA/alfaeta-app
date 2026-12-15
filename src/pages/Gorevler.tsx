@@ -15,7 +15,8 @@ export default function Gorevler() {
   const b = bugunStr()
   const degistir = (id: string, durum: 'bekliyor' | 'bitti') => {
     s.guncelle((v) => ({ ...v, gorevler: v.gorevler.map((g) => (g.id === id ? { ...g, durum, bitis: durum === 'bitti' ? bugunStr() : undefined } : g)) }))
-    if (durum === 'bitti') s.kaydet('gorev', `${veri.gorevler.find((g) => g.id === id)?.baslik} görevini bitirdi`)
+    const g = veri.gorevler.find((x) => x.id === id)
+    s.kaydet('gorev', `${g?.baslik} görevini ${durum === 'bitti' ? 'bitirdi' : 'yeniden açtı'}`, g && `Veren: ${s.uye(g.atayan)?.ad ?? '—'} · Son gün: ${g.son}`)
     s.tost(durum === 'bitti' ? 'Görev tamamlandı, kaptanın görecek' : 'Görev geri alındı')
   }
   const ttrBenim = ttrListesi(veri).filter((x) => x.sorumlu.includes(ben!.id) && x.durum !== 'bitti').sort((a, c) => a.son.localeCompare(c.son))

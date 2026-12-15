@@ -1,5 +1,5 @@
 // Profil kartı bannerları: kişinin rolüne göre otomatik, kişi değiştiremez.
-// Görseller public/bannerlar/ içinde (Higgsfield ile üretildi).
+// Görseller public/bannerlar/ içinde (Antigravity / Gemini ile üretildi, 15.12.2026).
 import type { Uye } from './data/demo'
 
 export type BannerTur = 'kaptan' | 'kompozit' | 'mekanik' | 'elektronik' | 'sosyal'

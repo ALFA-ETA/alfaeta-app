@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from '../data/demo'
-import { hexHsl, hslHex, useS, type Ayarlar } from '../store'
+import { hexHsl, hslHex, TAKIM_TON, useS, type Ayarlar } from '../store'
 import { Anahtar, Av, BirimRozet, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
@@ -12,7 +12,7 @@ import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './
 import { TakimLogo } from '../ozelGun'
 
 type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
-const TONLAR = ['#E8474F', '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
+const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
 
 export default function AyarlarPenceresi() {
   const s = useS()
@@ -132,7 +132,7 @@ function RenkKadrani() {
       </div>
       <div className="kadran-alt">
         <label>{t('Canlılık')}</label>
-        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 60} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
+        <input className="kadran-kaydir" type="range" min={0} max={100} value={ayar.canlilik ?? 0} onChange={(e) => ayarla({ canlilik: +e.target.value })} />
         <input className="kadran-kod" value={kod} maxLength={7} onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`; setKod(v); if (/^#[0-9a-f]{6}$/i.test(v)) ayarla({ ton: v.toUpperCase() }) }} aria-label="Renk kodu" />
       </div>
     </div>
@@ -255,7 +255,7 @@ function Hesap() {
         <button className="btn kirmizi-cizgi" onClick={() => setPencere('sil')}>Hesabı sil</button>
       </div>
 
-      <div className="blok" style={{ marginTop: 26, background: 'color-mix(in srgb, #E5A11B 9%, var(--panel))' }}>
+      {!ONLINE && <div className="blok" style={{ marginTop: 26, background: 'color-mix(in srgb, #E5A11B 9%, var(--panel))' }}>
         <h3><I n="sparkles" s={15} c="#E5A11B" /> Demo araçları</h3>
         <div className="etk" style={{ marginBottom: 10 }}>Farklı kişilerin gözünden bakmak için hızlıca geç.</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -266,7 +266,7 @@ function Hesap() {
           ))}
         </div>
         <button className="btn ince kucuk" style={{ marginTop: 10 }} onClick={() => s.sifirla()}><I n="rotate" s={13} /> Demo verisini sıfırla</button>
-      </div>
+      </div>}
 
       {pencere === 'ad' && <AdPenceresi kapat={() => setPencere(null)} />}
       {pencere === 'sifre' && <SifrePenceresi mail={mail} kapat={() => setPencere(null)} />}
@@ -427,13 +427,13 @@ function Hakkinda() {
         <TakimLogo alt="" style={{ width: 84, height: 84, borderRadius: 20, boxShadow: 'var(--golge)' }} />
         <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
         <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
-        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__} {s.online ? '' : ' (demo)'} · {aktifSezon(s.veri).ad} sezonu</div>
+        <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__}{s.online ? '' : ' (demo)'} · {aktifSezon(s.veri).ad} sezonu</div>
         <button className="btn kucuk" style={{ marginTop: 12 }} disabled={bakiyor} onClick={() => { setBakiyor(true); setTimeout(() => { setBakiyor(false); s.tost('En güncel sürümü kullanıyorsun') }, 1200) }}><I n="rotate" s={14} /> {bakiyor ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
       </div>
       <div className="blok" style={{ marginTop: 22 }}>
         <div className="satir"><span className="etk" style={{ width: 110 }}>Geliştiren</span><span><b>Cevdet Enes Araz</b><div className="etk" style={{ fontSize: 12.5, marginTop: 2 }}>Elektronik Mühendisliği</div></span></div>
         <div className="satir"><span className="etk" style={{ width: 110 }}>Kurum</span>Gebze Teknik Üniversitesi</div>
-        <div className="satir"><span className="etk" style={{ width: 110 }}>Demo verisi</span>İsimler temsilidir, sayılar örnektir.</div>
+        {!ONLINE && <div className="satir"><span className="etk" style={{ width: 110 }}>Demo verisi</span>İsimler temsilidir, sayılar örnektir.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
         <button className="btn ince" onClick={() => s.turYeniden()}><I n="help" s={14} /> Tanıtım turunu yeniden başlat</button>
