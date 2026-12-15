@@ -55,7 +55,7 @@ function Kurallar() {
           {(veri.kurallar ?? KURALLAR).map((b, i) => (
             <div key={i} className="blok" style={{ marginBottom: 10 }}>
               <h3><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5 }}>{i + 1}</span>{b.baslik}</h3>
-              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
+              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton-yazi)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
             </div>
           ))}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: kaptan ? undefined : 'center', gap: 12, marginTop: 14 }}>
@@ -259,7 +259,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                 <ArtiMenu kanalId={kanalId} metin={metin} setMetin={setMetin} setEk={setEk} sesBasla={() => setKayit(true)} />
                 <EtiketGirdi deger={metin} degis={setMetin} gonder={gonder} uyeler={uyeler} emojiler={emojiler} girdiRef={girdi} yer={`#${k.ad} kanalına yaz · @ ile etiketle`} />
                 <button className="ikon-btn" data-ipucu="Emoji" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSecici({ id: 'yaz', x: r.right, y: r.top - 430 }) }}><I n="smile-plus" s={18} /></button>
-                <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton)' : undefined }}><I n="send" s={17} /></button>
+                <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton-yazi)' : undefined }}><I n="send" s={17} /></button>
               </>}
             </div>}
           </div>

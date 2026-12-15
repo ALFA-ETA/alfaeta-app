@@ -25,7 +25,7 @@ export default function Kaptan() {
   const birimde = (u: Uye) => kap === 'hepsi' || u.birim === kap || (kap === 'genel')
   return (
     <>
-      <Ust baslik={t('Kaptan Paneli')} alt={kap === 'hepsi' ? 'Tüm takım' : birim(kap).ad} ikon={<I n="crown" s={19} c="var(--ton)" />}>
+      <Ust baslik={t('Kaptan Paneli')} alt={kap === 'hepsi' ? 'Tüm takım' : birim(kap).ad} ikon={<I n="crown" s={19} c="var(--ton-yazi)" />}>
         {ana && <div className="sag" style={{ display: 'flex', gap: 8 }}><Secici deger={kap} degis={setKap} genislik={170} kucuk sagaYasla secenekler={[{ id: 'hepsi', ad: 'Tüm takım', ikon: <i className="secici-nokta" style={{ background: '#E0313B' }} /> }, ...birimSecenek(['elektronik', 'mekanik', 'kompozit', 'sosyal'])]} /><button className="btn ince kucuk" onClick={() => s.katmanAc('sezon-ayar')}><I n="settings" s={14} /> Sezon ayarları</button></div>}
       </Ust>
       <div style={{ padding: '10px 26px 0', borderBottom: '1px solid var(--cizgi)', paddingBottom: 10, overflowX: 'auto' }}><Sekme secenek={secenek} deger={sekme} degis={setSekme} /></div>
@@ -110,7 +110,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
         {tum.map((e) => (
           <label key={e.id} className="yk-aktar-satir">
             <input type="checkbox" checked={secili.includes(e.id)} onChange={(x) => sec(x.target.checked ? [...secili, e.id] : secili.filter((y) => y !== e.id))} />
-            <i style={{ background: e.birim === 'genel' ? '#E8474F' : birim(e.birim).renk }} />
+            <i style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim).renk }} />
             <span style={{ flex: 1, minWidth: 0 }}>{e.baslik}</span>
             <span className="etk">{tarihTR(e.tarih)} · {veri.yoklama[e.id].length} kişi</span>
           </label>
@@ -202,7 +202,7 @@ function Yoklama({ kap }: { kap: BirimId | 'hepsi' }) {
           const g = Object.values(dt).filter((x) => x.gec).length
           return (
             <button key={c.id} className="oge" style={{ color: 'var(--yazi)', background: sec === c.id ? 'var(--dolgu)' : undefined }} onClick={() => degis(c.id)}>
-              <i style={{ width: 8, height: 8, borderRadius: 8, background: c.birim === 'genel' ? '#E8474F' : birim(c.birim).renk, flexShrink: 0 }} />
+              <i style={{ width: 8, height: 8, borderRadius: 8, background: c.birim === 'genel' ? '#B51C29' : birim(c.birim).renk, flexShrink: 0 }} />
               <div style={{ minWidth: 0, flex: 1 }}><div style={{ fontWeight: 550 }}>{c.baslik}</div><div className="etk">{tr.kisaGun(c.tarih)} {tr.kisa(c.tarih)} · {veri.yoklama[c.id] ? `${veri.yoklama[c.id].length} kişi geldi${g ? `, ${g} geç` : ''}` : 'yoklama alınmadı'}</div></div>
               {veri.yoklama[c.id] ? <I n="circle-check" s={15} c="#2E9E5B" /> : <I n="clock" s={14} c="#E5A11B" />}
             </button>
@@ -309,7 +309,7 @@ export function KurallarDuzenle() {
           </div>
           {b.maddeler.map((m, j) => (
             <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, paddingLeft: 32 }}>
-              <I n="check" s={14} c="var(--ton)" />
+              <I n="check" s={14} c="var(--ton-yazi)" />
               <input className="alan" value={m} placeholder="Kural maddesi" onChange={(e) => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.map((y, k) => (k === j ? e.target.value : y)) }))} />
               <button className="ikon-btn" title="Maddeyi sil" onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.filter((_, k) => k !== j) }))}><I n="x" s={14} /></button>
             </div>
@@ -510,7 +510,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
         ))}
       </div>
       {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
@@ -549,7 +549,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
       </div>
       <div className="izgara" style={{ gap: 10 }}>
         <div className="blok">
-          <h3><I n="user-plus" s={16} c="var(--ton)" /> Yeni üye</h3>
+          <h3><I n="user-plus" s={16} c="var(--ton-yazi)" /> Yeni üye</h3>
           <div className="etk" style={{ marginBottom: 10 }}>Takıma sadece davet koduyla girilir. Kod kişiye özeldir ve okul mailine bağlanır.</div>
           <button className="btn" style={{ width: '100%' }} onClick={() => setDavet(true)}><I n="key" s={14} /> Davet kodu oluştur</button>
         </div>
@@ -614,7 +614,7 @@ function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
       {kod ? (
         <div style={{ textAlign: 'center', padding: '10px 0' }}>
           <div className="etk">Davet kodu</div>
-          <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '.08em', fontFamily: 'ui-monospace, monospace', margin: '6px 0 10px', color: 'var(--ton)' }} className="secilebilir">{kod}</div>
+          <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '.08em', fontFamily: 'ui-monospace, monospace', margin: '6px 0 10px', color: 'var(--ton-yazi)' }} className="secilebilir">{kod}</div>
           <div className="etk" style={{ marginBottom: 14 }}>{mail} · {birim(b).kisa} · {yil} katılımlı</div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button className="btn ince" onClick={() => { void navigator.clipboard?.writeText(kod); s.tost('Kod kopyalandı') }}><I n="copy" s={14} /> Kopyala</button>

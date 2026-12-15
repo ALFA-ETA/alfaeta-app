@@ -134,7 +134,7 @@ function RolDuzenle({ u, bitti }: { u: Uye; bitti: () => void }) {
   }
   return (
     <div className="blok" style={{ marginTop: 14, background: 'var(--panel2)' }}>
-      <h3><I n="shield" s={15} c="var(--ton)" /> Rolü düzenle <span className="a">sadece ana kaptan</span></h3>
+      <h3><I n="shield" s={15} c="var(--ton-yazi)" /> Rolü düzenle <span className="a">sadece ana kaptan</span></h3>
       <div className="yan-yana">
         <div className="form-satir"><label>Birim</label><Secici<BirimId> deger={b} degis={(x) => { setB(x); setEt(et.filter((y) => ALT_SISTEMLER[x]?.includes(y))) }} secenekler={birimSecenek(['kompozit', 'mekanik', 'elektronik', 'sosyal'])} /></div>
         <div className="form-satir"><label>Yetki</label><Secici<Rol> deger={rol} degis={setRol} secenekler={[{ id: 'uye', ad: 'Üye' }, { id: 'kaptan', ad: 'Birim kaptanı', ikon: <I n="crown" s={14} c="#E5A11B" /> }]} /></div>
