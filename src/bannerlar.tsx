@@ -1,6 +1,7 @@
 // Profil kartı bannerları: kişinin rolüne göre otomatik, kişi değiştiremez.
 // Görseller public/bannerlar/ içinde (Antigravity / Gemini ile üretildi, 15.12.2026).
 import type { Uye } from './data/demo'
+import { DepoImg } from './ui'
 
 export type BannerTur = 'kaptan' | 'kompozit' | 'mekanik' | 'elektronik' | 'sosyal'
 
@@ -16,13 +17,15 @@ export function bannerTuru(u: Uye): BannerTur {
 // Yazının görselde durduğu dikey konum (kırpma yazıyı ortalasın diye)
 const DIKEY: Record<BannerTur, string> = { kaptan: '52%', kompozit: '50%', mekanik: '50%', elektronik: '50%', sosyal: '50%' }
 
-export function Banner({ tur, yukseklik = 150 }: { tur: BannerTur; yukseklik?: number }) {
+export function Banner({ tur, yukseklik = 150, ozel }: { tur: BannerTur; yukseklik?: number; ozel?: string }) {
+  const style = { display: 'block', width: '100%', height: yukseklik, objectFit: 'cover' as const, objectPosition: `center ${DIKEY[tur]}`, background: '#111' }
+  if (ozel) return <DepoImg src={ozel} alt="" draggable={false} style={style} />
   return (
     <img
       src={`/bannerlar/${tur}.webp`}
       alt=""
       draggable={false}
-      style={{ display: 'block', width: '100%', height: yukseklik, objectFit: 'cover', objectPosition: `center ${DIKEY[tur]}`, background: '#111' }}
+      style={style}
     />
   )
 }

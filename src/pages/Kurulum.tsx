@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { BIRIMLER, okulMaili, sezonKimlik, sezonYili, type BirimId } from '../data/demo'
 import { davetKodu } from '../hesap'
 import { useS } from '../store'
-import { I, Secici } from '../ui'
+import { birimSecenek, I, Secici } from '../ui'
 
 const ADIMLAR = ['Hoş geldin', 'Takım ve sezon', 'Birimler', 'Kaptanlar', 'Hazır']
 type Davet = { ad: string; mail: string; birim: BirimId; kod?: string }
@@ -18,6 +18,7 @@ export default function Kurulum() {
   const sz = sezonKimlik(yil)
   const [alanlar, setAlanlar] = useState<Record<string, string[]>>(v.alanlar ?? {})
   const [yeniAlan, setYeniAlan] = useState<Record<string, string>>({})
+  const [alanEkleAcik, setAlanEkleAcik] = useState<BirimId | null>(null)
   const [davetler, setDavetler] = useState<Davet[]>([
     { ad: '', mail: '', birim: 'elektronik' }, { ad: '', mail: '', birim: 'mekanik' }, { ad: '', mail: '', birim: 'kompozit' }, { ad: '', mail: '', birim: 'sosyal' },
   ])
@@ -77,8 +78,10 @@ export default function Kurulum() {
                     <b><i />{b.ad}</b>
                     <div className="kurulum-alanlar">
                       {(alanlar[b.id] ?? []).map((a) => <span key={a}>{a}<button onClick={() => setAlanlar({ ...alanlar, [b.id]: alanlar[b.id].filter((x) => x !== a) })}><I n="x" s={11} /></button></span>)}
-                      <input placeholder="+ alan ekle" value={yeniAlan[b.id] ?? ''} onChange={(e) => setYeniAlan({ ...yeniAlan, [b.id]: e.target.value })}
-                        onKeyDown={(e) => { const y = (yeniAlan[b.id] ?? '').trim(); if (e.key === 'Enter' && y) { setAlanlar({ ...alanlar, [b.id]: [...(alanlar[b.id] ?? []), y] }); setYeniAlan({ ...yeniAlan, [b.id]: '' }) } }} />
+                      {alanEkleAcik === b.id ? <div className="kurulum-alan-ekle"><input autoFocus placeholder="Alan adı" value={yeniAlan[b.id] ?? ''} onChange={(e) => setYeniAlan({ ...yeniAlan, [b.id]: e.target.value })}
+                        onKeyDown={(e) => { const y = (yeniAlan[b.id] ?? '').trim(); if (e.key === 'Enter' && y) { e.preventDefault(); setAlanlar({ ...alanlar, [b.id]: [...(alanlar[b.id] ?? []), y] }); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) } else if (e.key === 'Escape') setAlanEkleAcik(null) }} />
+                        <button className="btn ince" onClick={() => { const y = (yeniAlan[b.id] ?? '').trim(); if (y) setAlanlar({ ...alanlar, [b.id]: [...(alanlar[b.id] ?? []), y] }); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) }}>Ekle</button></div>
+                        : <button className="kurulum-alan-ekle-btn" onClick={() => setAlanEkleAcik(b.id)}><I n="plus" s={12} /> Alan ekle</button>}
                     </div>
                   </div>
                 ))}
@@ -90,17 +93,17 @@ export default function Kurulum() {
               <h2>Birim kaptanlarını davet et</h2>
               <p className="etk" style={{ marginTop: -4 }}>Her kaptana kendi okul mailine bağlı tek kullanımlık bir davet kodu oluşturulur. Üyeleri sonra kaptanlar davet eder. Bu adımı atlayabilirsin.</p>
               {davetler.map((d, i) => {
-                const b = BIRIMLER.find((x) => x.id === d.birim)!
                 const deg = (p: Partial<Davet>) => setDavetler(davetler.map((x, j) => (j === i ? { ...x, ...p } : x)))
                 return (
-                  <div key={i} className="kurulum-davet">
-                    <span className="kurulum-rozet" style={{ color: b.renk, background: `${b.renk}1A` }}>{b.kisa}</span>
+                  <div key={i} className={`kurulum-davet ${i >= 4 ? 'sonradan-eklenen' : ''}`}>
+                    {i >= 4 ? <button className="kurulum-davet-sil" title="Kaptan satırını sil" aria-label="Kaptan satırını sil" onClick={() => setDavetler(davetler.filter((_, j) => j !== i))}><I n="x" s={14} /></button> : <span className="kurulum-davet-bosluk" />}
+                    <Secici<BirimId> kucuk genislik="100%" deger={d.birim} degis={(birim) => deg({ birim })} secenekler={birimSecenek(birimler.map((x) => x.id))} />
                     <input className="alan" placeholder="Ad soyad" value={d.ad} onChange={(e) => deg({ ad: e.target.value })} />
                     <input className="alan" placeholder={d.ad.trim() ? okulMaili(d.ad) : 'ad.soyad@gtu.edu.tr'} value={d.mail} onChange={(e) => deg({ mail: e.target.value })} />
                   </div>
                 )
               })}
-              <button className="etk giris-link" style={{ marginTop: 4 }} onClick={() => setDavetler([...davetler, { ad: '', mail: '', birim: 'elektronik' }])}>+ Aynı birime ikinci kaptan ekle (Elektronik)</button>
+              <button className="etk giris-link" style={{ marginTop: 4 }} onClick={() => setDavetler([...davetler, { ad: '', mail: '', birim: 'elektronik' }])}><I n="plus" s={13} /> Yeni kaptan ekle</button>
             </>
           )}
           {adim === 4 && (

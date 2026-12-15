@@ -11,12 +11,11 @@ const dugme = (t: string): Hedef => ({ s: '.ana button', t })
 /** İlk girişteki genel tur (Bugün sayfasında) */
 export const GENEL_TUR: TurAdim[] = [
   { baslik: 'Alfa Eta uygulamasına hoş geldin', metin: 'Görevler, raporlar, takvim, duyurular, yoklama ve dosyalar artık tek yerde. Önce kısa bir genel tur, sonra her sayfaya ilk girdiğinde o sayfanın kendi turu açılacak.' },
-  { hedef: { s: '.ara-btn' }, baslik: 'Her şeyi ara', metin: `Kişi, görev, dosya, mesaj ve sayfa arar. Klavyeden ${KMD}K ile de açılır.` },
-  { hedef: { s: '[data-tur="kaptan"]' }, baslik: 'Kaptan Paneli', metin: 'Yoklama, görev verme, raporlar, aktiflik, takvim ve duyurular buradan yönetilir. Üyeler bu bölümü görmez.', kaptan: true },
-  { hedef: { s: '.yan-kaydir' }, baslik: 'Menü', metin: `İşlerim (görev ve rapor), Takım çalışması (takvim, test günlüğü, TTR) ve Takım (ekip, arşiv, sezonlar). Başlıklara tıklayıp grupları katlayabilirsin, ${KMD}1-9 ile sayfalar arasında geçersin.` },
-  { hedef: { s: '[data-tur="kanallar"]' }, baslik: 'Kanallar', metin: 'Duyurular, takım kuralları, genel sohbet ve birim kanalları. Okumadığın kanalda kırmızı nokta görünür. Kanala sağ tıklayıp susturabilir ya da sabitleyebilirsin.' },
-  { hedef: { s: '.yan-gizle-btn' }, baslik: 'Kenar çubuğunu gizle', metin: `Daha geniş alan için menüyü gizleyebilirsin (${KMD}S). Gizliyken fareyi ekranın kenarına götürünce kayarak açılır.` },
-  { hedef: { s: '[data-tur="ben"]' }, baslik: 'Profil, durum ve ayarlar', metin: 'Adına tıklayıp durumunu (çevrimiçi, boşta, rahatsız etmeyin) seçersin. Çark simgesi ayarları açar: profil fotoğrafı, bölümün, tema, dil, bildirimler.' },
+  { hedef: { s: '[data-tur="ara"]' }, baslik: 'Her şeyi ara', metin: `Kişi, görev, dosya, mesaj ve sayfa arar. Klavyeden ${KMD}K ile de açılır.` },
+  { hedef: { s: '[data-tur="isler"], [data-tur="gorevler"]' }, baslik: 'İşler', metin: 'Görevlerin, TTR ilerleyişi, test günlüğü ve malzeme listesi İşler bölümünde.' },
+  { hedef: { s: '[data-tur="sohbet"], [data-tur="kanallar"]' }, baslik: 'Sohbet', metin: 'Gerçek sohbet kanalları bu listede. Duyurular ve takım kuralları ayrı sayfalarda; üye listesi kanal içindeki düğmeyle açılır.' },
+  { hedef: { s: '[data-tur="kaptan"]' }, baslik: 'Yönetim', metin: 'Yoklama, görev verme, raporlar, aktiflik, takvim, duyuru ve sezon yönetimi Kaptan Paneli’nde. Bu başlık yalnızca yetkisi olanlara görünür.', kaptan: true },
+  { hedef: { s: '[data-tur="ben"]' }, baslik: 'Profil, durum ve ayarlar', metin: 'Fotoğrafından profilini ve durumunu açarsın. Yanındaki ayarlar düğmesi profil fotoğrafı, banner, tema, dil ve bildirim tercihlerini içerir.' },
   { hedef: { s: '.tur-yardim' }, baslik: 'Bir şeyi kaçırırsan', metin: 'Bu soru işareti, bulunduğun sayfanın eğitimini yeniden başlatır. Şimdi Bugün sayfasının turuna geçiyoruz.' },
 ]
 
