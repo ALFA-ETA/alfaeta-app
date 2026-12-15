@@ -21,7 +21,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Sıradaki işler (Enes 15.12 onayladı)
 1. PR #1'i ana dala al; GitHub Actions ile Mac/Windows/Linux derleme + Windows/Linux açılış testi (sadece sürümde).
 2. Uygulamayı yeni Supabase'e bağla; önce Enes'in mailiyle uçtan uca giriş testi, sonra kaptanlara yeni davet.
-3. Yeni görseller (Mac: `AlfaEta/Alfa Eta Demo/antigravity-gorseller/`, 52 hazır, Kurban Bayramı eksik), rozet sistemi, "Pit Duvarı" arayüzü (3 mod: Atölye/Pist/Yönetim, sürüklenebilir paneller; araştırma `Alfa Eta Demo/arayuz-arastirma.md`).
+3. Yeni görseller (Mac: `AlfaEta/Alfa Eta Demo/antigravity-gorseller/`, 52 hazır, Kurban Bayramı eksik), rozet sistemi, "Pit Duvarı" arayüzü (3 mod: Atölye/Pist/Yönetim, sürüklenebilir paneller; araştırma `Alfa Eta Demo/arayuz-arastirma.md`). İlk sürümü `src/pages/PitDuvari.tsx` (kenar çubuğunda Bugün'ün altında); telemetri şimdilik sahte veri.
 4. Enes'in düzeltme listesi; Mac'te çalışıp Windows/Linux'ta bozulanlar (liste Enes'ten gelecek).
 
 ## Mac
