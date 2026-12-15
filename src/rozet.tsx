@@ -1,12 +1,12 @@
 // Rozet sistemi: takımdaki gerçek çalışmadan hesaplanır, ayrıca kaydedilmez.
 // Kademeli rozetler bronz → gümüş → altın → elmas; tek seferlik rozetlerin tek kademesi var.
 // Görseller public/rozetler/ (kademeli: <id>-1..4.webp, tek: <id>.webp).
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { sezonYili, type DemoVeri, type Uye } from './data/demo'
+import { useS } from './store'
 import { kidem, Pencere } from './ui'
 
 export const KADEME = ['Bronz', 'Gümüş', 'Altın', 'Elmas'] as const
-const KADEME_RENK = ['#B87333', '#9AA3AD', '#D4A72C', '#5BB8D9']
 
 interface Tanim { id: string; ad: string; olcu: string; esik: number[]; hesap: (v: DemoVeri, u: Uye) => number }
 
@@ -18,7 +18,7 @@ export const ROZETLER: Tanim[] = [
   { id: 'katilim', ad: 'Tam Vaktinde', olcu: 'katıldığı çalışma', esik: [10, 30, 75, 150], hesap: (v, u) => Object.values(v.yoklama).filter((l) => l.includes(u.id)).length },
   { id: 'test', ad: 'Test Pilotu', olcu: 'katıldığı test ve arıza kaydı', esik: [3, 10, 25, 60], hesap: (v, u) => v.testler.filter((t) => t.yapanlar.includes(u.id)).length },
   { id: 'envanter', ad: 'Alet Çantası', olcu: 'malzeme listesinde yaptığı işlem', esik: [10, 40, 100, 250], hesap: (v, u) => (v.malzemeler ?? []).reduce((n, m) => n + m.gecmis.filter((h) => h.kisi === u.id).length, 0) },
-  { id: 'kidem', ad: 'Direksiyon Başında', olcu: 'takımdaki sezon', esik: [1, 2, 3, 4], hesap: (_v, u) => kidem(u) },
+  { id: 'kidem', ad: 'Direksiyon Başında', olcu: 'sezon', esik: [1, 2, 3, 4], hesap: (_v, u) => kidem(u) },
   { id: 'ilk-rapor', ad: 'İlk Tur', olcu: 'ilk raporunu yazdı', esik: [1], hesap: (v, u) => Math.min(1, v.raporlar.filter((r) => r.uye === u.id).length) },
   { id: 'sohbet', ad: 'Telsiz Açık', olcu: 'kanallara yazdığı mesaj', esik: [100], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id).length },
   { id: 'gece', ad: 'Gece Vardiyası', olcu: 'gece 00.00 ile 05.00 arası yazdığı mesaj', esik: [5], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id && Number(m.zaman.slice(11, 13)) < 5 && m.zaman.length > 12).length },
@@ -47,40 +47,41 @@ export const kazanilan = (v: DemoVeri, u: Uye) => rozetDurumu(v, u).filter((r) =
 const resim = (r: RozetDurum) => `/rozetler/${r.t.esik.length > 1 ? `${r.t.id}-${Math.max(1, r.kademe)}` : r.t.id}.webp`
 const kademeAdi = (r: RozetDurum) => (r.t.esik.length > 1 && r.kademe ? KADEME[r.kademe - 1] : '')
 const ROZET_ACIKLAMA: Record<string, string> = {
-  gorev: 'Görev tamamladı.', rapor: 'Rapor paylaştı.', katilim: 'Çalışmaya katıldı.',
-  test: 'Teste katıldı.', envanter: 'Malzeme işlemi yaptı.', kidem: 'Bir sezon takımda kaldı.',
-  'ilk-rapor': 'İlk raporunu paylaştı.', sohbet: '100 mesaj gönderdi.',
-  gece: 'Gece 5 mesaj gönderdi.', yaris: 'Yarış haftasında takımdaydı.',
-  kurucu: 'İlk sezonda takımdaydı.',
+  'ilk-rapor': 'İlk raporunu paylaştı.', sohbet: '100 mesaj gönderdi.', gece: 'Gece 5 mesaj gönderdi.',
+  yaris: 'Yarış haftasında takımdaydı.', kurucu: 'İlk sezonda takımdaydı.',
 }
 const ROZET_KATEGORI: Record<string, string> = {
-  gorev: 'GÖREVLER', rapor: 'RAPORLAR', katilim: 'TAKIM ÇALIŞMALARI', test: 'TESTLER',
-  envanter: 'MALZEME', kidem: 'TAKIM KIDEMİ', 'ilk-rapor': 'İLKLER', sohbet: 'TAKIM KANALLARI',
-  gece: 'TAKIM KANALLARI', yaris: 'YARIŞ', kurucu: 'TAKIM TARİHİ',
+  gorev: 'Görevler', rapor: 'Raporlar', katilim: 'Takım çalışmaları', test: 'Testler',
+  envanter: 'Malzeme', kidem: 'Takım kıdemi', 'ilk-rapor': 'İlkler', sohbet: 'Takım kanalları',
+  gece: 'Takım kanalları', yaris: 'Yarış', kurucu: 'Takım tarihi',
 }
-const ROZET_EYLEM: Record<string, string> = {
-  gorev: 'görev tamamla', rapor: 'rapor yaz', katilim: 'çalışmaya katıl', test: 'test veya arıza kaydına katıl',
-  envanter: 'malzeme işlemi yap', kidem: 'sezon takımda kal', sohbet: 'mesaj gönder', gece: 'gece mesajı gönder',
-}
+const aciklama = (r: RozetDurum) => (r.t.esik.length > 1 ? [kademeAdi(r), `${r.deger} ${r.t.olcu}`].filter(Boolean).join(' · ') : ROZET_ACIKLAMA[r.t.id])
 /** Kazanılan rozetlerin küçük resimleri (profil kartı, açılır kart) */
 export function RozetSerit({ v, u, en = 8, s = 30 }: { v: DemoVeri; u: Uye; en?: number; s?: number }) {
   const l = kazanilan(v, u)
   const [acik, setAcik] = useState(false)
   const [seciliId, setSeciliId] = useState<string | undefined>()
+  const [ipucu, setIpucu] = useState<{ id: string; stil: CSSProperties }>()
   if (!l.length) return null
+  // Kart taşan içeriği kestiği için ipucu ekrana göre konumlanır ve kenarlardan taşmaz
+  const ipucuAc = (id: string, el: HTMLElement) => {
+    const k = el.getBoundingClientRect(), gen = 220
+    const ust = k.top > 190
+    setIpucu({ id, stil: { width: gen, left: Math.max(8, Math.min(k.left + k.width / 2 - gen / 2, innerWidth - gen - 8)), ...(ust ? { bottom: innerHeight - k.top + 8 } : { top: k.bottom + 8 }) } })
+  }
   return (
     <>
       <div className="rozet-serit">
       {l.slice(0, en).map((r) => {
         return (
-          <span key={r.t.id} className="rozet-ipucu">
-            <button className="rozet-tikla" onClick={() => { setSeciliId(r.t.id); setAcik(true) }} aria-label={`${r.t.ad} rozet ayrıntıları`}><img src={resim(r)} alt={r.t.ad} title="Ayrıntıları aç" style={{ width: s, height: s }} /></button>
-            <span className="rozet-ipucu-kutu" role="tooltip">
+          <span key={r.t.id} className="rozet-ipucu" onMouseEnter={(e) => ipucuAc(r.t.id, e.currentTarget)} onMouseLeave={() => setIpucu(undefined)} onFocus={(e) => ipucuAc(r.t.id, e.currentTarget)} onBlur={() => setIpucu(undefined)}>
+            <button className="rozet-tikla" onClick={() => { setIpucu(undefined); setSeciliId(r.t.id); setAcik(true) }} aria-label={`${r.t.ad} rozet ayrıntıları`}><img src={resim(r)} alt={r.t.ad} style={{ width: s, height: s }} /></button>
+            {ipucu?.id === r.t.id && <span className="rozet-ipucu-kutu" role="tooltip" style={ipucu.stil}>
               <img src={resim(r)} alt="" />
               <b>{r.t.ad}</b>
-              <span className="rozet-ipucu-aciklama">{r.t.esik.length > 1 && r.sonraki ? `${r.sonraki} ${ROZET_EYLEM[r.t.id]}.` : ROZET_ACIKLAMA[r.t.id]}</span>
-              <i className="rozet-ipucu-ok" />
-            </span>
+              <span className="rozet-ipucu-aciklama">{aciklama(r)}</span>
+              {r.t.esik.length > 1 && r.sonraki && <span className="rozet-ipucu-aciklama">Sonraki kademe: {r.sonraki} {r.t.olcu}</span>}
+            </span>}
           </span>
         )
       })}
@@ -91,34 +92,8 @@ export function RozetSerit({ v, u, en = 8, s = 30 }: { v: DemoVeri; u: Uye; en?:
   )
 }
 
-/** Tüm rozetler: her rozet koşulunu, mevcut ilerleyişi ve sonraki kademeyi gösterir. */
-export function RozetListe({ v, u }: { v: DemoVeri; u: Uye }) {
-  return (
-    <div className="rozet-liste">
-      {rozetDurumu(v, u).map((r) => {
-        const once = r.t.esik[r.kademe - 1] ?? 0
-        const hedef = r.sonraki ?? r.t.esik.at(-1)!
-        const oran = r.sonraki ? Math.min(1, Math.max(0, (r.deger - once) / (r.sonraki - once))) : 1
-        const nasil = r.t.esik.length > 1
-          ? `${r.t.olcu} sayını artır. Kademeler: ${r.t.esik.map((e, i) => `${KADEME[i]} ${e}`).join(' · ')}`
-          : `${r.t.olcu[0].toLocaleUpperCase('tr')}${r.t.olcu.slice(1)}.`
-        return (
-          <div key={r.t.id} className={`rozet-oge ${r.kademe ? '' : 'kilitli'}`}>
-            <img src={resim(r)} alt="" />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="rozet-ad">{r.t.ad}{kademeAdi(r) && <span style={{ color: KADEME_RENK[r.kademe - 1] }}>{kademeAdi(r)}</span>}</div>
-              <div className="rozet-nasil">{nasil}</div>
-              <div className="rozet-ilerleme-bas">{r.sonraki ? `${r.deger} / ${hedef} ${r.t.olcu}` : `${r.deger} ${r.t.olcu} · ${r.kademe ? 'Tamamlandı' : 'Kilitli'}`}</div>
-              <div className="rozet-cubuk"><i style={{ width: `${r.sonraki ? oran * 100 : r.kademe ? 100 : 0}%`, background: KADEME_RENK[Math.min(r.kademe, KADEME_RENK.length - 1)] }} /></div>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 function RozetTakip({ v, u, ilk, kapat }: { v: DemoVeri; u: Uye; ilk?: string; kapat: () => void }) {
+  const benim = useS().ben?.id === u.id
   const liste = rozetDurumu(v, u)
   const kazanilanlar = liste.filter((r) => r.kademe > 0)
   const kilitli = liste.filter((r) => r.kademe === 0)
@@ -134,17 +109,16 @@ function RozetTakip({ v, u, ilk, kapat }: { v: DemoVeri; u: Uye; ilk?: string; k
     <Pencere kapat={kapat} genislik={900} style={{ width: 'min(900px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', minHeight: 460, padding: 0, display: 'grid', gridTemplateColumns: 'minmax(280px, .78fr) minmax(0, 1.22fr)', overflow: 'hidden' }}>
       <aside className="rozet-sol">
         <header className="rozet-sol-bas">
-          <h2>Rozetlerin</h2>
-          <p>Rozetlerini görüntüle ve açabileceğin yeni rozetleri keşfet.</p>
+          <h2>{benim ? 'Rozetlerin' : `${u.ad.split(' ')[0]} · Rozetler`}</h2>
           <span>{kazanilanlar.length} / {ROZETLER.length} kazanıldı</span>
         </header>
         <div className="rozet-sol-icerik">
-          <h3>Kazandıkların</h3>
+          <h3>Kazanılan</h3>
           <div className="rozet-kareler">
             {kazanilanlar.map((r) => <button key={r.t.id} className={`rozet-kare ${r.t.id === secili.t.id ? 'secili' : ''}`} title={r.t.ad} aria-label={r.t.ad} onClick={() => setSeciliId(r.t.id)}><img src={resim(r)} alt="" /></button>)}
             {kazanilanlar.length === 0 && <span className="etk">Henüz kazanılmış rozet yok.</span>}
           </div>
-          <h3 className="rozet-kilit-bas">Kilidi açılabilir</h3>
+          <h3 className="rozet-kilit-bas">Henüz kazanılmayan</h3>
           <div className="rozet-kareler">
             {kilitli.map((r) => <button key={r.t.id} className={`rozet-kare kilitli ${r.t.id === secili.t.id ? 'secili' : ''}`} title={r.t.ad} aria-label={r.t.ad} onClick={() => setSeciliId(r.t.id)}><img src={resim(r)} alt="" /></button>)}
           </div>
@@ -159,16 +133,16 @@ function RozetTakip({ v, u, ilk, kapat }: { v: DemoVeri; u: Uye; ilk?: string; k
         </div>
         <div className="rozet-detay-icerik">
           <div className="rozet-ilerleme-kutu">
-            <h3>{kademeli ? 'İlerlemen' : 'Kazanma durumu'}</h3>
+            <h3>{kademeli ? 'İlerleme' : 'Kazanma durumu'}</h3>
             <div className="rozet-ilerleme-satir">
               <img src={kademeli ? kademeGorsel(Math.max(0, secili.kademe - 1)) : resim(secili)} alt="" />
               <div className="rozet-ilerleme-orta">
-                <b>{hedef ? `Bir sonraki kademeye ${kalan} ${secili.t.olcu} kaldı` : secili.kademe ? 'Tamamlandı' : `${secili.deger} / ${secili.t.esik[0]} ${secili.t.olcu}`}</b>
+                <b>{hedef && kademeli ? `${secili.kademe ? 'Sonraki' : 'İlk'} kademeye kalan: ${kalan} ${secili.t.olcu}` : secili.kademe ? 'Tamamlandı' : 'Henüz kazanılmadı'}</b>
                 <div className="rozet-cubuk buyuk"><i style={{ width: `${hedef ? oran * 100 : secili.kademe ? 100 : 0}%` }} /></div>
               </div>
-              {hedef && <img src={kademeli ? kademeGorsel(secili.kademe) : resim(secili)} alt="Sonraki rozet" />}
+              {hedef && kademeli && secili.kademe > 0 && <img src={kademeGorsel(secili.kademe)} alt="Sonraki rozet" />}
             </div>
-            <p>{ROZET_ACIKLAMA[secili.t.id]}</p>
+            <p>{aciklama(secili)}</p>
             {kademeli && <div className="rozet-kademe-listesi">{secili.t.esik.map((esik, i) => <div key={esik} className={secili.kademe > i ? 'acildi' : ''}><img src={kademeGorsel(i)} alt="" /><b>{KADEME[i]}</b><span>{esik} {secili.t.olcu}</span></div>)}</div>}
           </div>
         </div>

@@ -1,4 +1,4 @@
-// Profil kartı bannerları: kişinin rolüne göre otomatik, kişi değiştiremez.
+// Profil kartı bannerları: varsayılanı kişinin rolüne göre gelir, kişi Ayarlar > Profilim'den kendi görselini seçebilir.
 // Görseller public/bannerlar/ içinde (Antigravity / Gemini ile üretildi, 15.12.2026).
 import type { Uye } from './data/demo'
 import { DepoImg } from './ui'

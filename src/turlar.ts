@@ -12,9 +12,9 @@ const dugme = (t: string): Hedef => ({ s: '.ana button', t })
 export const GENEL_TUR: TurAdim[] = [
   { baslik: 'Alfa Eta uygulamasına hoş geldin', metin: 'Görevler, raporlar, takvim, duyurular, yoklama ve dosyalar artık tek yerde. Önce kısa bir genel tur, sonra her sayfaya ilk girdiğinde o sayfanın kendi turu açılacak.' },
   { hedef: { s: '[data-tur="ara"]' }, baslik: 'Her şeyi ara', metin: `Kişi, görev, dosya, mesaj ve sayfa arar. Klavyeden ${KMD}K ile de açılır.` },
-  { hedef: { s: '[data-tur="isler"], [data-tur="gorevler"]' }, baslik: 'İşler', metin: 'Görevlerin, TTR ilerleyişi, test günlüğü ve malzeme listesi İşler bölümünde.' },
-  { hedef: { s: '[data-tur="sohbet"], [data-tur="kanallar"]' }, baslik: 'Sohbet', metin: 'Gerçek sohbet kanalları bu listede. Duyurular ve takım kuralları ayrı sayfalarda; üye listesi kanal içindeki düğmeyle açılır.' },
-  { hedef: { s: '[data-tur="kaptan"]' }, baslik: 'Yönetim', metin: 'Yoklama, görev verme, raporlar, aktiflik, takvim, duyuru ve sezon yönetimi Kaptan Paneli’nde. Bu başlık yalnızca yetkisi olanlara görünür.', kaptan: true },
+  { hedef: { s: '[data-tur="gorevler"]' }, baslik: 'İşler', metin: 'Görevlerin ve raporların İşlerim altında. Takvim, test günlüğü, malzeme listesi ve TTR ilerleyişi hemen altında, Takım Çalışması bölümünde.' },
+  { hedef: { s: '[data-tur="sohbet"]' }, baslik: 'Sohbet', metin: 'Genel sohbet ve birim kanalları bu listede. Duyurular ve takım kuralları hemen üstünde, üye listesi kanal içindeki düğmeyle açılır.' },
+  { hedef: { s: '[data-tur="kaptan"]' }, baslik: 'Kaptan Paneli', metin: 'Yoklama, görev verme, raporlar, aktiflik, takvim, duyuru ve sezon yönetimi burada. Bu bölüm yalnızca yetkisi olanlara görünür.', kaptan: true },
   { hedef: { s: '[data-tur="ben"]' }, baslik: 'Profil, durum ve ayarlar', metin: 'Fotoğrafından profilini ve durumunu açarsın. Yanındaki ayarlar düğmesi profil fotoğrafı, banner, tema, dil ve bildirim tercihlerini içerir.' },
   { hedef: { s: '.tur-yardim' }, baslik: 'Bir şeyi kaçırırsan', metin: 'Bu soru işareti, bulunduğun sayfanın eğitimini yeniden başlatır. Şimdi Bugün sayfasının turuna geçiyoruz.' },
 ]
@@ -22,8 +22,7 @@ export const GENEL_TUR: TurAdim[] = [
 /** Sayfa turları. Anahtar: sayfa adı, kanallar için kanal / duyurular / kurallar */
 export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> = {
   bugun: { ad: 'Bugün', adimlar: [
-    { baslik: 'Bugün', metin: 'Günün özeti: sana verilen işler, bu haftanın çalışmaları, takımın durumu ve yaklaşan tarihler.' },
-    { hedef: blok('Takım enerjisi'), baslik: 'Takım enerjisi', metin: 'Takımın genel durumu: yoklama, tamamlanan görevler, haftalık raporlar ve TTR ilerleyişinden hesaplanır. Altındaki dört parçanın üstüne gelince ayrıntısı görünür.' },
+    { baslik: 'Bugün', metin: 'Günün özeti: sana verilen işler, bu haftanın çalışmaları ve yaklaşan tarihler.' },
     { hedef: blok('Yarış haftasına'), baslik: 'Yarışa kalan süre', metin: 'TEKNOFEST yarış haftasına kaç gün kaldığı. Tarihleri takım kaptanı Sezon ayarları > Araç ve yarışma\'dan değiştirir.' },
     { hedef: blok('Teslim tarihleri'), baslik: 'Teslim tarihleri', metin: 'Başvuru, videolar ve TTR gibi resmi teslimlere kalan gün. Yaklaşan teslim kırmızıya döner.' },
     { hedef: blok('Sana verilen görevler'), baslik: 'Sana verilen görevler', metin: 'Kaptanların sana verdiği işler. Bitirince "Bitti"ye bas, kaptanın görür. Tümü\'ne basınca Görevlerim sayfası açılır.' },
@@ -34,7 +33,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
   gorevler: { ad: 'Görevlerim', adimlar: [
     { baslik: 'Görevlerim', metin: 'Sana verilen bütün görevler burada. Görevleri kaptanlar Kaptan Paneli\'nden verir.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Bekleyen ve biten', metin: 'Bekleyen görevlerin ve bitirdiklerin ayrı sekmelerde. Yanlışlıkla bitirdiğini Biten sekmesinden "Geri al" ile geri alabilirsin.' },
-    { hedef: { s: '.ana .izgara > :first-child' }, baslik: 'Görev listesi', metin: 'Her görevde son gün ve kimin verdiği yazar. Son günü geçen görev kırmızıyla işaretlenir. İşi bitirince "Bitti"ye bas.' },
+    { hedef: { s: '.gorev-liste' }, baslik: 'Görev listesi', metin: 'Her görevde son gün ve kimin verdiği yazar. Son günü geçen görev kırmızıyla işaretlenir. Göreve tıklayınca ayrıntısı sağda açılır, işi bitirince oradan "Bitti"ye bas.' },
     { hedef: blok('TTR bölümlerin'), baslik: 'TTR bölümlerin', metin: 'Teknik Tasarım Raporu\'nda sorumlu olduğun bölümler. Tıklayınca TTR İlerleyişi\'nde o bölüm açılır.' },
     { hedef: blok('Özet'), baslik: 'Özet', metin: 'Kaç görevin beklediği ve kaçını bitirdiğin.' },
   ] },
@@ -69,7 +68,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ttr-halka, .ttr-ust' }, baslik: 'Genel ilerleme', metin: 'Raporun ne kadarının bittiği ve teslime kalan gün.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Benim bölümlerim', metin: 'Sadece senin sorumlu olduğun bölümleri görmek için.' },
     { hedef: blok('Birimlere göre'), baslik: 'Birimlere göre', metin: 'Her birimin bölümlerinin ne kadar bittiği.' },
-    { hedef: blok('Şartname kontrolü'), baslik: 'Şartname kontrolü', metin: 'Rapor formatı ve sayfa sınırı gibi kurallar. Uymayan madde kırmızıyla uyarır.' },
+    { hedef: { s: '.ttr-sartname' }, baslik: 'Şartname ve yazım kuralları', metin: 'Tıklayınca açılır. Rapor formatı ve sayfa sınırı gibi kurallar. Uymayan madde kırmızıyla uyarır.' },
     { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır.' },
   ] },
   ekip: { ad: 'Ekip', adimlar: [
@@ -111,7 +110,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.arti-btn' }, baslik: '+ menüsü', metin: 'Dosya ya da fotoğraf yükle (Dosya Arşivi\'ne de düşer), anket aç, test kaydı ekle, mesajı ileri bir saate zamanla ya da sesli mesaj kaydet.' },
     { hedef: { s: '.ana .mesaj, .ana .metin' }, baslik: 'Mesajlar', metin: 'Mesajın üstüne gelince tepki, yanıt ve menü çıkar. Sağ tıkla sabitleyebilir, kopyalayabilir ya da kendi mesajını silebilirsin. Ankette "Oyları görüntüle" kimin neye oy verdiğini gösterir.' },
     { hedef: { s: '.ana .kanal-arac' }, baslik: 'Kanal araçları', metin: 'Bildirim ayarı (hepsi, sadece etiketler, hiçbiri), sabitlenen mesajlar, üye listesi ve kanal içinde arama.' },
-    { hedef: { s: '.uye-panel' }, baslik: 'Üye listesi', metin: 'Takım kaptanı, birim kaptanları ve çalışma alanlarına göre üyeler. Çevrim dışı olanlar en altta. Birine tıklayınca profil kartı açılır, oradan onu etiketleyerek yazabilirsin.' },
+    { hedef: { s: '.uye-panel, .ana .kanal-arac' }, baslik: 'Üye listesi', metin: 'Üye düğmesiyle açılır. Takım kaptanı, birim kaptanları ve çalışma alanlarına göre üyeler. Çevrim dışı olanlar en altta. Birine tıklayınca profil kartı açılır.' },
   ] },
   duyurular: { ad: 'Duyurular', adimlar: [
     { baslik: 'Duyurular', metin: 'Kaptanların resmi duyuruları. Sohbet kanalı değildir, sadece okunur.' },

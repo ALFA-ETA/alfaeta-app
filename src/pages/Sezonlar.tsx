@@ -196,7 +196,7 @@ export function SezonSayfasi() {
       {form && <SezonFormu z={z} kapat={() => setForm(false)} />}
       {ekle && <KadroEkle z={z} kapat={() => setEkle(false)} />}
       <div className="icerik">
-        {z.aktif && <div className="sezon-arac"><div><div className="etk">{z.ad} sezon aracı</div><h2>YANKI</h2><div className="etk">{z.arac}</div></div><img src="/acilis/yanki-yan.webp" alt="YANKI sezon aracı" /></div>}
+        {/yanki/i.test(z.arac ?? '') && <div className="sezon-arac"><div><div className="etk">{z.ad} sezon aracı</div><h2>{z.arac}</h2></div><img src="/acilis/yanki-yan.webp" alt="YANKI sezon aracı" /></div>}
         <div className="izgara" style={{ gridTemplateColumns: '1fr 1.3fr' }}>
           <div className="izgara" style={{ gap: 12 }}>
             <div className="blok">

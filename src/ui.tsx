@@ -203,7 +203,8 @@ export function Secici<T extends string | number>({ deger, degis, secenekler, ar
       const bosUste = r.top - 12
       const yukari = bosAlta < 220 && bosUste > bosAlta
       const maxYukseklik = Math.max(120, Math.min(300, (yukari ? bosUste : bosAlta) - 8))
-      setListaKonum({ position: 'fixed', left: Math.max(8, Math.min(r.left, window.innerWidth - Math.min(360, Math.max(r.width, 120)) - 8)), top: yukari ? undefined : r.bottom + 6, bottom: yukari ? window.innerHeight - r.top + 6 : undefined, minWidth: r.width, maxWidth: 'calc(100vw - 16px)', zIndex: 500, ['--secici-max-yukseklik' as string]: `${maxYukseklik}px` })
+      const yatay = sagaYasla ? { right: Math.max(8, window.innerWidth - r.right), left: 'auto' } : { left: Math.max(8, Math.min(r.left, window.innerWidth - Math.min(360, Math.max(r.width, 120)) - 8)) }
+      setListaKonum({ position: 'fixed', ...yatay, top: yukari ? undefined : r.bottom + 6, bottom: yukari ? window.innerHeight - r.top + 6 : undefined, minWidth: r.width, maxWidth: 'min(360px, calc(100vw - 16px))', zIndex: 500, ['--secici-max-yukseklik' as string]: `${maxYukseklik}px` })
     }
     yerles()
     window.addEventListener('resize', yerles)
@@ -234,7 +235,7 @@ export function Secici<T extends string | number>({ deger, degis, secenekler, ar
         {sec?.ikon}<span className="secici-ad" style={{ color: sec?.renk }}>{sec ? sec.ad : <span className="etk">{yer}</span>}</span><I n="chevron-down" s={14} style={{ marginLeft: 'auto', flexShrink: 0, opacity: 0.6, transform: acik ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }} />
       </button>
       {acik && (
-        <div className="secici-liste" style={{ ...listaKonum, ...(sagaYasla ? { right: 8, left: 'auto' } : {}) }}>
+        <div className="secici-liste" style={listaKonum}>
           {ara && <div className="secici-ara"><I n="search" s={14} /><input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setImlec(0) }} placeholder="Ara" /></div>}
           <div ref={liste} className="secici-kaydir">
             {sonuc.map((x, i) => {

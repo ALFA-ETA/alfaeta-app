@@ -19,6 +19,7 @@ export default function Kurulum() {
   const [alanlar, setAlanlar] = useState<Record<string, string[]>>(v.alanlar ?? {})
   const [yeniAlan, setYeniAlan] = useState<Record<string, string>>({})
   const [alanEkleAcik, setAlanEkleAcik] = useState<BirimId | null>(null)
+  const alanEkle = (id: BirimId, y: string) => setAlanlar((a) => ((a[id] ?? []).includes(y) ? a : { ...a, [id]: [...(a[id] ?? []), y] }))
   const [davetler, setDavetler] = useState<Davet[]>([
     { ad: '', mail: '', birim: 'elektronik' }, { ad: '', mail: '', birim: 'mekanik' }, { ad: '', mail: '', birim: 'kompozit' }, { ad: '', mail: '', birim: 'sosyal' },
   ])
@@ -79,8 +80,8 @@ export default function Kurulum() {
                     <div className="kurulum-alanlar">
                       {(alanlar[b.id] ?? []).map((a) => <span key={a}>{a}<button onClick={() => setAlanlar({ ...alanlar, [b.id]: alanlar[b.id].filter((x) => x !== a) })}><I n="x" s={11} /></button></span>)}
                       {alanEkleAcik === b.id ? <div className="kurulum-alan-ekle"><input autoFocus placeholder="Alan adı" value={yeniAlan[b.id] ?? ''} onChange={(e) => setYeniAlan({ ...yeniAlan, [b.id]: e.target.value })}
-                        onKeyDown={(e) => { const y = (yeniAlan[b.id] ?? '').trim(); if (e.key === 'Enter' && y) { e.preventDefault(); setAlanlar({ ...alanlar, [b.id]: [...(alanlar[b.id] ?? []), y] }); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) } else if (e.key === 'Escape') setAlanEkleAcik(null) }} />
-                        <button className="btn ince" onClick={() => { const y = (yeniAlan[b.id] ?? '').trim(); if (y) setAlanlar({ ...alanlar, [b.id]: [...(alanlar[b.id] ?? []), y] }); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) }}>Ekle</button></div>
+                        onKeyDown={(e) => { const y = (yeniAlan[b.id] ?? '').trim(); if (e.key === 'Enter' && y) { e.preventDefault(); alanEkle(b.id, y); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) } else if (e.key === 'Escape') setAlanEkleAcik(null) }} />
+                        <button className="btn ince" onClick={() => { const y = (yeniAlan[b.id] ?? '').trim(); if (y) alanEkle(b.id, y); setYeniAlan({ ...yeniAlan, [b.id]: '' }); setAlanEkleAcik(null) }}>Ekle</button></div>
                         : <button className="kurulum-alan-ekle-btn" onClick={() => setAlanEkleAcik(b.id)}><I n="plus" s={12} /> Alan ekle</button>}
                     </div>
                   </div>

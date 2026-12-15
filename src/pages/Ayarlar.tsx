@@ -48,14 +48,17 @@ function Profil() {
     r.onload = () => {
       const img = new Image()
       img.onload = () => {
-        const c = document.createElement('canvas'); c.width = 1600; c.height = 420
+        const c = document.createElement('canvas'); c.width = 1200; c.height = 390 // profil kartının oranı; 2x ekrana yeter, depoda az yer tutar
         const o = Math.max(c.width / img.width, c.height / img.height), w = img.width * o, h = img.height * o
-        c.getContext('2d')!.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
-        void resimYukle(c.toDataURL('image/jpeg', 0.86), 'profil-banner', `profil/${ben!.id}`).then((ref) => {
+        const x = c.getContext('2d')!
+        x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height) // saydam görseller JPEG'de bozulmasın
+        x.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
+        void resimYukle(c.toDataURL('image/jpeg', 0.82), 'profil-banner', `profil/${ben!.id}`).then((ref) => {
           s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben!.id ? { ...u, banner: ref } : u) }))
           s.tost('Profil bannerı güncellendi')
         }).catch((e) => s.tost(e instanceof Error ? e.message : String(e)))
       }
+      img.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
       img.src = String(r.result)
     }
     r.readAsDataURL(f)
@@ -113,18 +116,16 @@ function Profil() {
 }
 
 function Gorunum() {
-  const s = useS()
-  const { ayar, ayarla, t } = s
+  const { ayar, ayarla, t } = useS()
   const baslik = (a: string, b?: string) => <div style={{ margin: '18px 0 8px' }}><div className="form-baslik">{a}</div>{b && <div className="etk">{b}</div>}</div>
-
   return (
     <>
       <h2>{t('Görünüm')}</h2>
       {baslik(t('Tema ve renk'), 'Kadranda rengini seç; aşağıdaki kaydırıcı arka planın ne kadar renkli olacağını ayarlar.')}
       <RenkKadrani />
       <div className="satir" style={{ marginTop: 14 }}><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Renkli arka plan')}</b><div className="etk">Kapalıyken arka plan gri olur.</div></div><Anahtar acik={ayar.renkliYan} degis={(v) => ayarla({ renkliYan: v })} /></div>
-      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Yazı boyutu')}</b></div><Sekme secenek={[["kucuk", t('Küçük')], ["normal", t('Normal')], ["buyuk", t('Büyük')]]} deger={ayar.yazi} degis={(v) => ayarla({ yazi: v })} /></div>
-      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Kenar çubuğu konumu')}</b><div className="etk">Menüyü sağda kullanmak isteyenler için.</div></div><Sekme secenek={[["sol", t('Sol')], ["sag", t('Sağ')]]} deger={ayar.yan} degis={(v) => ayarla({ yan: v })} /></div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Yazı boyutu')}</b></div><Sekme secenek={[['kucuk', t('Küçük')], ['normal', t('Normal')], ['buyuk', t('Büyük')]]} deger={ayar.yazi} degis={(v) => ayarla({ yazi: v })} /></div>
+      <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{t('Kenar çubuğu konumu')}</b><div className="etk">Menüyü sağda kullanmak isteyenler için.</div></div><Sekme secenek={[['sol', t('Sol')], ['sag', t('Sağ')]]} deger={ayar.yan} degis={(v) => ayarla({ yan: v })} /></div>
       <div className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}><I n="languages" s={14} /> {t('Dil')}</b><div className="etk">Mesajlar ve raporlar çevrilmez.</div></div><Sekme secenek={[['tr', 'Türkçe'], ['en', 'English']]} deger={ayar.dil} degis={(v) => ayarla({ dil: v })} /></div>
     </>
   )

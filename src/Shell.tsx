@@ -208,12 +208,12 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         {aktif && (
           <>
             <div className="bolum">Takım bilgisi</div>
-            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'duyurular' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'duyurular' })} data-tur="duyurular"><I n="megaphone" s={16} />Duyurular</button>
-            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'kurallar' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'kurallar' })} data-tur="kurallar"><I n="scroll-text" s={16} />Takım kuralları</button>
+            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'duyurular' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'duyurular' })} data-tur="duyurular"><I n="megaphone" s={16} />Duyurular{okunmamis('duyurular') && !sessizMi(kt.tercih('duyurular')) && <i className="oge-nokta" title="Okunmamış duyuru var" />}</button>
+            <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'kurallar' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'kurallar' })} data-tur="kurallar"><I n="scroll-text" s={16} />Takım kuralları{okunmamis('kurallar') && <i className="oge-nokta" title="Kuralları henüz okumadın" />}</button>
             <div className="bolum">{t('Kanallar')}{s.ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 22, height: 22 }} title="Kanal ekle" onClick={() => setKanalEkle(true)}><I n="plus" s={14} /></button>}</div>
             <div data-tur="sohbet">
               {[...kanalListesi(veri)].filter((k) => k.tur === 'sohbet' && s.kanalGorunur(k.id)).sort((a, b) => (kt.sabit.includes(b.id) ? 1 : 0) - (kt.sabit.includes(a.id) ? 1 : 0)).map((k) => {
-                const sessiz = sessizMi(kt.tercih(k.id)) || (s.ayar.pitMod === 'pist' && k.id === 'genel')
+                const sessiz = sessizMi(kt.tercih(k.id))
                 const yeni = okunmamis(k.id) && !sessiz
                 const sec = konum.sayfa === 'kanal' && konum.kanal === k.id
                 return (
