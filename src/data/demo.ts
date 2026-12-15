@@ -101,6 +101,9 @@ export function aktifSezonGuncelle(l: Sezon[], f: (z: Sezon) => Sezon): Sezon[] 
   const z = aktifSezon({ sezonlar: l })
   return l.some((x) => x.id === z.id) ? l.map((x) => (x.id === z.id ? f(x) : x)) : [...l, f(z)]
 }
+/** Başlangıç yılından sezon kimliği ve adı: 2026 → { id: '2026-27', ad: '2026–27' } */
+export const sezonKimlik = (y: number) => ({ id: `${y}-${String(y + 1).slice(2)}`, ad: `${y}–${String(y + 1).slice(2)}` })
+export const sezonBasYil = (id: string) => Number(id.slice(0, 4))
 export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
 export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string }
 export type Goren = BirimId | 'kaptanlar'
