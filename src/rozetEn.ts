@@ -14,7 +14,7 @@ export const ROZET_EN: Record<string, string> = {
   'Telsiz Açık': 'Radio On',
   'Gece Vardiyası': 'Night Shift',
   'Yarış Haftası': 'Race Week',
-  'Kurucu Kadro': 'Founding Crew',
+  Efsane: 'Legend',
   Bronz: 'Bronze',
   Gümüş: 'Silver',
   Altın: 'Gold',

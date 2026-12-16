@@ -1630,6 +1630,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .rozet-cubuk.buyuk i { background: var(--ton); }
 .rozet-ilerleme-kutu > p { margin: 18px 0; padding-top: 18px; border-top: 1px solid var(--cizgi); color: var(--yazi); font-size: 15px; line-height: 1.5; }
 .rozet-kademe-listesi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rozet-kademe-listesi:has(> div:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .rozet-kademe-listesi > div { display: grid; justify-items: center; gap: 5px; padding: 9px 4px; border-radius: 10px; color: var(--soluk); text-align: center; font-size: 11px; }
 .rozet-kademe-listesi > div.acildi { color: var(--yazi); background: var(--dolgu); }
 .rozet-kademe-listesi img { width: 40px; height: 40px; object-fit: contain; }
