@@ -2,9 +2,9 @@
 // Tema takımın kendisi: YANKI pistte gidiyor, altında batarya hücre hücre şarj oluyor. İnternet yoksa araç durur ve uyarı çıkar.
 // Ayrıca BaglantiUyarisi: uygulama açıkken bağlantı koparsa üstte görünen şerit.
 import { useEffect, useRef, useState } from 'react'
-import { bekleyenDinle, ONLINE } from './online'
+import { bekleyenDinle, eskiSurum, ONLINE } from './online'
 import { useS } from './store'
-import { I } from './ui'
+import { disAc, I } from './ui'
 import { TakimLogo } from './ozelGun'
 
 type Adim = 'baglanti' | 'guncelleme' | 'veri'
@@ -35,6 +35,7 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
   const [d, setD] = useState<Record<Adim, Durum>>({ baglanti: 'suruyor', guncelleme: 'bekliyor', veri: 'bekliyor' })
   const [deneme, setDeneme] = useState(0)
   const [cikis, setCikis] = useState(false)
+  const [asgari, setAsgari] = useState<string | null>(null)
   const [ipucu] = useState(() => IPUCLARI[Math.floor(Math.random() * IPUCLARI.length)])
   const veriHazir = s.baglanti !== 'yukleniyor'
   const veriRef = useRef(veriHazir); veriRef.current = veriHazir
@@ -64,6 +65,10 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
         } catch (e) { console.warn('Güncelleme denetlenemedi', e) }
       } else await bekle(600)
       if (iptal) return
+      // Eski sürümle hesap kullanılamaz: sunucudaki asgari sürümden eskiysek burada dururuz (sunucu da RLS ile engeller)
+      const eski = ONLINE ? await eskiSurum() : null
+      if (iptal) return
+      if (eski) { setAsgari(eski); set('guncelleme', 'hata'); return }
       set('guncelleme', 'tamam'); set('veri', 'suruyor')
       while (!veriRef.current && !iptal) await bekle(120)
       await bekle(Math.max(350, 1900 - (Date.now() - bas))); if (iptal) return
@@ -88,7 +93,7 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
   const sarj = cevrimdisi ? 1 : Math.min(10, tamam * 3 + (suruyor ? 1 : 0) + (tamam === 3 ? 1 : 0))
   const satir: [Adim, string, string][] = [
     ['baglanti', 'Bağlantı kontrol ediliyor', cevrimdisi ? 'İnternet bağlantısı yok' : 'Bağlantı var'],
-    ['guncelleme', 'Güncellemeler aranıyor', `Sürüm ${__SURUM__}`],
+    ['guncelleme', 'Güncellemeler aranıyor', asgari ? `Sürüm ${__SURUM__} eski` : `Sürüm ${__SURUM__}`],
     ['veri', ONLINE ? 'Takım verileri yükleniyor' : 'Demo verileri hazırlanıyor', 'Hazır'],
   ]
 
@@ -113,7 +118,16 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
           </div>
         ))}
       </div>
-      {cevrimdisi ? (
+      {asgari ? (
+        <div className="acilis-uyari">
+          <b>Bu sürüm artık kullanılamıyor</b>
+          <span>{`Sürüm ${__SURUM__} eski. Hesabına girmek için en az ${asgari} gerekiyor. Uygulama kendini güncelleyemediyse son sürümü indirip kur.`}</span>
+          <div>
+            <button className="btn" onClick={() => { setAsgari(null); setDeneme((n) => n + 1) }}><I n="rotate" s={14} /> Tekrar dene</button>
+            <button className="btn ince acilis-ince" onClick={() => void disAc('https://github.com/ALFA-ETA/alfaeta-indir/releases/latest')}>Son sürümü indir</button>
+          </div>
+        </div>
+      ) : cevrimdisi ? (
         <div className="acilis-uyari">
           <b>İnternete bağlı değilsin</b>
           <span>{ONLINE ? 'Takım verileri sunucudan geldiği için bağlantı gerekiyor. Bağlantı gelince kendiliğinden devam edeceğim.' : 'Bağlantı gelince kendiliğinden devam edeceğim. Demo sürümü internetsiz de çalışır.'}</span>

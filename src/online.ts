@@ -10,7 +10,23 @@ import type { DemoVeri } from './data/demo'
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const ONLINE = !!(URL && KEY)
-export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'alfaeta-oturum' } }) : null
+export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'alfaeta-oturum' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } }) : null
+
+/** Sürüm karşılaştırma: a<b ise negatif */
+export function surumKarsilastir(a: string, b: string): number {
+  const p = (v: string) => v.split('-')[0].split('.').map((x) => parseInt(x, 10) || 0)
+  const x = p(a), y = p(b)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d }
+  return 0
+}
+
+/** Sunucudaki asgari sürüm; bu sürüm ondan eskiyse o sürümü döndürür, değilse null. Okunamazsa null (engel RLS'te zaten var). */
+export async function eskiSurum(): Promise<string | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('asgari_surum')
+  if (error || typeof data !== 'string') return null
+  return surumKarsilastir(__SURUM__, data) < 0 ? data : null
+}
 
 type Nesne = Record<string, unknown>
 /** basa: yeni kayıt listenin başına eklenir (en yeni üstte); sona: sona eklenir; sira: kullanıcı sıralar */
