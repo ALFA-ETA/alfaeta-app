@@ -50,8 +50,20 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
       if (iptal) return
       if (!var_) { set('baglanti', 'hata'); return }
       set('baglanti', 'tamam'); set('guncelleme', 'suruyor')
-      // Otomatik güncelleme (Tauri updater + GitHub Releases) kurulunca kontrol burada yapılacak; şimdilik kurulu sürüm gösterilir.
-      await bekle(600); if (iptal) return
+      // Otomatik güncelleme: yalnız online masaüstü sürümde, alfaeta-indir'deki son yayımlanmış sürümün latest.json'una bakar.
+      // Yeni sürüm varsa indirir, kurar ve uygulamayı yeniden başlatır. Hata olursa sessizce devam eder.
+      if (ONLINE && '__TAURI_INTERNALS__' in window) {
+        try {
+          const { check } = await import('@tauri-apps/plugin-updater')
+          const g = await check({ timeout: 8000 })
+          if (g && !iptal) {
+            await g.downloadAndInstall()
+            const { relaunch } = await import('@tauri-apps/plugin-process')
+            await relaunch(); return
+          }
+        } catch (e) { console.warn('Güncelleme denetlenemedi', e) }
+      } else await bekle(600)
+      if (iptal) return
       set('guncelleme', 'tamam'); set('veri', 'suruyor')
       while (!veriRef.current && !iptal) await bekle(120)
       await bekle(Math.max(350, 1900 - (Date.now() - bas))); if (iptal) return
