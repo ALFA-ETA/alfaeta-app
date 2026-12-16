@@ -50,6 +50,18 @@
         ],
         "installMode": "currentUser"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU2NkQ0QjhCNzM0QzY4MTkKUldRWmFFeHppMHR0NWdTYnlYZEM2OTBLdWQrdXBVZ25xTmRLQTBhdy93TFZqS01lUS9xdHZ2WUQK",
+      "endpoints": [
+        "https://github.com/ALFA-ETA/alfaeta-indir/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }
