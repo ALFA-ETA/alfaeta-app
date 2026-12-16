@@ -61,7 +61,13 @@
   - "Hangi programda" algılaması (Rust), Votol için gerçek seri port, Araç Modu'na gerçek telemetri.
   - Kaptanın hesapsız üye ekleme yolu sahipsiz kayıt yaratıyor, düzeltilecek.
   - AlfaEta bot sadece kurallı tanıma yapıyor; gerçek AI için Claude API ve Edge Function gerekir.
+- Rozetler (Enes, 16.12): "Kurucu Kadro" rozeti kaldırılacak (`kurucu.webp` dahil). Rozetler daha kolay tamamlanacak; önerilen eşikler: Anahtar Teslim 3/10/25/50, Kayıt Defteri 3/10/25/50, Tam Vaktinde 5/15/40/80, Test Pilotu 2/5/12/25, Alet Çantası 5/20/50/100. Sezon rozeti ("Direksiyon Başında", şimdi katılış yılından hesaplanıyor, 4 kademe) arşivdeki sezon kadrolarından sayılacak ve 5 kademe olacak (1–5 sezon: hazırlık + 4 yıl, 5. kademe görseli Antigravity'den). Arşive sezon eklenirken kaptan eski üyeleri girer: isim yazar, hesabı varsa hesabı seçer, yoksa düz isim kalır; böylece mevcut üyelerin önceki sezonları da sayılır.
+- Araç Modu (Enes, 16.12): garaj kısmı yenilenecek. Ekranın tamamı garaj olacak, araç garajın içinde duracak ve animasyonlar değişecek. Telemetri kısmına dokunulmayacak (bot ve telemetri ekibiyle sonra yapılacak).
+- Rozet kazanma (Enes, 16.12): yeni rozet kazanılınca bildirimle birlikte kısa bir kazanma animasyonu ve kısa bir ses olacak.
 - Kalite planı: GitHub Actions'ta tsc + testler + Mac/Win/Linux derleme ve Windows/Linux açılış testi (sadece sürüm çıkarken). Kaptanlarla 1-2 haftalık beta ve "Hata bildir" butonu.
+
+## Geliştirme fikirleri (sonra, bekleyen değil)
+- Sezon günlüğü / "Wrapped" (Enes, 16.12): Spotify Wrapped gibi, haftalık özetlerden derlenen sezon sonu özeti.
 
 ## 4. Sürüm geçmişi (kısa)
 | Sürüm | İçerik |

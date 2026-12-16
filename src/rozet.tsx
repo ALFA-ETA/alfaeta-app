@@ -1,24 +1,29 @@
 // Rozet sistemi: takımdaki gerçek çalışmadan hesaplanır, ayrıca kaydedilmez.
-// Kademeli rozetler bronz → gümüş → altın → elmas; tek seferlik rozetlerin tek kademesi var.
+// Kademeli rozetler bronz → gümüş → altın → elmas (sezon rozetinde 5. kademe efsane); tek seferlik rozetlerin tek kademesi var.
 // Görseller public/rozetler/ (kademeli: <id>-1..4.webp, tek: <id>.webp).
 import { useState, type CSSProperties } from 'react'
-import { sezonYili, type DemoVeri, type Uye } from './data/demo'
+import { type DemoVeri, type Uye } from './data/demo'
 import { useS } from './store'
 import { kidem, Pencere } from './ui'
 
-export const KADEME = ['Bronz', 'Gümüş', 'Altın', 'Elmas'] as const
+export const KADEME = ['Bronz', 'Gümüş', 'Altın', 'Elmas', 'Efsane'] as const
 
 interface Tanim { id: string; ad: string; olcu: string; esik: number[]; hesap: (v: DemoVeri, u: Uye) => number }
 
-const ilkYil = (v: DemoVeri) => Math.min(...v.sezonlar.map((z) => parseInt(z.id)).filter((n) => n > 1900), sezonYili())
+/** Üyenin takımda olduğu sezon sayısı: arşivdeki sezon kadroları (hesaba bağlı kayıtlar) + aktif sezon.
+ *  Kaptan geçmiş sezonlara eski üyeleri ekledikçe mevcut üyelerin önceki sezonları da sayılır. */
+const sezonSayisi = (v: DemoVeri, u: Uye) => {
+  const arsiv = v.sezonlar.filter((z) => !z.aktif && (z.kadro?.some((k) => k.uye === u.id) || u.gecmis?.some((g) => g.sezon === z.ad || g.sezon === z.id))).length
+  return Math.max(kidem(u), arsiv + (u.ayrildi ? 0 : 1))
+}
 
 export const ROZETLER: Tanim[] = [
-  { id: 'gorev', ad: 'Anahtar Teslim', olcu: 'biten görev', esik: [5, 15, 40, 100], hesap: (v, u) => v.gorevler.filter((g) => g.atanan === u.id && g.durum === 'bitti').length },
-  { id: 'rapor', ad: 'Kayıt Defteri', olcu: 'yazılan rapor', esik: [5, 20, 50, 120], hesap: (v, u) => v.raporlar.filter((r) => r.uye === u.id).length },
-  { id: 'katilim', ad: 'Tam Vaktinde', olcu: 'katıldığı çalışma', esik: [10, 30, 75, 150], hesap: (v, u) => Object.values(v.yoklama).filter((l) => l.includes(u.id)).length },
-  { id: 'test', ad: 'Test Pilotu', olcu: 'katıldığı test ve arıza kaydı', esik: [3, 10, 25, 60], hesap: (v, u) => v.testler.filter((t) => t.yapanlar.includes(u.id)).length },
-  { id: 'envanter', ad: 'Alet Çantası', olcu: 'malzeme listesinde yaptığı işlem', esik: [10, 40, 100, 250], hesap: (v, u) => (v.malzemeler ?? []).reduce((n, m) => n + m.gecmis.filter((h) => h.kisi === u.id).length, 0) },
-  { id: 'kidem', ad: 'Direksiyon Başında', olcu: 'sezon', esik: [1, 2, 3, 4], hesap: (_v, u) => kidem(u) },
+  { id: 'gorev', ad: 'Anahtar Teslim', olcu: 'biten görev', esik: [3, 10, 25, 50], hesap: (v, u) => v.gorevler.filter((g) => g.atanan === u.id && g.durum === 'bitti').length },
+  { id: 'rapor', ad: 'Kayıt Defteri', olcu: 'yazılan rapor', esik: [3, 10, 25, 50], hesap: (v, u) => v.raporlar.filter((r) => r.uye === u.id).length },
+  { id: 'katilim', ad: 'Tam Vaktinde', olcu: 'katıldığı çalışma', esik: [5, 15, 40, 80], hesap: (v, u) => Object.values(v.yoklama).filter((l) => l.includes(u.id)).length },
+  { id: 'test', ad: 'Test Pilotu', olcu: 'katıldığı test ve arıza kaydı', esik: [2, 5, 12, 25], hesap: (v, u) => v.testler.filter((t) => t.yapanlar.includes(u.id)).length },
+  { id: 'envanter', ad: 'Alet Çantası', olcu: 'malzeme listesinde yaptığı işlem', esik: [5, 20, 50, 100], hesap: (v, u) => (v.malzemeler ?? []).reduce((n, m) => n + m.gecmis.filter((h) => h.kisi === u.id).length, 0) },
+  { id: 'kidem', ad: 'Direksiyon Başında', olcu: 'sezon', esik: [1, 2, 3, 4, 5], hesap: sezonSayisi },
   { id: 'ilk-rapor', ad: 'İlk Tur', olcu: 'ilk raporunu yazdı', esik: [1], hesap: (v, u) => Math.min(1, v.raporlar.filter((r) => r.uye === u.id).length) },
   { id: 'sohbet', ad: 'Telsiz Açık', olcu: 'kanallara yazdığı mesaj', esik: [100], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id).length },
   { id: 'gece', ad: 'Gece Vardiyası', olcu: 'gece 00.00 ile 05.00 arası yazdığı mesaj', esik: [5], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id && Number(m.zaman.slice(11, 13)) < 5 && m.zaman.length > 12).length },
@@ -29,7 +34,6 @@ export const ROZETLER: Tanim[] = [
       v.sezonlar.some((z) => !z.aktif && z.arac && z.arac !== '—' && (z.kadro?.some((k) => k.uye === u.id) || u.gecmis?.some((g) => g.sezon === z.ad))),
     ),
   },
-  { id: 'kurucu', ad: 'Kurucu Kadro', olcu: 'takımın ilk sezonunda vardı', esik: [1], hesap: (v, u) => Number(u.katilis <= ilkYil(v)) },
 ]
 
 export interface RozetDurum { t: Tanim; deger: number; kademe: number; sonraki?: number }
@@ -48,12 +52,12 @@ const resim = (r: RozetDurum) => `/rozetler/${r.t.esik.length > 1 ? `${r.t.id}-$
 const kademeAdi = (r: RozetDurum) => (r.t.esik.length > 1 && r.kademe ? KADEME[r.kademe - 1] : '')
 const ROZET_ACIKLAMA: Record<string, string> = {
   'ilk-rapor': 'İlk raporunu paylaştı.', sohbet: '100 mesaj gönderdi.', gece: 'Gece 5 mesaj gönderdi.',
-  yaris: 'Yarış haftasında takımdaydı.', kurucu: 'İlk sezonda takımdaydı.',
+  yaris: 'Yarış haftasında takımdaydı.',
 }
 const ROZET_KATEGORI: Record<string, string> = {
   gorev: 'Görevler', rapor: 'Raporlar', katilim: 'Takım çalışmaları', test: 'Testler',
   envanter: 'Malzeme', kidem: 'Takım kıdemi', 'ilk-rapor': 'İlkler', sohbet: 'Takım kanalları',
-  gece: 'Takım kanalları', yaris: 'Yarış', kurucu: 'Takım tarihi',
+  gece: 'Takım kanalları', yaris: 'Yarış',
 }
 const aciklama = (r: RozetDurum) => (r.t.esik.length > 1 ? [kademeAdi(r), `${r.deger} ${r.t.olcu}`].filter(Boolean).join(' · ') : ROZET_ACIKLAMA[r.t.id])
 /** Kazanılan rozetlerin küçük resimleri (profil kartı, açılır kart) */
