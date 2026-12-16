@@ -25,6 +25,7 @@ import AyarlarPenceresi from './pages/Ayarlar'
 import SezonAyar from './pages/SezonAyar'
 import AracAyar from './pages/AracAyar'
 import Votol from './pages/Votol'
+import { ONLINE } from './online'
 import MalzemeSayfasi from './pages/Malzeme'
 import { sesHazirla } from './ses'
 import Tur from './pages/Tur'
@@ -88,7 +89,7 @@ export default function Shell() {
       {katman === 'ara' && <AraPenceresi />}
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
-      {katman?.startsWith('votol') && <Votol />}
+      {!ONLINE && katman?.startsWith('votol') && <Votol />}
       {s.sezon === s.aktifSezonId && !katman && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
