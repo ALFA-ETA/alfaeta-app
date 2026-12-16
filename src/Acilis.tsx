@@ -14,7 +14,7 @@ const IPUCLARI = [
   'YANKI, Alfa Eta\'nın 2026 aracı. Bu ekranda pistte o gidiyor.',
   'Yüksek gerilim çalışmalarına en az iki kişiyle girilir.',
   'Çalışma bitince alet ve malzemeler yerine konur.',
-  'Malzeme Listesi\'nde AlfaEta bota "krokodil nerede" diye sorabilirsin.',
+  ...(ONLINE ? [] : ['Malzeme Listesi\'nde AlfaEta bota "krokodil nerede" diye sorabilirsin.']),
   'Ctrl+K (Mac\'te ⌘K) ile uygulamanın her yerinde arama yapabilirsin.',
   'Envanterini Excel\'den tek seferde Malzeme Listesi\'ne aktarabilirsin.',
   'Test sürüşünden sonra Test Günlüğü\'ne kayıt girmeyi unutma.',
