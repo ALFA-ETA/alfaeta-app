@@ -8,6 +8,7 @@ import { useS } from '../store'
 import { sesAcik, sesAyarla, sesDurdur, sesGaraj, sesYaris } from '../ses'
 import { aktifSezon, aracParcalari, birim, type AracKurulum, type BirimId } from '../data/demo'
 import Arac3D from './Arac3D'
+import GarajCanli from './GarajCanli'
 
 type Durum = 'iyi' | 'uyari' | 'ariza'
 interface Ornek { t: number; hiz: number; akim: number }
@@ -58,17 +59,25 @@ function Atolye({ k }: { k?: AracKurulum }) {
   useEffect(() => { if (giris) sesGaraj(); return sesDurdur }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [atla, setAtla] = useState(s.katman === 'arac:geri')
   const [cikis, setCikis] = useState(false)
+  const [selamSay, setSelamSay] = useState(0)
   const girisBitti = (erken = true) => { setGiris(false); if (erken) { setAtla(true); sesDurdur() } }
   const sesDegis = () => { const y = !ses; sesAyarla(y); setSes(y); if (!y) sesDurdur() }
   const kapat = () => { setCikis(true); setTimeout(() => s.katmanAc(null), 260) }
+  const aracaTikla = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('.am-ust, .at-pano, .gg, button')) return
+    const r = document.querySelector('.at-garaj-sahne')?.getBoundingClientRect()
+    if (!r) return
+    const x = ((e.clientX - r.left) / r.width) * 2560, y = ((e.clientY - r.top) / r.height) * 1440
+    if (x >= 350 && x <= 1730 && y >= 520 && y <= 1370) setSelamSay((n) => n + 1)
+  }
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (giris) girisBitti(); else kapat() } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }) // eslint-disable-line react-hooks/exhaustive-deps
   const parcalar = aracParcalari(k)
   const birimler = (['elektronik', 'mekanik', 'kompozit'] as BirimId[]).map((b) => { const l = parcalar.filter((p) => p.birim === b); return { b, l, ok: l.filter((p) => p.durum === 'takildi' || p.durum === 'test').length } })
   const ad = k?.ad || (z.arac && !/tasar/i.test(z.arac) ? z.arac : `${z.ad} aracı`)
   const benimBirim = s.ben && ['elektronik', 'mekanik', 'kompozit'].includes(s.ben.birim) ? s.ben.birim : null
   return (
-    <div className={`am at ${cikis ? 'am-cik' : ''} ${atla ? 'am-atla' : ''}`}>
-      <GarajOrtam />
+    <div className={`am at ${cikis ? 'am-cik' : ''} ${atla ? 'am-atla' : ''}`} onClick={aracaTikla}>
+      <GarajOrtam aktif={!giris && !cikis} ses={ses} selamSay={selamSay} />
       <div className="am-ust">
         <div className="am-baslik"><span className="am-logo"><img src="/logo-k.png" alt="" /></span><div><b>ATÖLYE</b><span>Araç Modu</span></div></div>
         <span className="am-cip canli uyari"><i />ATÖLYEDE</span>
@@ -80,9 +89,6 @@ function Atolye({ k }: { k?: AracKurulum }) {
         <button className="am-btn" onClick={kapat}><L.X size={15} /> Çık <kbd>Esc</kbd></button>
       </div>
       <div className="am-izgara at-govde">
-        <div className="at-sahne">
-          <img className="at-foto" src="/arac/atolye.webp" alt="" />
-        </div>
         <div className="at-pano">
           <div className="at-pano-ust"><span>İŞ EMRİ</span><b>{z.ad}</b></div>
           <h1>{ad} atölyede</h1>
@@ -107,40 +113,25 @@ function Atolye({ k }: { k?: AracKurulum }) {
   )
 }
 
-/** Atölye arka planı: delikli alet panosu, asılı aletler, tavan lambaları, zemin, alet arabası, lastikler */
-function GarajOrtam() {
-  const aletler: [L.LucideIcon, number, number, number, number][] = [
-    [L.Wrench, 6, 15, 46, -30], [L.Hammer, 11, 13, 50, 12], [L.Ruler, 16, 16, 44, 80], [L.Drill, 21, 14, 52, 0], [L.Scissors, 26.5, 16, 38, 90],
-    [L.Cable, 72, 14, 48, 0], [L.PlugZap, 77, 16, 40, 0], [L.SprayCan, 82, 14, 42, 0], [L.Wrench, 86.5, 15, 40, 60], [L.HardHat, 91.5, 14, 46, 0],
-  ]
+/** Atölye fotoğrafını ekranı kaplayacak şekilde gösterir. */
+function GarajOrtam({ aktif, ses, selamSay }: { aktif: boolean; ses: boolean; selamSay: number }) {
   return (
-    <div className="at-ortam" aria-hidden>
-      <div className="at-pano-duvar" />
-      {aletler.map(([C, x, y, s, r], i) => (
-        <div key={i} className={`at-alet ${i % 4 === 1 ? 'sallan' : ''}`} style={{ left: `${x}%`, top: `${y}%`, ["--r" as string]: `${r}deg`, animationDelay: `${i * 0.3}s` }}>
-          <span className="at-golge"><C size={s} strokeWidth={1.4} /></span><C size={s} strokeWidth={1.4} />
-        </div>
-      ))}
-      {[22, 50, 78].map((x, i) => <div key={x} className="at-lamba" style={{ left: `${x}%`, animationDelay: `${i * 0.9}s` }}><i /><span /></div>)}
-      <div className="at-zemin"><div className="at-serit" /></div>
-      <div className="at-araba">{[0, 1, 2, 3].map((i) => <i key={i} />)}<span /><span /></div>
-      <div className="at-lastik l1" /><div className="at-lastik l2" /><div className="at-lastik l3" />
-    </div>
+    <GarajCanli aktif={aktif} ses={ses} selamSay={selamSay} />
   )
 }
 
-/** Araç hazır değilken giriş: tavan lambaları titreyerek yanar, garaj kepengi yukarı açılır */
+/** Araç hazır değilken giriş: garaj görseli yukarı kayarak açılır. */
 function GarajGiris({ bitti }: { bitti: (erken?: boolean) => void }) {
-  useEffect(() => { const z = setTimeout(() => bitti(false), 2500) ; return () => clearTimeout(z) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { bitti(false); return }
+    const z = setTimeout(() => bitti(false), 2500)
+    return () => clearTimeout(z)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="gg" onClick={() => bitti()}>
-      <div className="gg-kepenk">
-        <div className="gg-lambalar">{[0, 1, 2].map((i) => <i key={i} style={{ animationDelay: `${0.1 + i * 0.12}s` }} />)}</div>
-        <div className="gg-yazi"><b>ATÖLYE</b><span>ALFA ETA · ARAÇ MODU</span></div>
-        <div className="gg-kulp" />
-        <div className="gg-serit" />
+      <div className="gg-kapi">
+        <img src="/arac/kapi.webp" alt="" />
       </div>
-      <div className="gg-isik" />
     </div>
   )
 }
