@@ -8,3 +8,8 @@ src-tauri/gen/
 *.log
 .DS_Store
 !.env.production
+
+# Mac yerel araçları
+.agents/
+animasyon/
+skills-lock.json
