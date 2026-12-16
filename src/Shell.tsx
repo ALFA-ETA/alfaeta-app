@@ -185,9 +185,9 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         </div>
       </div>
       {aktif && (() => { const am = aktifSezon(s.veri).aracModu; const hazir = am?.durum === 'hazir'; return (
-        <button className={`arac-mod-btn ${hazir ? '' : 'atolyede'}`} onClick={() => { sesHazirla(); katmanAc('arac') }} data-tur="arac">
-          <span className="amb-ik"><img src="/arac/yanki-ust.webp" alt="" draggable={false} /></span>
-          <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı izleme` : 'Atölyede · hazırlanıyor'}</small></span>
+        <button className={`arac-mod-btn ${hazir ? 'hazir' : 'atolyede'}`} onClick={() => { sesHazirla(); katmanAc('arac') }} data-tur="arac">
+          <span className="amb-ik"><I n={hazir ? 'car' : 'wrench'} s={16} /></span>
+          <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı` : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
       <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>

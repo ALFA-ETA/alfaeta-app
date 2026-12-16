@@ -1091,8 +1091,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 /* Kenar çubuğu: Araç Modu düğmesi (kanalların altında) */
 .arac-mod-btn { position: relative; display: flex; align-items: center; gap: 10px; margin: 8px 0 8px; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: #161b26; color: #f2f4f8; text-align: left; cursor: pointer; overflow: hidden; flex-shrink: 0; transition: transform .15s, box-shadow .15s; }
 .arac-mod-btn:hover { background: #1c2230; border-color: rgba(255,255,255,.14); }
-.amb-ik { width: 46px; height: 30px; border-radius: 7px; overflow: hidden; background: #0e121a; flex-shrink: 0; }
-.amb-ik img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.amb-ik { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
 .amb-yazi { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .amb-yazi b { font-size: 13px; }
 .amb-yazi small { font-size: 11px; color: #9aa4b8; }
@@ -1118,7 +1117,12 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 
 /* Araç Modu düğmesi: aramanın üstünde; araç hazır değilken turuncu nabız */
 .arac-mod-btn { margin: 0 2px 10px; }
-.arac-mod-btn.atolyede .amb-canli { background: #F5B53D; color: #F5B53D; }
+.arac-mod-btn.atolyede { border-color: rgba(245,181,61,.28); }
+.arac-mod-btn.atolyede .amb-ik { background: rgba(245,181,61,.14); color: #F5B53D; }
+.arac-mod-btn.atolyede .amb-canli { background: #F5B53D; animation: none; }
+.arac-mod-btn.hazir { border-color: rgba(47,210,154,.32); }
+.arac-mod-btn.hazir .amb-ik { background: rgba(47,210,154,.14); color: #2FD29A; }
+.arac-mod-btn.hazir .amb-yazi small { color: #2FD29A; }
 
 /* Sezon ayarları > Araç Modu */
 .amk-durum { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, #F5B53D 40%, transparent); background: color-mix(in srgb, #F5B53D 9%, var(--panel)); }
