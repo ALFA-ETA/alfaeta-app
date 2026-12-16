@@ -465,10 +465,10 @@ function Hakkinda() {
         <button className="btn ince" onClick={() => s.turYeniden()}><I n="help" s={14} /> Tanıtım turunu yeniden başlat</button>
         <button className="btn ince" onClick={() => { s.katmanAc(null); s.git({ sayfa: 'kanal', kanal: 'kurallar' }) }}><I n="scroll-text" s={14} /> Takım kuralları</button>
       </div>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
+      {!ONLINE && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
         <button className="btn ince kucuk" onClick={() => s.sifirdanBasla()}><I n="sparkles" s={13} /> Sıfırdan kurulumu dene</button>
         <button className="btn ince kucuk" onClick={() => s.sifirla()}><I n="rotate" s={13} /> Örnek veriye dön</button>
-      </div>
+      </div>}
     </>
   )
 }
