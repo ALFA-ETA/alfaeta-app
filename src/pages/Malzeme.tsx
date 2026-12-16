@@ -8,6 +8,7 @@ import MalzemeIceAktar from './MalzemeIceAktar'
 import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
+import { ONLINE } from '../online'
 import { Av, I, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
 
 const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
@@ -90,12 +91,12 @@ export default function MalzemeSayfasi() {
             <button key={ad} className={`ml-kutu ${gorunum === g && g !== 'hepsi' ? 'secili' : ''}`} style={{ ['--c' as string]: c }} onClick={() => setGorunum(g)}><I n={ik} s={16} /><b>{n}</b><span>{ad}</span></button>
           ))}
         </div>
-        <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); setCevap(botCevap(soru, b, tum)) }}>
+        {!ONLINE && <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); setCevap(botCevap(soru, b, tum)) }}>
           <span className="am-bot-av"><img src="/logo-k.png" alt="" /></span>
           <input placeholder='AlfaEta bota sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"' value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
           <button className="btn ince" type="submit"><I n="sparkles" s={14} /> Sor</button>
           {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat">✕</button></div>}
-        </form>
+        </form>}
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
