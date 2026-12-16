@@ -54,4 +54,4 @@ export const isimRengi = (u?: Uye) => (u ? uyeRolleri(u)[0]?.renk ?? '#8E8E93' :
 export const grupRolu = (u: Uye) => uyeRolleri(u).find((r) => r.ayri)
 export const rolUyeSayisi = (r: RolTanim, uyeler: Uye[]) => uyeler.filter((u) => rolUyesi(r, u)).length
 /** Bu izin kişide var mı (herhangi bir rolünden) */
-export const izinVar = (u: Uye | null | undefined, izin: string) => !!u && (u.rol === 'ana' || uyeRolleri(u).some((r) => r.izinler.includes(izin)))
+export const izinVar = (u: Uye | null | undefined, izin: string) => !!u && (u.rol !== 'uye' || uyeRolleri(u).some((r) => r.izinler.includes(izin)))

@@ -3,7 +3,7 @@ import { ttrIlerleme, ttrListesi } from './data/ttr'
 import { birim, bugunStr, DEMO, gun, KANALLAR, type DemoVeri, type Etkinlik, type Goren, type Kanal, type Uye } from './data/demo'
 
 export function etkinlikGorur(e: Etkinlik, u: Uye) {
-  if (u.rol === 'ana') return true
+  if (u.rol !== 'uye') return true
   if (e.toplanti) return e.katilimci === 'genel' || e.katilimci === u.birim || (e.katilimci === 'kaptanlar' && u.rol !== 'uye')
   return e.birim === 'genel' || e.birim === u.birim
 }
@@ -70,7 +70,7 @@ export function kanalTaban(k: Kanal, u: Uye, izin: string): boolean {
 /** Kişinin bu kanalda bu izni var mı: varsayılan → @herkes → rolleri (bir rol izin verirse açılır) */
 export function kanalIzin(k: Kanal, u: Uye | null | undefined, izin: string): boolean {
   if (!u) return false
-  if (u.rol === 'ana') return true
+  if (u.rol !== 'uye') return true
   let v = kanalTaban(k, u, izin)
   const h = k.izinler?.[HERKES]?.[izin]
   if (h) v = h === 'evet'

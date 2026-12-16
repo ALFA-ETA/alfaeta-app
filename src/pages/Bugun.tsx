@@ -27,7 +27,7 @@ export default function Bugun() {
     ...(bt.gorev ? gorevler.slice(0, 2) : []).map((g) => ({ id: `g-${g.id}`, ik: 'list-checks', u: s.uye(g.atayan), baslik: `Yeni görev: ${g.baslik}`, alt: `${s.uye(g.atayan)?.ad} verdi · son gün ${tr.kisa(g.son)}`, zaman: `${g.son}T00:00`, git: () => s.git({ sayfa: 'gorevler' }) })),
     ...veri.etkinlikler.filter((e) => bt.toplanti && e.hatirlat?.simdi !== false && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!)).slice(0, 1).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
   ]
-  const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol === 'ana' || (ben!.rol === 'kaptan' && ben!.birim === x.birim)))
+  const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
   const bildirimler = tumBildirim.filter((x) => !okunan.includes(x.id))
   const bitir = (id: string) => {

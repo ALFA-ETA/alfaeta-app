@@ -631,7 +631,7 @@ function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
             <div className="form-satir"><label>Birim</label><Secici<BirimId> deger={b} disabled={!ana} degis={setB} secenekler={birimSecenek(['kompozit', 'mekanik', 'elektronik', 'sosyal'])} /></div>
             <div className="form-satir"><label>Takıma katılış yılı</label><Secici<number> deger={yil} degis={setYil} secenekler={[2026, 2025, 2024, 2023].map((y) => ({ id: y, ad: String(y) }))} /></div>
           </div>
-          <div className="etk" style={{ marginBottom: 10 }}>Alanını ve yetkisini sonra ana kaptan kişinin profil kartından ayarlar.</div>
+          <div className="etk" style={{ marginBottom: 10 }}>Alanını ve yetkisini sonra kaptanlar kişinin profil kartından ayarlar.</div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={olustur}>{d ? <><I n="check" s={14} /> Kaydet</> : <><I n="key" s={14} /> Oluştur</>}</button></div>
         </>
       )}

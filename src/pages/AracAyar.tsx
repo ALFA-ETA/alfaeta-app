@@ -222,7 +222,7 @@ function BirimParcalari({ b }: { b: BirimId }) {
     <div>
       <h1 className="ta-baslik" style={{ display: 'flex', alignItems: 'center', gap: 10 }}><i className="aa-nokta buyuk" style={{ background: birim(b).renk }} />{birim(b).ad}</h1>
       <div className="aa-bilgi">
-        {izin ? <><I n="pencil" s={13} /> {s.ana ? 'Takım kaptanı olarak düzenleyebilirsin.' : 'Kendi biriminin parçalarını düzenliyorsun.'}</> : <><I n="lock" s={13} /> Sadece görüntüleme. Bu bölümü {birim(b).ad} kaptanları düzenler.</>}
+        {izin ? <><I n="pencil" s={13} /> {s.ana ? 'Kaptan olarak düzenleyebilirsin.' : 'Kendi biriminin parçalarını düzenliyorsun.'}</> : <><I n="lock" s={13} /> Sadece görüntüleme. Bu bölümü {birim(b).ad} kaptanları düzenler.</>}
         {kaptanlar.length > 0 && <span className="aa-kim">Kaptan: {kaptanlar.join(', ')}</span>}
       </div>
       {b === 'elektronik' && (

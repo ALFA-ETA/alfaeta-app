@@ -102,7 +102,7 @@ export default function KanalAyar({ kanal, kapat }: { kanal?: Kanal; kapat: () =
         <div className="ka-govde">
           {bolum === 'genel' && <>
             <h2>{yeni ? 'Kanal ekle' : 'Genel görünüm'}</h2>
-            <div className="etk" style={{ marginBottom: 16 }}>Kanalları sadece ana kaptan yönetir.</div>
+            <div className="etk" style={{ marginBottom: 16 }}>Kanalları kaptanlar yönetir.</div>
             <div className="form-satir"><label>Kanal adı</label>
               <div className="yazma" style={{ padding: '4px 10px' }}>
                 <span style={{ width: 26, height: 26, borderRadius: 7, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${renk} 16%, var(--panel))`, color: renk }}><I n={ikon} s={14} /></span>

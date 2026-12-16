@@ -319,7 +319,8 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const sezon = sezonSecim && veri.sezonlar.some((z) => z.id === sezonSecim) ? sezonSecim : aktifSezonId
   const ben = veriG.uyeler.find((u) => u.id === oturum) ?? null
   const kaptan = !!ben && ben.rol !== 'uye'
-  const ana = ben?.rol === 'ana'
+  // Yönetimde ana kaptan ile birim kaptanları arasında fark yok: tüm kaptanlar her şeyi yönetir
+  const ana = kaptan
   const kapsam: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ben ? [ben.birim] : []
 
   const deger = useMemo<Durum>(() => ({

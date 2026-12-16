@@ -26,8 +26,8 @@ export default function TTR() {
   const [birimFiltre, setBirimFiltre] = useState<'hepsi' | BirimId>('hepsi')
   const [not, setNot] = useState('')
   const ben = s.ben!
-  // Bölümü sadece takım kaptanı ya da o birimin kaptanı yönetir; kişi kendi yazdığı bölümü onaylayamaz
-  const yetkili = (x: Bolum) => ben.rol === 'ana' || (ben.rol === 'kaptan' && ben.birim === x.birim)
+  // Bölümü kaptanlar yönetir; kişi kendi yazdığı bölümü onaylayamaz
+  const yetkili = (_x: Bolum) => ben.rol !== 'uye'
   const [onizle, setOnizle] = useState<{ b: Bolum; v: Surum } | null>(null)
   const [sayfaNo, setSayfaNo] = useState(1)
   const ilerleme = ttrIlerleme(bolumler)
