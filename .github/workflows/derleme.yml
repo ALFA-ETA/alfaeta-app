@@ -29,7 +29,7 @@ jobs:
             exe: src-tauri/target/release/alfa-eta.exe
           - ad: linux
             os: ubuntu-22.04
-            args: --bundles appimage,deb
+            args: --bundles appimage
             exe: src-tauri/target/release/alfa-eta
     runs-on: ${{ matrix.os }}
     # Supabase adresi ve publishable anahtar repodaki .env.production'dan gelir (secret gerekmez).
@@ -74,6 +74,15 @@ jobs:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: Alfa Eta ${{ github.ref_name }}
           releaseDraft: true
+          releaseBody: |
+            ## Hangi dosyayı indireceğim?
+            Aşağıdaki **Assets** listesinden sadece kendi bilgisayarına uygun olanı indir:
+
+            - **Mac:** `.dmg` ile biten dosya
+            - **Windows:** `setup.exe` ile biten dosya
+            - **Linux:** `.AppImage` ile biten dosya
+
+            Diğer dosyalar (`.sig`, `.tar.gz`, `latest.json`) otomatik güncelleme içindir, indirmene gerek yok. Uygulama kurulduktan sonra yeni sürümleri kendisi bulur.
 
       - name: Açılış testi (Linux)
         if: matrix.ad == 'linux'
@@ -102,5 +111,4 @@ jobs:
             src-tauri/target/**/release/bundle/dmg/*.dmg
             src-tauri/target/**/release/bundle/nsis/*.exe
             src-tauri/target/**/release/bundle/appimage/*.AppImage
-            src-tauri/target/**/release/bundle/deb/*.deb
           if-no-files-found: error
