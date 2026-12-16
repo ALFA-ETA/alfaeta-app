@@ -202,3 +202,10 @@ export function sesKivilcim() {
   src.start(t); src.stop(t + sure + 0.01)
 }
 export const sesHazirla = () => { baglam() }
+/** Rozet kazanma: kısa, yumuşak metalik çan (tek tık tını + iki üst ton) */
+export function sesRozet() {
+  const c = baglam(); if (!c) return
+  const t = c.currentTime + 0.02
+  tik(c, t, 3200, 0.06)
+  ;[784, 1175, 1568].forEach((f, i) => ton(c, t + 0.05 + i * 0.07, f, 0.6 - i * 0.12, 'sine', 0.09 - i * 0.02, 0.008))
+}

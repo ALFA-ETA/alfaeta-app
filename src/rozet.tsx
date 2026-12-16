@@ -1,10 +1,11 @@
 // Rozet sistemi: takımdaki gerçek çalışmadan hesaplanır, ayrıca kaydedilmez.
 // Kademeli rozetler bronz → gümüş → altın → elmas (sezon rozetinde 5. kademe efsane); tek seferlik rozetlerin tek kademesi var.
 // Görseller public/rozetler/ (kademeli: <id>-1..4.webp, tek: <id>.webp).
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { type DemoVeri, type Uye } from './data/demo'
 import { useS } from './store'
 import { kidem, Pencere } from './ui'
+import { sesRozet } from './ses'
 
 export const KADEME = ['Bronz', 'Gümüş', 'Altın', 'Elmas', 'Efsane'] as const
 
@@ -168,6 +169,62 @@ export function RozetBolum({ v, u }: { v: DemoVeri; u: Uye }) {
       </div>
       {n ? <RozetSerit v={v} u={u} en={10} s={34} /> : <button className="rozet-bos etk" onClick={() => setAcik(true)}>Henüz rozet yok. İlerleyişi gör</button>}
       {acik && <RozetTakip v={v} u={u} ilk={kazanilan(v, u)[0]?.t.id} kapat={() => setAcik(false)} />}
+    </div>
+  )
+}
+
+// ---- Rozet kazanma bildirimi (16.12.2026) ----
+// Görülen kademeler yalnızca bu cihazda (localStorage) tutulur; sunucuya kayıt yok.
+// İlk açılışta mevcut rozetler sessizce "görüldü" sayılır, sonra yalnızca yeni kazanılan/yükselen kademe kutlanır.
+const KADEME_RENK = ['#b0703c', '#c9ced6', '#d9a62e', '#7fd3ff', '#e7dcc4']
+const renk = (r: RozetDurum) => (r.t.esik.length > 1 ? KADEME_RENK[r.kademe - 1] : KADEME_RENK[2])
+const gorulenAnahtar = (id: string) => `alfaeta-rozet-gorulen-${id}`
+
+/** bekle: tur, Araç Modu ya da başka pencere açıkken kutlama sıraya alınır, kapanınca gösterilir */
+export function RozetKutlama({ bekle }: { bekle?: boolean }) {
+  const { veri, ben, baglanti } = useS()
+  const [sira, setSira] = useState<(RozetDurum & { once: number })[]>([])
+  const zaman = useRef<number>(undefined)
+  useEffect(() => {
+    if (!ben || baglanti !== 'hazir') return
+    // Veri art arda gelebilir (online yükleme); kısa bekleyip son hâline bakılır
+    const t = setTimeout(() => {
+      const anahtar = gorulenAnahtar(ben.id)
+      const liste = rozetDurumu(veri, ben)
+      let gorulen: Record<string, number> | null = null
+      try { gorulen = JSON.parse(localStorage.getItem(anahtar) ?? 'null') } catch { /* bozuk kayıt */ }
+      const yeni = gorulen ? liste.filter((r) => r.kademe > (gorulen![r.t.id] ?? 0)).map((r) => ({ ...r, once: gorulen![r.t.id] ?? 0 })) : []
+      const kayit = { ...(gorulen ?? {}) }
+      liste.forEach((r) => { kayit[r.t.id] = Math.max(kayit[r.t.id] ?? 0, r.kademe) })
+      try { localStorage.setItem(anahtar, JSON.stringify(kayit)) } catch { /* yok */ }
+      if (yeni.length) setSira((s) => [...s, ...yeni.filter((r) => !s.some((x) => x.t.id === r.t.id))])
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [veri, ben, baglanti])
+  const r = bekle ? undefined : sira[0]
+  useEffect(() => {
+    if (!r) return
+    sesRozet()
+    zaman.current = window.setTimeout(() => setSira((s) => s.slice(1)), 4800)
+    return () => clearTimeout(zaman.current)
+  }, [r])
+  if (!r) return null
+  const kapat = () => setSira((s) => s.slice(1))
+  return (
+    <div className="rk-ort" onClick={kapat} role="status" aria-live="polite">
+      <div key={r.t.id + r.kademe} className="rk-kart" style={{ '--rk': renk(r) } as CSSProperties}>
+        <div className="rk-sahne">
+          <span className="rk-halka" />
+          <span className="rk-halka iki" />
+          {Array.from({ length: 12 }, (_, i) => <i key={i} className="rk-parca" style={{ '--a': `${i * 30 + (i % 2) * 12}deg`, '--d': `${70 + (i % 3) * 16}px` } as CSSProperties} />)}
+          <div className="rk-rozet" style={{ maskImage: `url(${resim(r)})`, WebkitMaskImage: `url(${resim(r)})` }}>
+            <img src={resim(r)} alt="" />
+          </div>
+        </div>
+        <div className="rk-ust">{r.once > 0 ? 'Rozet yükseldi' : 'Yeni rozet'}</div>
+        <b className="rk-ad">{r.t.ad}</b>
+        <span className="rk-aciklama">{aciklama(r)}</span>
+      </div>
     </div>
   )
 }

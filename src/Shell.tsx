@@ -36,6 +36,7 @@ import Surukle from './pencere'
 import { pencereModu } from './pencereBoyut'
 import { KMD } from './kisayol'
 import { TakimLogo } from './ozelGun'
+import { RozetKutlama } from './rozet'
 
 export const rolAdi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : `${birim(u.birim).kisa} · ${u.etiketler[0] ?? 'Üye'}`)
 
@@ -94,6 +95,7 @@ export default function Shell() {
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
       <BaglantiUyarisi />
+      <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
       <Tostlar />
     </>
   )
