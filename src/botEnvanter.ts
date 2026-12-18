@@ -1,4 +1,4 @@
-// AlfaEta bot, envanter tarafı. Çevrimdışı ve kurallı çalışır (API anahtarı gerekmez):
+// ZETA (eski adı AlfaEta bot), envanter tarafı. Çevrimdışı ve kurallı çalışır (API anahtarı gerekmez):
 // 1) Takım sözlüğü: listedeki her malzemenin adı, kodu ve takma adı. Bir kod ya da takma ad bir kez
 //    adlandırılınca bot onu sonraki içe aktarmalarda tanır.
 // 2) Atölye kuralları: M6x20, XT90, 16 AWG, 6204-2RS, havya, avometre gibi kısa yazımları tam ada çevirir.

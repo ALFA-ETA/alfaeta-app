@@ -4,8 +4,13 @@
 Geçmiş kararlar, tasarım kuralları ve bekleyen düzeltmeler: `docs/GECMIS-OZET.md` (önce onu da oku).
 Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormadan önerilen seçenekle ilerle ve sonra bildir, token az harca (alt ajan yok; uzun kod yazımı Codex, görseller Antigravity/Gemini).
 
+## ZETA ve elektronik repo (Enes, 18.12.2026)
+- Botun adı ZETA (eski adı AlfaEta bot / JARVIS); uygulama ve elektronik repo birlikte ilerler. Araç izleme ve takım yapay zekâsı planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
+- Uygulama araca komut göndermez (telemetri tek yön). Açık soru: `Votol.tsx`'teki garajda USB ile parametre yazma ve arıza silme (demo) bu kurala göre kalacak mı? Karar Enes'te.
+- Sıradaki iş (öneri): D2 veri sözleşmesi (`ortak/veri-sozlesmesi.yaml`, elektronik repo) ve uygulamada aynı tipler.
+
 ## Kod
-- Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
+- Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `main` dalında; işler dal + PR ile `main`'e gider (Enes, 18.12.2026). `online-gecis` eski (main'in gerisinde), kullanılmaz.
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
 - Online mod `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` ile açılır; yoksa demo (localStorage). Sürüm derlemesi bunları `.env.production`'dan alır; `npm run dev` demo kalır (online denemek için `.env.local`). Sürüm derlemesi bu değerleri repodaki `.env.production` dosyasından alır (yeni proje, publishable anahtar). Yerel `npm run dev` demo kalır; online denemek için `.env.local`.
 - `alfaeta_app_install` reposu yanlışlıkla herkese açık açıldı: gizli yapılacak, sonra kapatılacak. Kurulum dosyaları için kodsuz, herkese açık `alfaeta-indir` reposu açılacak (Enes açar).

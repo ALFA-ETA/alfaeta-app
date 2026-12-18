@@ -284,7 +284,7 @@ export interface MalzemeHareket { zaman: string; kisi: string; degisim?: number;
 export interface Malzeme {
   id: string; birim: BirimId; ad: string; kategori: string; miktar: number; olcu: MalzemeBirim; min: number
   yer?: string; not?: string; tedarikci?: string
-  /** Takımın verdiği stok kodu (ör. E-BAT-03) ve takma adlar (ör. "krokodil", "kırmızı kutu"); arama ve AlfaEta bot bunları tanır */
+  /** Takımın verdiği stok kodu (ör. E-BAT-03) ve takma adlar (ör. "krokodil", "kırmızı kutu"); arama ve ZETA bunları tanır */
   kod?: string; takmaAd?: string
   /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
   siparis?: { kisi: string; tarih: string }
