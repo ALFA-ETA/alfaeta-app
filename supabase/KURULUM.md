@@ -49,4 +49,4 @@ Bu ikisini Claude'a gönder (ikisi de uygulamanın içinde duran açık bilgiler
 ## Güvenlik notları
 - Her tabloda satır düzeyi güvenlik (RLS) açık. Kimse görmemesi gereken veriyi okuyamaz, uygulama değiştirilse bile.
 - Silme yok: uygulamada silinen her şey `arsiv = true` olarak saklanır.
-- AlfaEta bot tablolarına (oturumlar, telemetri_ozet, ariza_olaylari, dtc_sozlugu) üyeler sadece okur; yazma yalnız sunucu tarafından (Edge Function) yapılacak.
+- ZETA (eski adı AlfaEta bot) tablolarına (oturumlar, telemetri_ozet, ariza_olaylari, dtc_sozlugu) üyeler sadece okur; yazma yalnız sunucu tarafından (Edge Function) yapılacak.

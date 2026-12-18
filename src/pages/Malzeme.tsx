@@ -1,6 +1,6 @@
 // Malzeme Listesi (Enes 03.12.2026): atölyedeki malzemeler, her birimin kendi listesi.
 // Herkes tüm birimlerin listesini görür. Bir birimin listesini SADECE o birimin üyeleri değiştirir (Enes 11.12.2026; takım kaptanı da yalnız okur).
-// Excel'den içe aktarma (MalzemeIceAktar) ve AlfaEta bot (kod/takma ad tanıma, "Bota sor") 11.12.2026.
+// Excel'den içe aktarma (MalzemeIceAktar) ve ZETA (kod/takma ad tanıma, "Bota sor") 11.12.2026.
 // Eşiğin altına düşen ya da "alınmalı" denen malzemeler Alınacaklar'a düşer; birim kaptanı "sipariş verildi" der. Silme yok, listeden kaldırılır.
 import { useMemo, useState } from 'react'
 import { botCevap } from '../botEnvanter'
@@ -93,7 +93,7 @@ export default function MalzemeSayfasi() {
         </div>
         {!ONLINE && <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); setCevap(botCevap(soru, b, tum)) }}>
           <span className="am-bot-av"><img src="/logo-k.png" alt="" /></span>
-          <input placeholder='AlfaEta bota sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"' value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
+          <input placeholder={'ZETA\'ya sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"'} value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
           <button className="btn ince" type="submit"><I n="sparkles" s={14} /> Sor</button>
           {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat">✕</button></div>}
         </form>}

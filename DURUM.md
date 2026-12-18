@@ -4,8 +4,8 @@
 Geçmiş kararlar, tasarım kuralları ve bekleyen düzeltmeler: `docs/GECMIS-OZET.md` (önce onu da oku).
 Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormadan önerilen seçenekle ilerle ve sonra bildir, token az harca (alt ajan yok; uzun kod yazımı Codex, görseller Antigravity/Gemini).
 
-## AlfaEta bot ve elektronik repo (Enes, 18.12.2026)
-- Araç izleme botu ve takım yapay zekâsı (JARVIS) planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
+## ZETA ve elektronik repo (Enes, 18.12.2026)
+- Botun adı ZETA (eski adı AlfaEta bot / JARVIS); uygulama ve elektronik repo birlikte ilerler. Araç izleme ve takım yapay zekâsı planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
 - Uygulama araca komut göndermez (telemetri tek yön). Açık soru: `Votol.tsx`'teki garajda USB ile parametre yazma ve arıza silme (demo) bu kurala göre kalacak mı? Karar Enes'te.
 - Sıradaki iş (öneri): D2 veri sözleşmesi (`ortak/veri-sozlesmesi.yaml`, elektronik repo) ve uygulamada aynı tipler.
 
