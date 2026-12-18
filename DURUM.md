@@ -4,8 +4,8 @@
 Geçmiş kararlar, tasarım kuralları ve bekleyen düzeltmeler: `docs/GECMIS-OZET.md` (önce onu da oku).
 Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormadan önerilen seçenekle ilerle ve sonra bildir, token az harca (alt ajan yok; uzun kod yazımı Codex, görseller Antigravity/Gemini).
 
-## AlfaEta bot ve elektronik repo (Enes, 18.12.2026)
-- Araç izleme botu ve takım yapay zekâsı (JARVIS) planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
+## ZETA ve elektronik repo (Enes, 18.12.2026)
+- Takım yapay zekâsı ve araç izleme sistemi **ZETA**'nın planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
 - Uygulama araca komut göndermez (telemetri tek yön).
 
 ## Kod

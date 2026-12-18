@@ -282,7 +282,7 @@ function BotAv() {
   return <span className="av bot-av" style={{ width: 36, height: 36 }}><img src="/logo-k.png" alt="" /></span>
 }
 
-// AlfaEta botunun doğum günü kartı (genel kanalda, o gün sabah 09.00'da)
+// ZETA'nın doğum günü kartı (genel kanalda, o gün sabah 09.00'da)
 function DogumKarti({ id, tepki, kisiTik }: { id: string; tepki: number; kisiTik: (u: Uye) => void }) {
   const s = useS()
   const u = s.uye(id)
