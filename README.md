@@ -2,6 +2,8 @@
 
 GTÜ Alfa Eta Elektrikli Araç Takımı'nın takım uygulaması (Tauri 2 + React 19 + TypeScript + Vite).
 
+Uygulamayı devralıyorsan önce [docs/DEVIR.md](docs/DEVIR.md) dosyasını oku. Yapay zeka asistanları için rehber: [AGENTS.md](AGENTS.md).
+
 İki modda çalışır:
 - **Demo** (varsayılan): veriler cihazda (localStorage), örnek verilerle.
 - **Online**: `.env` içinde `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` varsa açılır. Giriş okul maili + maile gelen kod + kişiye özel davet kodu + şifre. Veriler Supabase'te, sohbet gerçek zamanlı. Kurulum: [supabase/KURULUM.md](supabase/KURULUM.md).
