@@ -4,6 +4,10 @@
 Geçmiş kararlar, tasarım kuralları ve bekleyen düzeltmeler: `docs/GECMIS-OZET.md` (önce onu da oku).
 Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormadan önerilen seçenekle ilerle ve sonra bildir, token az harca (alt ajan yok; uzun kod yazımı Codex, görseller Antigravity/Gemini).
 
+## AlfaEta bot ve elektronik repo (Enes, 18.12.2026)
+- Araç izleme botu ve takım yapay zekâsı (JARVIS) planı `ALFA-ETA/alfaeta-elektronik` reposunda, `telemetri/alfaeta-bot/` (ANLATIM, HEDEF, GEREKSINIMLER, YOL-HARITASI). Uygulamanın payı GEREKSINIMLER D1-D5 ve E1-E8. Ayrıntı ve kurallar: `AGENTS.md`.
+- Uygulama araca komut göndermez (telemetri tek yön).
+
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
