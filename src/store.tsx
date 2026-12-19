@@ -3,7 +3,7 @@ import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVer
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle } from './online'
+import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 
@@ -212,10 +212,11 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const tostRef = useRef<(m: string) => void>(() => {})
   const sonEsitle = useRef(0)
   const sessizYenile = useCallback(async () => {
-    if (!sb || Date.now() - sonEsitle.current < 4000) return
+    if (!sb || yazmaVar() || Date.now() - sonEsitle.current < 4000) return
     sonEsitle.current = Date.now()
     try {
       const taze = eksikTamamla(await veriYukle())
+      if (yazmaVar()) return
       setVeri((eski) => (JSON.stringify(eski) === JSON.stringify(taze) ? eski : taze))
     } catch { /* sessiz geç, bir sonraki odaklanmada tekrar dener */ }
   }, [setVeri])

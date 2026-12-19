@@ -91,11 +91,11 @@ export function RolCubugu({ u, acikDegis, stil }: { u: Uye; acikDegis?: () => vo
   const kaldirabilir = (r: RolTanim) => {
     if (!yetkili || r.kilitli) return false
     if (!r.oto) return true
-    return u.rol !== 'ana' && r.oto.rol === 'kaptan'
+    return s.ana && u.rol !== 'ana' && r.oto.rol === 'kaptan'
   }
   const eklenebilir = roller().filter((r) => {
     if (r.kilitli || rolUyesi(r, u)) return false
-    if (r.oto && u.rol === 'ana') return false
+    if (r.oto && (!s.ana || u.rol === 'ana')) return false
     if (r.alan && u.birim !== 'genel' && r.alan !== u.birim) return false
     return true
   })

@@ -135,12 +135,16 @@ export default function Giris() {
         if (adim === 'unut-sifre') s.tost('Şifren değişti')
         await s.yenile()
         const uid = (await sb!.auth.getUser()).data.user?.id
-        const ad = yeniAd || s.ben?.ad
-        if (adim === 'ilk-sifre' && yeniKatildi.current && uid && ad) {
+        if (adim === 'ilk-sifre' && yeniKatildi.current && uid) {
           yeniKatildi.current = false
-          const hg = hosGeldinMesaj(uid, ad)
-          s.guncelle((v) => (v.mesajlar.some((x) => x.id === hg.id) ? v : { ...v, mesajlar: [...v.mesajlar, hg] }))
+          s.guncelle((v) => {
+            const ad = yeniAd || v.uyeler.find((x) => x.id === uid)?.ad
+            if (!ad) return v
+            const hg = hosGeldinMesaj(uid, ad)
+            return v.mesajlar.some((x) => x.id === hg.id) ? v : { ...v, mesajlar: [...v.mesajlar, hg] }
+          })
         }
+        const ad = yeniAd || s.ben?.ad
         if (adim === 'ilk-sifre') setTimeout(() => s.tost(ad ? `Hoş geldin ${ad.split(' ')[0]}` : 'Takıma hoş geldin'), 300)
         return
       }

@@ -165,6 +165,8 @@ async function bosalt() {
 if (typeof window !== 'undefined') addEventListener('online', () => { deneme = 0; void bosalt() })
 /** Açılışta önceki oturumdan kalan yazmaları gönderir (veri yüklenmeden önce çağrılır) */
 export async function bekleyenleriGonder() { if (bekleyen.length) await bosalt() }
+/** Kuyrukta gönderilmeyi bekleyen ya da sürmekte olan yazma var mı */
+export const yazmaVar = () => calisiyor || bekleyen.length > 0
 
 function sirala(isler: Is[]) {
   if (!isler.length) return
