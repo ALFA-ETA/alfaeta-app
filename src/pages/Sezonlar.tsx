@@ -391,7 +391,6 @@ export function SezonSayfasi() {
       {ekle.acik && <KadroEkle z={z} duzenle={ekle.duzenle} ilkBirim={ekle.birim} ilkRol={ekle.rol} kapat={() => setEkle({ acik: false })} />}
       {secUye && <UyeKarti u={secUye} kapat={() => setSecUye(null)} />}
       <div className="icerik">
-        {/yanki/i.test(z.arac ?? '') && <div className="sezon-arac"><div><div className="etk">{z.ad} sezon aracı</div><h2>{z.arac}</h2></div><img src="/acilis/yanki-yan.webp" alt="YANKI sezon aracı" /></div>}
         <div className="izgara" style={{ gridTemplateColumns: '1fr 1.3fr', marginBottom: 14 }}>
           <div className="izgara" style={{ gap: 12 }}>
             <div className="blok">
