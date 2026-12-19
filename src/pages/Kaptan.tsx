@@ -1,10 +1,10 @@
 import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, birim, bugunStr, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, birim, bugunStr, ETKINLIK_RENK, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
-import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
+import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
@@ -55,7 +55,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
   const s = useS()
   const { veri } = s
   const b = bugunStr()
-  const tum = veri.etkinlikler.filter((e) => !e.toplanti && e.tarih <= b && veri.yoklama[e.id]).sort((x, y) => y.tarih.localeCompare(x.tarih))
+  const tum = veri.etkinlikler.filter((e) => !e.toplanti && !e.etkinlik && e.tarih <= b && veri.yoklama[e.id]).sort((x, y) => y.tarih.localeCompare(x.tarih))
   const [secili, setSecili] = useState<string[]>(tum.some((e) => e.id === ilk) ? [ilk] : [])
   const [hazir, setHazir] = useState(false)
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi']
@@ -130,7 +130,7 @@ function Yoklama({ kap }: { kap: BirimId | 'hepsi' }) {
   const { veri, ben } = s
   const tr = useTarih()
   const b = bugunStr()
-  const calismalar = veri.etkinlikler.filter((e) => !e.toplanti && e.tarih <= b && e.tarih >= gun(-21)).sort((x, y) => y.tarih.localeCompare(x.tarih) || (x.birim === kap ? -1 : 1))
+  const calismalar = veri.etkinlikler.filter((e) => !e.toplanti && !e.etkinlik && e.tarih <= b && e.tarih >= gun(-21)).sort((x, y) => y.tarih.localeCompare(x.tarih) || (x.birim === kap ? -1 : 1))
   const [sec, setSec] = useState(calismalar[0]?.id ?? '')
   const e = veri.etkinlikler.find((x) => x.id === sec)
   const SIRA: BirimId[] = ['kompozit', 'mekanik', 'elektronik', 'sosyal']
@@ -494,7 +494,7 @@ function Aktiflik({ birimde }: { birimde: (u: Uye) => boolean }) {
 function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
   const s = useS()
   const tr = useTarih()
-  const [ekle, setEkle] = useState<'calisma' | 'toplanti' | null>(null)
+  const [ekle, setEkle] = useState<'calisma' | 'toplanti' | 'etkinlik' | null>(null)
   const b = bugunStr()
   const l = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(21) && (kap === 'hepsi' || e.birim === kap || e.katilimci === kap || e.katilimci === 'genel' || e.katilimci === 'kaptanlar' || (!e.toplanti && e.birim === 'genel'))))
   return (
@@ -505,13 +505,14 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
           <div key={e.id} className="gun">
             <div className="tarih">{tr.kisaGun(e.tarih)}<b>{tr.gunNo(e.tarih)}</b></div>
             <div style={{ flex: 1, minWidth: 0 }}><b>{e.baslik}</b><div className="etk">{e.saat}–{e.bitis} · {yerYazi(e)} · {s.uye(e.duzenleyen)?.ad.split(' ')[0]}</div></div>
-            {e.toplanti ? <Rozet c="#7C5CE0"><I n="users" s={11} /> Toplantı</Rozet> : <BirimRozet b={e.birim} />}
+            <TurRozet e={e} />
           </div>
         ))}
       </div>
       {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('etkinlik')}><h3><I n="party-popper" s={17} c={ETKINLIK_RENK} /> Etkinlik ekle</h3><div className="etk">Takım yemeği, gezi, kutlama gibi etkinlikler. Yoklamaya girmez.</div></button>
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
     </div>

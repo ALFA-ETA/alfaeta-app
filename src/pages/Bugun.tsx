@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, birim, bugunStr, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, birim, bugunStr, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
-import { Av, ekleriYukle, EkKart, I, Rozet, Secici, useTarih, Ust, yerYazi } from '../ui'
+import { Av, ekleriYukle, EkKart, I, Secici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
@@ -90,7 +90,7 @@ export default function Bugun() {
                 <button key={e.id} className="gun" style={{ width: '100%', textAlign: 'left' }} onClick={() => s.git({ sayfa: 'takvim', sekme: e.id })}>
                   <div className="tarih">{tr.kisaGun(e.tarih)}<b>{tr.gunNo(e.tarih)}</b></div>
                   <div style={{ minWidth: 0 }}><b>{e.baslik}</b><div className="etk">{e.saat} · {yerYazi(e)}</div></div>
-                  <span className="sag">{e.toplanti ? <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Toplantı</Rozet> : <Rozet c={birim(e.birim).renk}>{birim(e.birim).kisa}</Rozet>}</span>
+                  <span className="sag"><TurRozet e={e} /></span>
                 </button>
               ))}
             </div>
@@ -112,7 +112,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
   const { ben, veri, t } = s
   const tr = useTarih()
   const b = bugunStr()
-  const calismalar = veri.etkinlikler.filter((e) => e.tarih <= b && e.tarih >= gun(-14) && !e.toplanti && (e.birim === 'genel' || e.birim === ben!.birim)).sort((a, c) => c.tarih.localeCompare(a.tarih))
+  const calismalar = veri.etkinlikler.filter((e) => e.tarih <= b && e.tarih >= gun(-14) && !e.toplanti && !e.etkinlik && (e.birim === 'genel' || e.birim === ben!.birim)).sort((a, c) => c.tarih.localeCompare(a.tarih))
   const [calisma, setCalisma] = useState(calismalar[0]?.id ?? '')
   const [metin, setMetin] = useState('')
   const [ekler, setEkler] = useState<Ek[]>([])

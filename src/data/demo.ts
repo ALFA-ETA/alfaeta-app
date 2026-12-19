@@ -18,6 +18,8 @@ export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'bel
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
+  /** Takım etkinliği (yemek, gezi, kutlama): takvimde koyu sarı görünür, yoklamaya girmez */
+  etkinlik?: boolean
   yer?: string; link?: string; gundem?: string; duzenleyen: string; katilimci: BirimId | 'kaptanlar'
   /** Planlayanın bildirim seçimi: hemen haber ver, 15 dk önce, başlarken (yoksa hepsi açık) */
   hatirlat?: { simdi: boolean; onbes: boolean; baslarken: boolean }
@@ -119,6 +121,8 @@ export const BIRIMLER: Birim[] = [
   { id: 'sosyal', ad: 'Sosyal Medya ve Sponsorluk', kisa: 'Sosyal Medya', renk: '#B54AC4', ikon: 'camera' },
 ]
 export const TOPLANTI_RENK = '#7C5CE0'
+/** Takım etkinlikleri: koyu, okunur bir sarı (dark goldenrod) */
+export const ETKINLIK_RENK = '#B8860B'
 export const birim = (id: BirimId) => BIRIMLER.find((b) => b.id === id)!
 
 export const ALT_SISTEMLER: Record<string, string[]> = {
@@ -247,6 +251,7 @@ function etkinlikUret(): Etkinlik[] {
   l.push({ id: 't1', tarih: gun(1), saat: '21:00', bitis: '22:00', baslik: 'TTR planlama toplantısı', birim: 'genel', toplanti: true, link: 'https://meet.google.com/aet-ttrp-lan', duzenleyen: 'yusuf', katilimci: 'genel', gundem: '2027 TTR takvimi, birim görev dağılımı' })
   l.push({ id: 't2', tarih: gun(-9), saat: '21:00', bitis: '21:45', baslik: 'Sponsor görüşmesi hazırlığı', birim: 'sosyal', toplanti: true, link: 'https://meet.google.com/aet-spon-sor', duzenleyen: 'yusuf', katilimci: 'kaptanlar', gundem: 'Sponsor dosyası ve sunum' })
   l.push({ id: 't3', tarih: gun(6), saat: '20:30', bitis: '21:30', baslik: 'Elektronik haftalık toplantı', birim: 'elektronik', toplanti: true, yer: 'Atölye', duzenleyen: 'cengiz', katilimci: 'elektronik', gundem: 'BMS kararı ve CAN mesaj listesi' })
+  l.push({ id: 'ey1', tarih: gun(4), saat: '19:00', bitis: '21:30', baslik: 'Takım yemeği', birim: 'genel', etkinlik: true, yer: 'Kampüs', duzenleyen: 'yusuf', katilimci: 'genel' })
   return l
 }
 
@@ -271,7 +276,7 @@ function yoklamaUret(etk: Etkinlik[]): Record<string, string[]> {
   const y: Record<string, string[]> = {}
   const b = bugunStr()
   for (const e of etk) {
-    if (e.tarih >= b || e.toplanti) continue
+    if (e.tarih >= b || e.toplanti || e.etkinlik) continue
     const kim = UYELER.filter((u) => e.birim === 'genel' || u.birim === e.birim)
     y[e.id] = kim.filter((u) => karma(e.id + u.id) < 0.55 + u.aktifGun * 0.06).map((u) => u.id)
   }

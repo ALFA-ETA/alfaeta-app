@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { depoOnbellek, depoRef, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
-import { birim, sezonYili, type BirimId, type Ek, type Uye } from './data/demo'
+import { birim, ETKINLIK_RENK, sezonYili, TOPLANTI_RENK, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
 
 const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck,
   flag: L.Flag, zap: L.Zap, cog: L.Cog, layers: L.Layers, camera: L.Camera, 'scroll-text': L.ScrollText, megaphone: L.Megaphone,
   'message-square': L.MessageSquare, sun: L.Sun, 'list-checks': L.ListChecks, 'file-text': L.FileText, flask: L.FlaskConical,
-  calendar: L.Calendar, users: L.Users, user: L.User, images: L.Images, search: L.Search, settings: L.Settings, 'chevron-down': L.ChevronDown,
+  calendar: L.Calendar, 'party-popper': L.PartyPopper, users: L.Users, user: L.User, images: L.Images, search: L.Search, settings: L.Settings, 'chevron-down': L.ChevronDown,
   x: L.X, plus: L.Plus, check: L.Check, bell: L.Bell, paperclip: L.Paperclip, send: L.Send, video: L.Video, 'video-off': L.VideoOff,
   mic: L.Mic, 'mic-off': L.MicOff, 'monitor-up': L.MonitorUp, 'phone-off': L.PhoneOff, hand: L.Hand, sliders: L.SlidersHorizontal,
   award: L.Award, star: L.Star, trophy: L.Trophy, medal: L.Medal, lock: L.Lock, eye: L.Eye, info: L.Info, copy: L.Copy, upload: L.Upload, tag: L.Tag, wifi: L.Wifi, 'wifi-off': L.WifiOff,
@@ -70,6 +70,11 @@ export function Rozet({ c, children, style }: { c?: string; children: ReactNode;
   return <span className="rozet" style={{ ['--c' as string]: c, ...style }}>{children}</span>
 }
 export const BirimRozet = ({ b }: { b: BirimId }) => <Rozet c={birim(b).renk}>{birim(b).kisa}</Rozet>
+/** Takvim kaydının türüne göre rozet: toplantı, etkinlik ya da birim çalışması */
+export const TurRozet = ({ e, ek = '' }: { e: { toplanti?: boolean; etkinlik?: boolean; birim: BirimId }; ek?: string }) =>
+  e.toplanti ? <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Toplantı</Rozet>
+    : e.etkinlik ? <Rozet c={ETKINLIK_RENK}><I n="party-popper" s={11} /> Etkinlik</Rozet>
+    : <Rozet c={birim(e.birim).renk}>{birim(e.birim).kisa}{ek}</Rozet>
 
 /** Kıdem rozeti: katılış yılından sezon sayısı */
 export function kidem(u: Uye) { return Math.max(1, sezonYili() - u.katilis + 1) }
@@ -320,6 +325,24 @@ export function TarihSecici({ deger, degis, genislik, min }: { deger: string; de
   const d0 = deger ? new Date(deger + 'T12:00') : new Date()
   const [ay, setAy] = useState(new Date(d0.getFullYear(), d0.getMonth(), 1))
   const kutu = useRef<HTMLDivElement>(null)
+  const [konum, setKonum] = useState<CSSProperties>({})
+  // Açılır takvim fixed konumlu: düğmenin altına (yer yoksa üstüne) yerleştir, ekrandan taşmasın
+  useLayoutEffect(() => {
+    if (!acik) return
+    const yerles = () => {
+      const btn = kutu.current?.querySelector('.secici-btn')
+      if (!btn) return
+      const r = btn.getBoundingClientRect()
+      const gen = 280, yuk = 340
+      const bosAlta = window.innerHeight - r.bottom - 12
+      const yukari = bosAlta < yuk && r.top - 12 > bosAlta
+      setKonum({ position: 'fixed', left: Math.max(8, Math.min(r.left, window.innerWidth - gen - 8)), top: yukari ? undefined : r.bottom + 6, bottom: yukari ? window.innerHeight - r.top + 6 : undefined, zIndex: 500 })
+    }
+    yerles()
+    window.addEventListener('resize', yerles)
+    window.addEventListener('scroll', yerles, true)
+    return () => { window.removeEventListener('resize', yerles); window.removeEventListener('scroll', yerles, true) }
+  }, [acik])
   useEffect(() => {
     if (!acik) return
     setAy(new Date(d0.getFullYear(), d0.getMonth(), 1))
@@ -340,7 +363,7 @@ export function TarihSecici({ deger, degis, genislik, min }: { deger: string; de
         <I n="chevron-down" s={14} style={{ marginLeft: 'auto', flexShrink: 0, opacity: 0.6, transform: acik ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }} />
       </button>
       {acik && (
-        <div className="secici-liste tarih-pop">
+        <div className="secici-liste tarih-pop" style={konum}>
           <div className="tp-ust">
             <button type="button" className="ikon-btn" onClick={() => setAy(new Date(ay.getFullYear(), ay.getMonth() - 1, 1))}><I n="chevron-left" s={16} /></button>
             <b>{AY_AD[ay.getMonth()]} {ay.getFullYear()}</b>
