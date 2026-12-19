@@ -20,10 +20,21 @@ const PROJE_KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Haberleşme hatları ve diğer bölümler', soru: 'ortak/haberlesme/hatlar.yaml ve diğer elektronik bölümleriyle benim bölümüm arasındaki bağlantıları ve uyum risklerini özetle.', mod: 'proje' },
 ]
 
-const OTURUM_ONEK = 'alfaeta-zeta-sohbet'
+const OTURUM_ONEK = 'alfaeta-zeta-gecmis'
 const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
 const VARSAYILAN_GENISLIK = 400
 const MIN_GENISLIK = 310
+
+interface YanSohbet { id: string; baslik: string; tarih: string; mesajlar: ZetaMesaj[] }
+
+function sohbetleriOku(anahtar: string): YanSohbet[] {
+  try {
+    const ham = localStorage.getItem(anahtar)
+    if (!ham) return []
+    const d = JSON.parse(ham) as YanSohbet[]
+    return Array.isArray(d) ? d : []
+  } catch { return [] }
+}
 
 export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zoom?: number }) {
   const s = useS()
@@ -38,13 +49,14 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const [limit, setLimit] = useState<number | undefined>(undefined)
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
   const [surukle, setSurukle] = useState(false)
+  const [gecmisAcik, setGecmisAcik] = useState(false)
   const [genislik, setGenislik] = useState<number>(() => {
     const kayitli = Number(localStorage.getItem(GENISLIK_ANAHTAR))
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
   })
-  const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>(() => {
-    try { return JSON.parse(sessionStorage.getItem(oturumAnahtar) ?? '[]') as ZetaMesaj[] } catch { return [] }
-  })
+  const [sohbetler, setSohbetler] = useState<YanSohbet[]>(() => sohbetleriOku(oturumAnahtar))
+  const [aktifId, setAktifId] = useState<string | null>(() => sohbetleriOku(oturumAnahtar)[0]?.id ?? null)
+  const mesajlar = sohbetler.find((x) => x.id === aktifId)?.mesajlar ?? []
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
 
@@ -57,9 +69,10 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     return () => removeEventListener('resize', pencereDegisti)
   }, [zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    try { sessionStorage.setItem(oturumAnahtar, JSON.stringify(mesajlar.slice(-24))) } catch { /* */ }
-  }, [mesajlar, oturumAnahtar])
+  const sohbetKaydet = (yeni: YanSohbet[]) => {
+    setSohbetler(yeni)
+    try { localStorage.setItem(oturumAnahtar, JSON.stringify(yeni.slice(0, 20))) } catch { /* */ }
+  }
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -108,15 +121,28 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     if (!q || yukleniyor) return
     const secMod = ozelMod ?? mod
     if (ozelMod) setMod(ozelMod)
-    setMesajlar((once) => [...once, { rol: 'user', metin: q }])
+    const simdi = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
+    const kullaniciM: ZetaMesaj = { rol: 'user', metin: q }
+    let hedefId = aktifId
+    let guncel = sohbetler
+    if (!hedefId || !sohbetler.some((x) => x.id === hedefId)) {
+      hedefId = `zs-${Date.now().toString(36)}`
+      guncel = [{ id: hedefId, baslik: q.slice(0, 40) + (q.length > 40 ? '…' : ''), tarih: simdi, mesajlar: [kullaniciM] }, ...sohbetler]
+      setAktifId(hedefId)
+    } else {
+      guncel = sohbetler.map((x) => (x.id === hedefId ? { ...x, tarih: simdi, mesajlar: [...x.mesajlar, kullaniciM] } : x))
+    }
+    sohbetKaydet(guncel)
+    const onceki = (guncel.find((x) => x.id === hedefId)?.mesajlar ?? []).slice(0, -1)
     setSoru('')
     setYukleniyor(true)
     try {
-      const r = await zetaSor(q, secMod, veri, ben?.birim, mesajlar, ben?.id)
+      const r = await zetaSor(q, secMod, veri, ben?.birim, onceki, ben?.id)
       setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
-      setMesajlar((once) => [...once, { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }])
+      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
+      sohbetKaydet(guncel.map((x) => (x.id === hedefId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
     } finally {
       setYukleniyor(false)
       setTimeout(() => girdiRef.current?.focus(), 40)
@@ -125,7 +151,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
 
   const prGonder = async (index: number) => {
     const m = mesajlar[index]
-    if (!m?.prOneri || prYukleniyor !== null) return
+    if (!m?.prOneri || !aktifId || prYukleniyor !== null) return
     setPrYukleniyor(index)
     try {
       const r = await zetaPrAc(m.prOneri)
@@ -133,7 +159,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         s.tost(r.hata)
         return
       }
-      setMesajlar((once) => once.map((x, j) => (j === index ? { ...x, prSonuc: r.pr } : x)))
+      sohbetKaydet(sohbetler.map((x) => (x.id === aktifId ? { ...x, mesajlar: x.mesajlar.map((z, j) => (j === index ? { ...z, prSonuc: r.pr } : z)) } : x)))
       s.tost(`PR #${r.pr.no} açıldı`)
     } finally {
       setPrYukleniyor(null)
@@ -149,11 +175,17 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   }
 
   const yeniSohbet = () => {
-    setMesajlar([])
+    setAktifId(null)
+    setGecmisAcik(false)
     setSoru('')
     setMod('genel')
-    try { sessionStorage.removeItem(oturumAnahtar) } catch { /* */ }
     girdiRef.current?.focus()
+  }
+
+  const sohbetSil = (id: string) => {
+    const kalanlar = sohbetler.filter((x) => x.id !== id)
+    sohbetKaydet(kalanlar)
+    if (aktifId === id) setAktifId(kalanlar[0]?.id ?? null)
   }
 
   return (
@@ -174,12 +206,21 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       </div>
       <aside className={`zeta-cekmece ${surukle ? 'surukleniyor' : ''}`} style={{ width: genislik }} aria-label="ZETA AI Asistanı">
       <header className="zeta-ust">
-        <span className="av bot-av" style={{ width: 24, height: 24 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
+        <button
+          type="button"
+          className={`ikon-btn zeta-ust-btn ${gecmisAcik ? 'aktif' : ''}`}
+          data-ipucu="Sohbet geçmişi"
+          aria-label="Sohbet geçmişi"
+          onClick={() => setGecmisAcik((v) => !v)}
+        >
+          <I n="menu" s={16} />
+        </button>
+        <span className="av bot-av" style={{ width: 22, height: 22 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
         <b style={{ fontSize: 13.5 }}>ZETA</b>
         <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Proje Modu (Tam ekran)" aria-label="ZETA Proje Moduna Geç" onClick={() => s.katmanAc('zeta-proje')}>
-          <I n="maximize" s={15} />
+        <button type="button" className="zeta-proje-hap" onClick={() => s.katmanAc('zeta-proje')}>
+          Proje <I n="arrow-up-right" s={12} />
         </button>
         <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni görüşme" aria-label="Yeni görüşme" onClick={yeniSohbet}>
           <I n="square-pen" s={16} />
@@ -189,7 +230,31 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         </button>
       </header>
 
-      <div className="zeta-govde">
+      <div className="zeta-govde" style={{ position: 'relative' }}>
+        {gecmisAcik && (
+          <div className="zeta-gecmis-katman">
+            <div className="zeta-gecmis-bas">
+              <b>Sohbet geçmişin</b>
+              <span className="etk" style={{ fontSize: 11 }}>Yalnızca bu cihazda</span>
+            </div>
+            <div className="zeta-thread-liste">
+              {sohbetler.length === 0 && (
+                <div className="etk" style={{ fontSize: 12.5, padding: '12px 6px' }}>Henüz kaydedilmiş sohbet yok.</div>
+              )}
+              {sohbetler.map((x) => (
+                <div key={x.id} className={`zeta-thread ${x.id === aktifId ? 'aktif' : ''}`}>
+                  <button type="button" className="zeta-thread-btn" onClick={() => { setAktifId(x.id); setGecmisAcik(false) }}>
+                    <b>{x.baslik}</b>
+                    <span>{x.tarih} · {x.mesajlar.length} mesaj</span>
+                  </button>
+                  <button type="button" className="zeta-thread-sil" title="Sil" aria-label="Sohbeti sil" onClick={() => sohbetSil(x.id)}>
+                    <I n="x" s={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {mesajlar.length === 0 ? (
           <div className="zeta-bos">
             {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad.trim().split(/\s+/).length > 1 ? ben.ad.trim().split(/\s+/).slice(0, -1).join(' ') : ben.ad}!</div>}
@@ -201,17 +266,6 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="zeta-proje-gecis"
-              onClick={() => s.katmanAc('zeta-proje')}
-            >
-              <span className="av bot-av" style={{ width: 28, height: 28 }}><img src="/zeta-logo.webp" alt="" /></span>
-              <div>
-                <b>ZETA Proje Moduna Geç ↗</b>
-                <span>Tam ekran çalışma stüdyosu · GitHub & PDF/KiCad</span>
-              </div>
-            </button>
           </div>
         ) : (
           <div className="zeta-akis">
