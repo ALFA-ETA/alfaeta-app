@@ -144,7 +144,7 @@ function GorevPanel() {
 function YoklamaPanel() {
   const s = useS()
   const b = bugunStr()
-  const gecmis = s.veri.etkinlikler.filter((e) => e.tarih <= b && !e.toplanti && (s.ana || e.birim === s.ben!.birim)).sort((a, c) => (c.tarih + c.saat).localeCompare(a.tarih + a.saat))
+  const gecmis = s.veri.etkinlikler.filter((e) => e.tarih <= b && !e.toplanti && !e.etkinlik && (s.ana || e.birim === s.ben!.birim)).sort((a, c) => (c.tarih + c.saat).localeCompare(a.tarih + a.saat))
   const e = gecmis.find((x) => s.veri.yoklama[x.id]) ?? gecmis[0]
   if (!e) return <div className="bos">Henüz çalışma yok</div>
   const kisiler = s.veri.uyeler.filter((u) => e.birim === 'genel' || u.birim === e.birim)

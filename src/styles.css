@@ -584,7 +584,7 @@ label .giris-link { font-size: 12px; }
 .uyg-liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .uyg-oge { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 550; padding: 5px; border-radius: 8px; }
 .uyg-oge:hover { background: var(--panel2); }
-.tarih-pop { width: 280px; padding: 10px; }
+.tarih-pop { width: 280px; min-width: 0; max-width: calc(100vw - 16px); padding: 10px; }
 .tp-ust { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .tp-izgara { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .tp-gun { text-align: center; font-size: 11px; font-weight: 700; color: var(--soluk); padding: 4px 0; }

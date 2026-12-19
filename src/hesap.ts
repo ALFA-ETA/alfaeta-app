@@ -10,7 +10,7 @@ export function etkinlikGorur(e: Etkinlik, u: Uye) {
 
 export function katilim(v: DemoVeri, u: Uye) {
   const b = bugunStr()
-  const gecmis = v.etkinlikler.filter((e) => e.tarih < b && !e.toplanti && v.yoklama[e.id])
+  const gecmis = v.etkinlikler.filter((e) => e.tarih < b && !e.toplanti && !e.etkinlik && v.yoklama[e.id])
   const say = (l: Etkinlik[]) => { const geldi = l.filter((e) => v.yoklama[e.id]?.includes(u.id)).length; return { geldi, toplam: l.length, yuzde: l.length ? Math.round((geldi / l.length) * 100) : 0 } }
   return { genel: say(gecmis.filter((e) => e.birim === 'genel')), birim: say(gecmis.filter((e) => e.birim === u.birim && u.birim !== 'genel')) }
 }
@@ -99,7 +99,7 @@ export function takimEnerjisi(v: DemoVeri) {
   const uyeler = v.uyeler.filter((u) => !u.donduruldu)
   const n = Math.max(1, uyeler.length)
   const b = bugunStr()
-  const yoklamali = v.etkinlikler.some((e) => e.tarih < b && !e.toplanti && v.yoklama[e.id])
+  const yoklamali = v.etkinlikler.some((e) => e.tarih < b && !e.toplanti && !e.etkinlik && v.yoklama[e.id])
   const yoklama = yoklamali ? uyeler.reduce((a, u) => a + katilim(v, u).genel.yuzde, 0) / n : null
   // Vadesi gelmemiş bekleyen görev enerjiyi düşürmez: bitenler + süresi geçmiş bekleyenler sayılır
   const vadeli = v.gorevler.filter((g) => g.durum === 'bitti' || g.son <= b)
