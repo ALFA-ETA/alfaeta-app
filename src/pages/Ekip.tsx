@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
-import { katilim } from '../hesap'
 import { sonGorulmeYazi, useS } from '../store'
-import { Av, BirimRozet, birimSecenek, DURUM, I, kidem, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, DURUM, I, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
@@ -77,11 +76,9 @@ export default function Ekip() {
 
 export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const s = useS()
-  const { veri, kaptan } = s
+  const { veri } = s
   const u = veri.uyeler.find((x) => x.id === ilk.id) ?? ilk
   const [duzen, setDuzen] = useState(false)
-  const k = katilim(veri, u)
-  const gorev = veri.gorevler.filter((g) => g.atanan === u.id)
   const durum = DURUM[u.durum]
   return (
     <Pencere kapat={kapat} genislik={460} style={{ padding: 0, overflow: 'hidden' }}>
@@ -98,11 +95,6 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>
           <i style={{ width: 9, height: 9, borderRadius: 9, background: durum[1] }} />{durum[0]}{u.durum !== 'on' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}
           {u.uygulama && u.durum === 'on' && <span className="etk">· {u.uygulama} kullanıyor</span>}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
-          <div className="sayi-kutu"><b>{kidem(u)}.</b><span className="etk">sezon</span></div>
-          <div className="sayi-kutu"><b>{u.katilis}</b><span className="etk">katılış</span></div>
-          {kaptan ? <div className="sayi-kutu"><b>%{k.genel.yuzde}</b><span className="etk">katılım</span></div> : <div className="sayi-kutu"><b>{gorev.filter((g) => g.durum === 'bitti').length}</b><span className="etk">biten görev</span></div>}
         </div>
         <RozetBolum v={veri} u={u} />
         {u.gecmis && u.gecmis.length > 0 && (
