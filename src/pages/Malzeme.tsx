@@ -93,7 +93,7 @@ export default function MalzemeSayfasi() {
         </div>
         {!ONLINE && <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); setCevap(botCevap(soru, b, tum)) }}>
           <span className="am-bot-av"><img src="/logo-k.png" alt="" /></span>
-          <input placeholder='AlfaEta bota sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"' value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
+          <input placeholder='ZETA&#39;ya sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"' value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
           <button className="btn ince" type="submit"><I n="sparkles" s={14} /> Sor</button>
           {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat">✕</button></div>}
         </form>}

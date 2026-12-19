@@ -270,7 +270,7 @@ function Kokpit({ k }: { k: AracKurulum }) {
           <Grafik g={gecmis} />
         </section>
         <section className="am-kart am-bot">
-          <h4><span className="am-bot-av"><img src="/logo-k.png" alt="" /></span> AlfaEta bot <span className="am-not">aracı izliyor</span></h4>
+          <h4><span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span> ZETA <span className="am-not">aracı izliyor</span></h4>
           <div className="am-notlar">
             {notlar.map((n) => (
               <div key={n.id} className={`am-bnot ${n.tur}`}>

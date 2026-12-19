@@ -242,7 +242,7 @@ function Hesap() {
       </div>
 
       <div className="form-baslik" style={{ margin: '22px 0 4px' }}>Kişisel bilgiler</div>
-      <div className="etk" style={{ marginBottom: 10 }}>Doğum gününde AlfaEta botu #genel kanalında seni kutlar. Doğum yılın kimseye gösterilmez.</div>
+      <div className="etk" style={{ marginBottom: 10 }}>Doğum gününde ZETA #genel kanalında seni kutlar. Doğum yılın kimseye gösterilmez.</div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <I n="cake" s={17} c="var(--soluk)" />
         <Secici<string> genislik={84} yer="Gün" deger={g || undefined} degis={(v) => dogumAyarla(v)} secenekler={Array.from({ length: 31 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), ad: String(i + 1) }))} />

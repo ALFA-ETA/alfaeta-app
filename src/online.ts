@@ -251,21 +251,44 @@ export function satirIsle(v: DemoVeri, tablo: string, r: { id: string; veri: Nes
 }
 
 let kanal: RealtimeChannel | null = null
-export function canliDinle(isle: (tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number; silindi?: boolean }) => void) {
+let yenidenTimer: ReturnType<typeof setTimeout> | null = null
+export function canliDinle(
+  isle: (tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number; silindi?: boolean }) => void,
+  yenidenBaglandi?: () => void,
+) {
   canliBirak()
   if (!sb) return
-  const c = sb.channel('alfaeta-veri')
-  for (const t of [...LISTELER.map((l) => l.tablo), 'tekil', 'yoklamalar']) {
-    c.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
-      // Silinen satır (DELETE): sadece id gelir, uygulamada arşivlenmiş gibi listeden çıkar
-      if (p.eventType === 'DELETE') { const id = (p.old as { id?: string })?.id; if (id) { isle(t, { id, veri: {}, arsiv: true, silindi: true }) } return }
-      const r = p.new as { id?: string; veri: Nesne; arsiv: boolean; sira?: number }
-      if (r?.id) isle(t, r as { id: string; veri: Nesne; arsiv: boolean; sira?: number })
+  let ilk = true
+  const baglan = () => {
+    if (!sb) return
+    if (kanal) void sb.removeChannel(kanal)
+    const c = sb.channel(`alfaeta-veri-${Date.now()}`)
+    for (const t of [...LISTELER.map((l) => l.tablo), 'tekil', 'yoklamalar']) {
+      c.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
+        // Silinen satır (DELETE): sadece id gelir, uygulamada arşivlenmiş gibi listeden çıkar
+        if (p.eventType === 'DELETE') { const id = (p.old as { id?: string })?.id; if (id) { isle(t, { id, veri: {}, arsiv: true, silindi: true }) } return }
+        const r = p.new as { id?: string; veri: Nesne; arsiv: boolean; sira?: number }
+        if (r?.id) isle(t, r as { id: string; veri: Nesne; arsiv: boolean; sira?: number })
+      })
+    }
+    kanal = c.subscribe((durum) => {
+      if (durum === 'SUBSCRIBED') {
+        if (!ilk) yenidenBaglandi?.()
+        ilk = false
+      } else if (durum === 'CHANNEL_ERROR' || durum === 'TIMED_OUT' || durum === 'CLOSED') {
+        if (kanal !== c) return
+        if (yenidenTimer) clearTimeout(yenidenTimer)
+        yenidenTimer = setTimeout(() => { yenidenTimer = null; baglan() }, 3000)
+      }
     })
   }
-  kanal = c.subscribe()
+  baglan()
 }
-export function canliBirak() { if (kanal && sb) void sb.removeChannel(kanal); kanal = null }
+export function canliBirak() {
+  if (yenidenTimer) { clearTimeout(yenidenTimer); yenidenTimer = null }
+  if (kanal && sb) void sb.removeChannel(kanal)
+  kanal = null
+}
 
 // ---------- Çevrimiçi durumu (Realtime Presence) ----------
 // Uygulaması açık olan herkes 'alfaeta-varlik' kanalına kendi id'siyle katılır; kapatınca kanaldan düşer ve

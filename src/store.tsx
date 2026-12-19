@@ -210,6 +210,15 @@ export function Saglayici({ children }: { children: ReactNode }) {
 
   // ---------- Online: oturum, veri yükleme, gerçek zamanlı ----------
   const tostRef = useRef<(m: string) => void>(() => {})
+  const sonEsitle = useRef(0)
+  const sessizYenile = useCallback(async () => {
+    if (!sb || Date.now() - sonEsitle.current < 4000) return
+    sonEsitle.current = Date.now()
+    try {
+      const taze = eksikTamamla(await veriYukle())
+      setVeri((eski) => (JSON.stringify(eski) === JSON.stringify(taze) ? eski : taze))
+    } catch { /* sessiz geç, bir sonraki odaklanmada tekrar dener */ }
+  }, [setVeri])
   const yenile = useCallback(async () => {
     if (!sb) return
     const { data } = await sb.auth.getSession()
@@ -236,7 +245,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
         degistir((x) => ({ ...x, sezonlar: b.sezonlar.map((z) => ({ ...z, kaptan: benKayit.ad })), kanallar: b.kanallar, ttr: b.ttr, takim: b.takim, alanlar: b.alanlar, kurallar: b.kurallar, roller: varsayilanRoller(b.alanlar).map((r) => (r.uyeler ? { ...r, uyeler: [] } : r)), kurulum: true }))
         v = veriRef.current
       }
-      canliDinle((tablo, r) => setVeri((x) => satirIsle(x, tablo, r)))
+      canliDinle((tablo, r) => setVeri((x) => satirIsle(x, tablo, r)), () => { void sessizYenile() })
       setBaglanti('hazir')
     } catch (e) {
       tostRef.current(`Veriler yüklenemedi: ${e instanceof Error ? e.message : e}`)
@@ -251,6 +260,23 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const { data } = sb.auth.onAuthStateChange((olay) => { if (olay === 'SIGNED_OUT') void yenile() })
     return () => { data.subscription.unsubscribe(); canliBirak() }
   }, [yenile])
+
+  // Pencere odağa gelince, internet dönünce ve açıkken 30 sn'de bir sessiz eşitleme:
+  // kaçırılan realtime olayları (yeni üye katılımı vb.) uygulamayı kapatıp açmadan anında yansır.
+  useEffect(() => {
+    if (!sb || baglanti !== 'hazir') return
+    const esitle = () => { if (!document.hidden) void sessizYenile() }
+    window.addEventListener('focus', esitle)
+    window.addEventListener('online', esitle)
+    document.addEventListener('visibilitychange', esitle)
+    const t = setInterval(esitle, 30_000)
+    return () => {
+      window.removeEventListener('focus', esitle)
+      window.removeEventListener('online', esitle)
+      document.removeEventListener('visibilitychange', esitle)
+      clearInterval(t)
+    }
+  }, [baglanti, sessizYenile])
 
   const koyuMu = ayar.tema === 'koyu' || (ayar.tema === 'sistem' && sistemKoyu)
   useEffect(() => {

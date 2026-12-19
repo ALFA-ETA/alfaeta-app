@@ -167,7 +167,7 @@ function KurulumPencere({ k, parcalar, kapat, bitti }: { k: AracKurulum; parcala
     ['Batarya taranıyor', `${k.modul} modül · ${k.seri}S${k.paralel}P · ${k.seri * k.paralel} hücre`],
     ['3D model işleniyor', `${k.model?.dosya ?? 'Model'} · parçalar bölgelerle eşleşti`],
     ['Kontrol listesi hazırlanıyor', `${kontrol.length} parça yarış öncesi elle kontrol edilecek`],
-    ['Arıza izleme başlatılıyor', 'AlfaEta bot aracı izlemeye aldı'],
+    ['Arıza izleme başlatılıyor', 'ZETA aracı izlemeye aldı'],
   ]
   const [adim, setAdim] = useState(0)
   useEffect(() => {
