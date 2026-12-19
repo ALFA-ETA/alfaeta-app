@@ -132,9 +132,9 @@ export default function MalzemeSayfasi() {
         </div>
         <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); void zetaMalzemeSor() }}>
           <span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span>
-          <input placeholder='ZETA&#39;ya sor: "krokodil nerede", "şu kalın sarı akü soketi kaç tane", "mekanikte ne eksik"' value={soru} disabled={soruyor} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
-          <button className="btn ince" type="submit" disabled={soruyor || !soru.trim()}><I n="sparkles" s={14} /> {soruyor ? 'Düşünüyor…' : 'Sor'}</button>
-          {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat">✕</button></div>}
+          <input placeholder='ZETA&#39;ya sor: "krokodil nerede", "mekanikte ne eksik"' value={soru} disabled={soruyor} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
+          <button className="btn ince" type="submit" disabled={soruyor || !soru.trim()}><I n="send" s={13} /> {soruyor ? 'Düşünüyor…' : 'Sor'}</button>
+          {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat"><I n="x" s={14} /></button></div>}
         </form>
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>

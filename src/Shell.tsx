@@ -53,10 +53,11 @@ export default function Shell() {
     const f = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); katmanAc('ayarlar') }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); katmanAc('ara') }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta' ? null : 'zeta') }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); yanRef.current() }
     }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
-  }, [katmanAc]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [katman, katmanAc, ben]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gizlenebilir kenar çubuğu: ⌘S ya da düğme; gizliyken ekranın kenarına gelince kayarak açılır
   const [kayan, setKayan] = useState(false)
   const kayanZaman = useRef(0)
@@ -218,14 +219,15 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
       )}
       <div className="yan-kaydir">
         {aktif && !mezun && kaptan && (
-          <button className={`oge kaptan ${konum.sayfa === 'kaptan' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kaptan' })} data-tur="kaptan"><I n="flag" s={17} />{t('Kaptan Paneli')}</button>
+          <button className={`oge kaptan ${konum.sayfa === 'kaptan' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kaptan' })} data-tur="kaptan"><I n="crown" s={17} />{t('Kaptan Paneli')}</button>
         )}
         {gruplar.map(([g, l]) => (
           <div key={g || 'ust'}>
             {g && <button className={`bolum katla ${kapali.includes(g) ? "kapali" : ""}`} onClick={() => katla(g)}>{t(g)}<I n={kapali.includes(g) ? 'chevron-right' : 'chevron-down'} s={13} /></button>}
-            {!kapali.includes(g) && l.map(([id, ik, ad, n, nokta]) => (
-              <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={`${t(ad)} · ${KMD}${duz.indexOf(id) + 1}`}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
-            ))}
+            {!kapali.includes(g) && l.map(([id, ik, ad, n, nokta]) => {
+              const sira = duz.indexOf(id) + 1
+              return <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={sira <= 9 ? `${t(ad)} · ${KMD}${sira}` : t(ad)}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
+            })}
           </div>
         ))}
         {aktif && !mezun && (
@@ -304,27 +306,55 @@ function TakimKarti() {
 function AraPenceresi() {
   const s = useS()
   const [q, setQ] = useState('')
+  const [sec, setSec] = useState(0)
+  const mezun = mezunMu(s.ben)
   const sonuc = useMemo(() => {
     const k = q.trim().toLocaleLowerCase('tr')
-    const sayfalar: [SayfaId, string, string][] = [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+    const sayfalar: [SayfaId, string, string][] = mezun
+      ? [['ekip', 'users', 'Ekip'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))
-    kanalListesi(s.veri).filter((c) => s.kanalGorunur(c.id) && uy(c.ad)).forEach((c) => l.push({ ik: c.ikon, ad: c.ad, alt: 'Kanal', git: () => s.git({ sayfa: 'kanal', kanal: c.id }) }))
+    if (!mezun) {
+      kanalListesi(s.veri).filter((c) => s.kanalGorunur(c.id) && uy(c.ad)).forEach((c) => l.push({ ik: c.ikon, ad: c.ad, alt: 'Kanal', git: () => s.git({ sayfa: 'kanal', kanal: c.id }) }))
+    }
     if (k) {
       s.veri.uyeler.filter((u) => uy(u.ad) || u.etiketler.some(uy)).forEach((u) => l.push({ ik: 'users', ad: u.ad, alt: rolAdi(u), git: () => s.git({ sayfa: 'ekip', sekme: u.id }) }))
-      s.veri.dosyalar.filter((d) => uy(d.ad)).forEach((d) => l.push({ ik: 'file', ad: d.ad, alt: 'Dosya', git: () => s.git({ sayfa: 'arsiv' }) }))
-      s.veri.testler.filter((d) => uy(d.baslik) || uy(d.altSistem)).forEach((d) => l.push({ ik: 'flask', ad: d.baslik, alt: 'Test kaydı', git: () => s.git({ sayfa: 'test', sekme: d.id }) }))
+      if (!mezun) {
+        s.veri.dosyalar.filter((d) => uy(d.ad)).forEach((d) => l.push({ ik: 'file', ad: d.ad, alt: 'Dosya', git: () => s.git({ sayfa: 'arsiv' }) }))
+        s.veri.testler.filter((d) => uy(d.baslik) || uy(d.altSistem)).forEach((d) => l.push({ ik: 'flask', ad: d.baslik, alt: 'Test kaydı', git: () => s.git({ sayfa: 'test', sekme: d.id }) }))
+      }
     }
     return l.slice(0, 12)
-  }, [q, s])
+  }, [q, s, mezun])
+  const aktifSec = Math.min(sec, Math.max(0, sonuc.length - 1))
   return (
     <Pencere kapat={() => s.katmanAc(null)} genislik={560} style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
-      <input autoFocus className="alan" placeholder="Sayfa, kişi, dosya, test ara…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'calc(100% - 40px)' }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && sonuc[0]) { sonuc[0].git(); s.katmanAc(null) } }} />
+      <input
+        autoFocus
+        className="alan"
+        placeholder={mezun ? 'Sayfa veya kişi ara…' : 'Sayfa, kanal, kişi, dosya, test ara…'}
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setSec(0) }}
+        style={{ width: 'calc(100% - 40px)' }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && sonuc.length) { e.preventDefault(); setSec((i) => (i + 1) % sonuc.length) }
+          else if (e.key === 'ArrowUp' && sonuc.length) { e.preventDefault(); setSec((i) => (i - 1 + sonuc.length) % sonuc.length) }
+          else if (e.key === 'Enter' && sonuc[aktifSec]) { e.preventDefault(); sonuc[aktifSec].git(); s.katmanAc(null) }
+        }}
+      />
       <div style={{ marginTop: 8, maxHeight: 380, overflowY: 'auto' }}>
         {sonuc.map((r, i) => (
-          <button key={i} className="oge" style={{ color: 'var(--yazi)' }} onClick={() => { r.git(); s.katmanAc(null) }}><I n={r.ik} s={16} />{r.ad}<span className="etk" style={{ marginLeft: 'auto' }}>{r.alt}</span></button>
+          <button
+            key={i}
+            className={`oge ${i === aktifSec ? 'secili' : ''}`}
+            style={{ color: 'var(--yazi)' }}
+            onMouseEnter={() => setSec(i)}
+            onClick={() => { r.git(); s.katmanAc(null) }}
+          >
+            <I n={r.ik} s={16} />{r.ad}<span className="etk" style={{ marginLeft: 'auto' }}>{r.alt}</span>
+          </button>
         ))}
         {!sonuc.length && <div className="bos">Sonuç yok</div>}
       </div>

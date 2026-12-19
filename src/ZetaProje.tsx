@@ -6,7 +6,7 @@ import { yeniId } from './hesap'
 import { useS } from './store'
 import { boyutYaz, dosyaTuru, I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj } from './zeta'
-import { otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
+import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 interface BekleyenEk {
@@ -38,43 +38,6 @@ function soyadsizAd(tamAd?: string): string {
   const parcalar = (tamAd ?? '').trim().split(/\s+/).filter(Boolean)
   if (parcalar.length <= 1) return parcalar[0] ?? 'Üye'
   return parcalar.slice(0, -1).join(' ')
-}
-
-async function dosyaMetinCikar(file: File): Promise<string> {
-  const ad = file.name.toLowerCase()
-  if (ad.endsWith('.pdf')) {
-    try {
-      const [pdfjsLib, workerMod] = await Promise.all([
-        import('pdfjs-dist'),
-        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-      ])
-      pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default
-      const buf = await file.arrayBuffer()
-      const task = pdfjsLib.getDocument({ data: new Uint8Array(buf) })
-      const doc = await task.promise
-      const sayfalar: string[] = []
-      const maks = Math.min(doc.numPages, 12)
-      for (let i = 1; i <= maks; i++) {
-        const page = await doc.getPage(i)
-        const tc = await page.getTextContent()
-        const metin = tc.items.map((it) => ('str' in it ? it.str : '')).join(' ').replace(/\s+/g, ' ').trim()
-        if (metin) sayfalar.push(`[Sayfa ${i}] ${metin}`)
-      }
-      void task.destroy()
-      return sayfalar.join('\n').slice(0, 12000) || `(PDF metin katmanı boş: ${file.name})`
-    } catch {
-      return `(PDF okunamadı: ${file.name})`
-    }
-  }
-  if (/\.(kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log)$/i.test(ad) && file.size <= 3_000_000) {
-    try {
-      const txt = await file.text()
-      return txt.slice(0, 12000)
-    } catch {
-      return `(Dosya okunamadı: ${file.name})`
-    }
-  }
-  return `(İkili/görsel dosya: ${file.name}, ${boyutYaz(file.size)})`
 }
 
 function threadOku(anahtar: string): ZetaSohbetKayit[] {
@@ -115,13 +78,15 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.perde')) kapat()
+      if (e.key === 'Escape' && !document.querySelector('.ortu')) kapat()
     }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, [kapat])
 
   useEffect(() => {
+    istekNo.current += 1
+    setYukleniyor(false)
     if (!anahtar) return
     const yuklu = threadOku(anahtar)
     setThreadler(yuklu)
@@ -149,8 +114,9 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
   const erisebilirMi = (b: BirimId) => ana || ben?.birim === b
 
   const dosyaSecildi = async (fl: FileList | null) => {
-    const secilen = [...(fl ?? [])].slice(0, 3 - ekler.length)
-    if (!secilen.length) return
+    const { secilen, atlanan } = zetaDosyaFiltrele(fl, 3 - ekler.length)
+    if (!secilen.length) { if (atlanan) s.tost('Uygun okunabilir dosya bulunamadı'); return }
+    if (atlanan > 0) s.tost(`${secilen.length} dosya eklendi (${atlanan} dosya sınır/tür nedeniyle atlandı)`)
     const taslak: BekleyenEk[] = secilen.map((file) => ({
       id: yeniId('ek'),
       file,
@@ -330,7 +296,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
         ) : (
           <>
             <span className="av bot-av" style={{ width: 26, height: 26 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
-            <b style={{ fontSize: 14.5 }}>ZETA Proje Modu</b>
+            <b style={{ fontSize: 14.5 }}>ZETA Proje</b>
             <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
           </>
         )}
@@ -349,8 +315,8 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
           <h1>Hoş geldin {soyadsizAd(ben?.ad)}</h1>
           <p className="etk">
             {ana
-              ? 'Takım Kaptanı olarak tüm birimlerin proje stüdyosuna giriş yapabilirsin.'
-              : 'Yalnızca kendi biriminin proje alanına giriş yapabilirsin.'}
+              ? 'Takım Kaptanı olarak tüm birimlerin ZETA Proje alanına giriş yapabilirsin.'
+              : 'Yalnızca kendi biriminin ZETA Proje alanına giriş yapabilirsin.'}
           </p>
           <div className="zeta-birim-grid">
             {BIRIMLER.filter((b) => b.id !== 'genel').map((b) => {
@@ -369,7 +335,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                     <i style={{ background: b.renk }} />
                     <b>{b.kisa}</b>
                     <span className={`zeta-birim-durum ${acik ? 'acik' : ''}`}>
-                      {acik ? (kendi ? 'Senin birimin · Gir ↗' : 'Kaptan erişimi · Gir ↗') : <><I n="lock" s={11} /> Kilitli</>}
+                      {acik ? <>{kendi ? 'Senin birimin · Gir' : 'Kaptan erişimi · Gir'} <I n="arrow-up-right" s={11} /></> : <><I n="lock" s={11} /> Kilitli</>}
                     </span>
                   </div>
                   {b.id === 'elektronik' ? (

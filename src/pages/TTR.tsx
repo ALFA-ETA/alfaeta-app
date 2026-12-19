@@ -75,7 +75,7 @@ export default function TTR() {
 
   return (
     <>
-      <Ust baslik="TTR İlerleyişi" alt="Teknik Tasarım Raporu 2027">
+      <Ust baslik={s.t('TTR İlerleyişi')} alt={`Teknik Tasarım Raporu · ${s.veri.sezonlar.find((z) => z.aktif)?.ad ?? '2026–27'}`}>
         <div className="sag"><Sekme secenek={[['hepsi', 'Tüm bölümler'], ['benim', 'Benim bölümlerim']]} deger={filtre} degis={setFiltre} /></div>
       </Ust>
       <div className="icerik">

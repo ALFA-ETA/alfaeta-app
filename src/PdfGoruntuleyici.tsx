@@ -36,11 +36,11 @@ function PdfSayfa({
     const obs = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (e.isIntersecting) setGorunur(true)
+          setGorunur(e.isIntersecting)
           if (e.intersectionRatio >= 0.45) gorunurOldu(sayfaNo)
         }
       },
-      { threshold: [0.05, 0.45] },
+      { rootMargin: '600px 0px', threshold: [0.05, 0.45] },
     )
     obs.observe(el)
     return () => obs.disconnect()
@@ -94,7 +94,7 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
   const [aci, setAci] = useState(0)
   const [sigdir, setSigdir] = useState(true)
   const [olcek, setOlcek] = useState(1.15)
-  const [ilkGenislik, setIlkGenislik] = useState(595)
+  const [ilkBoyut, setIlkBoyut] = useState({ w: 595, h: 842 })
 
   useEffect(() => {
     let iptal = false
@@ -111,8 +111,9 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
         const d = await task.promise
         if (iptal) return
         const p1 = await d.getPage(1)
+        if (iptal) return
         const vp1 = p1.getViewport({ scale: 1 })
-        setIlkGenislik(vp1.width)
+        setIlkBoyut({ w: vp1.width, h: vp1.height })
         setToplam(d.numPages)
         setDoc(d)
       } catch {
@@ -127,11 +128,11 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
 
   // Genişliğe sığdır modu açıkken veya tam ekran / pencere boyutu değişince ölçeği otomatik ayarla
   useEffect(() => {
-    if (!sigdir || !alanRef.current || !ilkGenislik) return
+    if (!sigdir || !alanRef.current || !ilkBoyut.w) return
     const hesapla = () => {
       const w = alanRef.current?.clientWidth ?? 0
       if (w <= 80) return
-      const baz = (aci % 180 === 0) ? ilkGenislik : ilkGenislik * 1.414
+      const baz = (aci % 180 === 0) ? ilkBoyut.w : ilkBoyut.h
       const yeni = Math.max(0.5, Math.min(2.4, (w - 48) / baz))
       setOlcek(Number(yeni.toFixed(2)))
     }
@@ -139,7 +140,7 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
     const ro = new ResizeObserver(hesapla)
     ro.observe(alanRef.current)
     return () => ro.disconnect()
-  }, [sigdir, ilkGenislik, aci, tamEkran])
+  }, [sigdir, ilkBoyut, aci, tamEkran])
 
   const sayfayaGit = useCallback((n: number) => {
     const hedef = Math.max(1, Math.min(toplam || 1, n))

@@ -130,7 +130,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     s.guncelle((v) => ({
       ...v,
       raporlar: [{ id, uye: ben!.id, tarih: b, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)

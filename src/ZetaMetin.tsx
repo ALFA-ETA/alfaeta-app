@@ -219,10 +219,26 @@ export function otoBoyut(el: HTMLTextAreaElement | null) {
   el.style.height = `${Math.min(el.scrollHeight, 160)}px`
 }
 
+const YOKSAY_KLASOR = /(^|\/)(\.git|node_modules|dist|build|target|__pycache__|\.next|\.vite|Debug|Release)\//i
+const OKUNUR_UZANTI = /\.(pdf|kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log|png|jpe?g|webp)$/i
+
+/** Klasör veya çoklu dosya seçiminden .git/node_modules ve ikili çöpleri ayıklar */
+export function zetaDosyaFiltrele(fl: FileList | null, kalanSlot: number): { secilen: File[]; atlanan: number } {
+  const ham = [...(fl ?? [])]
+  const uygun = ham.filter((f) => {
+    const yol = f.webkitRelativePath || f.name
+    if (f.name.startsWith('.') || YOKSAY_KLASOR.test(yol)) return false
+    return OKUNUR_UZANTI.test(f.name) && f.size <= 15_000_000
+  })
+  const secilen = uygun.slice(0, Math.max(0, kalanSlot))
+  return { secilen, atlanan: Math.max(0, ham.length - secilen.length) }
+}
+
 /** PDF, KiCad, kod veya metin dosyalarının içeriğini ZETA'nın okuyabilmesi için tarayıcıda çıkarır */
 export async function dosyaMetinCikar(file: File): Promise<string> {
   const ad = file.name.toLowerCase()
   if (ad.endsWith('.pdf')) {
+    let temizle: (() => Promise<void>) | null = null
     try {
       const [pdfjsLib, workerMod] = await Promise.all([
         import('pdfjs-dist'),
@@ -231,19 +247,23 @@ export async function dosyaMetinCikar(file: File): Promise<string> {
       pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default
       const buf = await file.arrayBuffer()
       const task = pdfjsLib.getDocument({ data: new Uint8Array(buf) })
+      temizle = () => task.destroy()
       const doc = await task.promise
       const sayfalar: string[] = []
       const maks = Math.min(doc.numPages, 12)
       for (let i = 1; i <= maks; i++) {
         const page = await doc.getPage(i)
         const tc = await page.getTextContent()
-        const metin = tc.items.map((it) => ('str' in it ? it.str : '')).join(' ').replace(/\s+/g, ' ').trim()
+        const metin = tc.items.map((it) => (it && typeof it === 'object' && 'str' in it ? String((it as { str: unknown }).str) : '')).join(' ').replace(/\s+/g, ' ').trim()
         if (metin) sayfalar.push(`[Sayfa ${i}] ${metin}`)
       }
-      void task.destroy()
-      return sayfalar.join('\n').slice(0, 12000) || `(PDF metin katmanı boş: ${file.name})`
+      const birlesik = sayfalar.join('\n')
+      const ekNot = doc.numPages > 12 ? `\n[Not: PDF toplam ${doc.numPages} sayfa, ilk 12 sayfa okundu]` : ''
+      return (birlesik.slice(0, 11800) + ekNot) || `(PDF metin katmanı boş: ${file.name})`
     } catch {
       return `(PDF okunamadı: ${file.name})`
+    } finally {
+      if (temizle) void temizle()
     }
   }
   if (/\.(kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log)$/i.test(ad) && file.size <= 3_000_000) {

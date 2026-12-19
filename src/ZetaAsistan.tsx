@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod } from './zeta'
-import { dosyaMetinCikar, otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
+import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
@@ -81,7 +81,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.perde')) kapat()
+      if (e.key === 'Escape' && !document.querySelector('.ortu')) kapat()
     }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
@@ -127,9 +127,10 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   }
 
   const dosyaSecildi = async (fl: FileList | null) => {
-    const secilen = [...(fl ?? [])].slice(0, 3 - ekler.length)
-    if (!secilen.length) return
-    const taslak = secilen.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.name, metin: '', okunuyor: true }))
+    const { secilen, atlanan } = zetaDosyaFiltrele(fl, 3 - ekler.length)
+    if (!secilen.length) { if (atlanan) s.tost('Uygun okunabilir dosya bulunamadı'); return }
+    if (atlanan > 0) s.tost(`${secilen.length} dosya eklendi (${atlanan} dosya sınır/tür nedeniyle atlandı)`)
+    const taslak = secilen.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.webkitRelativePath || f.name, metin: '', okunuyor: true }))
     setEkler((once) => [...once, ...taslak])
     for (let i = 0; i < secilen.length; i++) {
       const metin = await dosyaMetinCikar(secilen[i])
@@ -269,7 +270,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         <button type="button" className="zeta-proje-hap" onClick={() => s.katmanAc('zeta-proje')}>
           Proje <I n="arrow-up-right" s={12} />
         </button>
-        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni görüşme" aria-label="Yeni görüşme" onClick={yeniSohbet}>
+        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni sohbet" aria-label="Yeni sohbet" onClick={yeniSohbet}>
           <I n="square-pen" s={16} />
         </button>
         <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Kapat" aria-label="Kapat" onClick={kapat}>
