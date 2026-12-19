@@ -29,11 +29,8 @@ export const ROZETLER: Tanim[] = [
   { id: 'sohbet', ad: 'Telsiz Açık', olcu: 'kanallara yazdığı mesaj', esik: [100], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id).length },
   { id: 'gece', ad: 'Gece Vardiyası', olcu: 'gece 00.00 ile 05.00 arası yazdığı mesaj', esik: [5], hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id && Number(m.zaman.slice(11, 13)) < 5 && m.zaman.length > 12).length },
   {
-    id: 'yaris', ad: 'Yarış Haftası', olcu: 'yarışa katılan sezonda takımdaydı', esik: [1],
-    hesap: (v, u) => Number(
-      v.testler.some((t) => t.nerede === 'yaris' && t.yapanlar.includes(u.id)) ||
-      v.sezonlar.some((z) => !z.aktif && z.arac && z.arac !== '—' && (z.kadro?.some((k) => k.uye === u.id) || u.gecmis?.some((g) => g.sezon === z.ad))),
-    ),
+    id: 'ttr', ad: 'Teknik Kalem', olcu: 'sorumlu olduğu TTR bölümünü bitirdi', esik: [1],
+    hesap: (v, u) => Number((v.ttr ?? []).some((b) => b.durum === 'bitti' && b.sorumlu.includes(u.id))),
   },
 ]
 
@@ -53,12 +50,12 @@ const resim = (r: RozetDurum) => `/rozetler/${r.t.esik.length > 1 ? `${r.t.id}-$
 const kademeAdi = (r: RozetDurum) => (r.t.esik.length > 1 && r.kademe ? KADEME[r.kademe - 1] : '')
 const ROZET_ACIKLAMA: Record<string, string> = {
   'ilk-rapor': 'İlk raporunu paylaştı.', sohbet: '100 mesaj gönderdi.', gece: 'Gece 5 mesaj gönderdi.',
-  yaris: 'Yarış haftasında takımdaydı.',
+  ttr: 'Sorumlu olduğu TTR bölümünü tamamladı.',
 }
 const ROZET_KATEGORI: Record<string, string> = {
   gorev: 'Görevler', rapor: 'Raporlar', katilim: 'Takım çalışmaları', test: 'Testler',
   envanter: 'Malzeme', kidem: 'Takım kıdemi', 'ilk-rapor': 'İlkler', sohbet: 'Takım kanalları',
-  gece: 'Takım kanalları', yaris: 'Yarış',
+  gece: 'Takım kanalları', ttr: 'TTR',
 }
 const aciklama = (r: RozetDurum) => (r.t.esik.length > 1 ? [kademeAdi(r), `${r.deger} ${r.t.olcu}`].filter(Boolean).join(' · ') : ROZET_ACIKLAMA[r.t.id])
 /** Kazanılan rozetlerin küçük resimleri (profil kartı, açılır kart) */
