@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from '../data/demo'
 import { hexHsl, hslHex, TAKIM_TON, useS, type Ayarlar } from '../store'
-import { Anahtar, Av, BirimRozet, DepoImg, I, KidemRozet, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { Anahtar, Av, BirimRozet, DepoImg, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
@@ -92,7 +92,7 @@ function Profil() {
         <div>
           <div style={{ fontSize: 18, fontWeight: 700 }}>{ben!.ad}</div>
           <div className="etk" style={{ marginBottom: 6 }}>{rolAdi(ben!)}</div>
-          <div className="etiket-satir">{ben!.birim !== 'genel' && <BirimRozet b={ben!.birim} />}<KidemRozet u={ben!} /></div>
+          {ben!.birim !== 'genel' && <div className="etiket-satir"><BirimRozet b={ben!.birim} /></div>}
           {ben!.foto && <button className="etk" style={{ marginTop: 6 }} onClick={() => guncelle({ foto: undefined })}>Fotoğrafı kaldır</button>}
         </div>
       </div>
