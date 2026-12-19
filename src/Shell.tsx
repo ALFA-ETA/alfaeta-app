@@ -8,6 +8,7 @@ import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
+import ZetaAsistan from './ZetaAsistan'
 import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
 import Gorevler from './pages/Gorevler'
@@ -88,6 +89,7 @@ export default function Shell() {
       {katman === 'takim' && <TakimKarti />}
       {katman?.startsWith('sezon-ayar') && <SezonAyar />}
       {katman === 'ara' && <AraPenceresi />}
+      {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} />}
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {!ONLINE && katman?.startsWith('votol') && <Votol />}
@@ -202,7 +204,15 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı` : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
-      {!mezun && <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>}
+      {!mezun && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
+          <button className="ara-btn" style={{ flex: 1, marginBottom: 0 }} data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
+          <button className="ara-btn" style={{ width: 'auto', padding: '0 10px', marginBottom: 0, gap: 6 }} title="ZETA AI Asistanı" onClick={() => katmanAc('zeta')}>
+            <img src="/zeta-logo.webp" alt="" style={{ width: 16, height: 16, borderRadius: '50%' }} />
+            <b style={{ fontSize: 12.5, color: 'var(--yazi)' }}>ZETA</b>
+          </button>
+        </div>
+      )}
       {mezun && <div className="arsiv-not"><I n="graduation-cap" s={14} /><span style={{ flex: 1 }}>Mezun · Arşiv ve profil</span></div>}
       {!aktif && (
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>

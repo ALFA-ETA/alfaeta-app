@@ -3,13 +3,12 @@
 // Excel'den içe aktarma (MalzemeIceAktar) ve AlfaEta bot (kod/takma ad tanıma, "Bota sor") 11.12.2026.
 // Eşiğin altına düşen ya da "alınmalı" denen malzemeler Alınacaklar'a düşer; birim kaptanı "sipariş verildi" der. Silme yok, listeden kaldırılır.
 import { useMemo, useState } from 'react'
-import { botCevap } from '../botEnvanter'
 import MalzemeIceAktar from './MalzemeIceAktar'
 import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { ONLINE } from '../online'
 import { Av, I, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+import { zetaSor } from '../zeta'
 
 const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
 const OLCU: MalzemeBirim[] = ['adet', 'm', 'm²', 'kg', 'L', 'paket', 'makara', 'rulo']
@@ -35,6 +34,18 @@ export default function MalzemeSayfasi() {
   const [ice, setIce] = useState(false)
   const [soru, setSoru] = useState('')
   const [cevap, setCevap] = useState<string | null>(null)
+  const [soruyor, setSoruyor] = useState(false)
+  const zetaMalzemeSor = async () => {
+    const metin = soru.trim()
+    if (!metin || soruyor) return
+    setSoruyor(true)
+    try {
+      const r = await zetaSor(metin, 'malzeme', veri, b)
+      setCevap(r.cevap)
+    } finally {
+      setSoruyor(false)
+    }
+  }
   const [secimModu, setSecimModu] = useState(false)
   const [secilenler, setSecilenler] = useState<Set<string>>(() => new Set())
   const [topluSilOnay, setTopluSilOnay] = useState(false)
@@ -119,12 +130,12 @@ export default function MalzemeSayfasi() {
             <button key={ad} className={`ml-kutu ${gorunum === g && g !== 'hepsi' ? 'secili' : ''}`} style={{ ['--c' as string]: c }} onClick={() => setGorunum(g)}><I n={ik} s={16} /><b>{n}</b><span>{ad}</span></button>
           ))}
         </div>
-        {!ONLINE && <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); setCevap(botCevap(soru, b, tum)) }}>
-          <span className="am-bot-av"><img src="/logo-k.png" alt="" /></span>
-          <input placeholder='ZETA&#39;ya sor: "krokodil nerede", "XT90 kaç tane", "mekanikte ne eksik"' value={soru} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
-          <button className="btn ince" type="submit"><I n="sparkles" s={14} /> Sor</button>
+        <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); void zetaMalzemeSor() }}>
+          <span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span>
+          <input placeholder='ZETA&#39;ya sor: "krokodil nerede", "şu kalın sarı akü soketi kaç tane", "mekanikte ne eksik"' value={soru} disabled={soruyor} onChange={(e) => { setSoru(e.target.value); if (!e.target.value) setCevap(null) }} />
+          <button className="btn ince" type="submit" disabled={soruyor || !soru.trim()}><I n="sparkles" s={14} /> {soruyor ? 'Düşünüyor…' : 'Sor'}</button>
           {cevap !== null && <div className="ml-bot-cevap">{cevap}<button type="button" onClick={() => { setCevap(null); setSoru('') }} aria-label="Kapat">✕</button></div>}
-        </form>}
+        </form>
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
