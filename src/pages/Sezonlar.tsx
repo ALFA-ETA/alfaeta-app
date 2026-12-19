@@ -141,15 +141,18 @@ export default function Sezonlar() {
       {form && <SezonFormu kapat={() => setForm(false)} />}
       <div className="icerik">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10, marginBottom: 22 }}>
-          {veri.sezonlar.map((z) => (
-            <button key={z.id} className="blok" style={{ textAlign: 'left', borderColor: z.aktif ? 'var(--ton)' : undefined, background: z.aktif ? 'color-mix(in srgb, var(--ton) 6%, var(--panel))' : undefined }} onClick={() => sezonSec(z.id)}>
-              <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16 }}>{z.ad}</b>{z.aktif && <Rozet style={{ marginLeft: 'auto' }}>Aktif</Rozet>}</div>
-              <div className="etk" style={{ margin: '4px 0 8px' }}>Kaptan: {z.kaptan}</div>
-              <div style={{ fontSize: 13 }}><I n="car" s={13} /> {z.arac}</div>
-              <div className="etk" style={{ fontSize: 12.5, marginTop: 4 }}>{z.sonuc}</div>
-              {!!z.uyeSayisi && <div className="etk" style={{ marginTop: 4 }}><I n="users" s={11} /> {z.uyeSayisi} üye</div>}
-            </button>
-          ))}
+          {veri.sezonlar.map((z) => {
+            const uyeSayisi = z.aktif ? veri.uyeler.filter((u) => !u.ayrildi).length : z.uyeSayisi
+            return (
+              <button key={z.id} className="blok" style={{ textAlign: 'left', borderColor: z.aktif ? 'var(--ton)' : undefined, background: z.aktif ? 'color-mix(in srgb, var(--ton) 6%, var(--panel))' : undefined }} onClick={() => sezonSec(z.id)}>
+                <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16 }}>{z.ad}</b>{z.aktif && <Rozet style={{ marginLeft: 'auto' }}>Aktif</Rozet>}</div>
+                <div className="etk" style={{ margin: '4px 0 8px' }}>Kaptan: {z.kaptan}</div>
+                {z.arac && <div style={{ fontSize: 13 }}><I n="car" s={13} /> {z.arac}</div>}
+                {z.sonuc && <div className="etk" style={{ fontSize: 12.5, marginTop: 4 }}>{z.sonuc}</div>}
+                {!!uyeSayisi && <div className="etk" style={{ marginTop: 4 }}><I n="users" s={11} /> {uyeSayisi} üye</div>}
+              </button>
+            )
+          })}
           {ana && veri.sezonlar.length < 3 && (
             <button className="blok sezon-ekle-kart" onClick={() => setForm(true)}><I n="plus" s={20} /><b>Geçmiş sezonları ekle</b><span className="etk">Her yıl gelenler takımın geçmişini görsün: araç, sonuç, kadro ve fotoğraflar.</span></button>
           )}
@@ -184,6 +187,7 @@ export function SezonSayfasi() {
     const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
+  const uyeSayisi = z.aktif ? veri.uyeler.filter((u) => !u.ayrildi).length : z.uyeSayisi
   const gecmis = veri.uyeler.flatMap((u) => (u.gecmis ?? []).filter((g) => g.sezon === z.ad).map((g) => ({ ad: u.ad, ...g })))
   return (
     <>
@@ -204,7 +208,7 @@ export function SezonSayfasi() {
               <div className="satir"><span className="etk" style={{ width: 90 }}>Kaptan</span><b>{z.kaptan}</b></div>
               <div className="satir"><span className="etk" style={{ width: 90 }}>Araç</span><b>{z.arac}</b></div>
               <div className="satir"><span className="etk" style={{ width: 90 }}>Sonuç</span>{z.sonuc}</div>
-              {!!z.uyeSayisi && <div className="satir"><span className="etk" style={{ width: 90 }}>Üye sayısı</span>{z.uyeSayisi}</div>}
+              {!!uyeSayisi && <div className="satir"><span className="etk" style={{ width: 90 }}>Üye sayısı</span>{uyeSayisi}</div>}
               {z.ozet?.map((o) => <div key={o.ad} className="satir"><span className="etk" style={{ width: 90 }}>{o.ad}</span>{o.deger}</div>)}
               {z.aciklama && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{z.aciklama}</p>}
             </div>
