@@ -1622,9 +1622,15 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .uyg.sag-yan .zeta-cekmece { margin: 10px 0 10px 10px; }
 .zeta-cekmece.surukleniyor { animation: none; }
 @keyframes zeta-ac { from { opacity: .6; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
-.zeta-ust { display: flex; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
+.zeta-ust { display: flex; align-items: center; gap: 6px; padding: 12px 12px 12px 10px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
 .zeta-ust-btn { width: 32px; height: 32px; border-radius: 50%; }
+.zeta-ust-btn.aktif { background: var(--dolgu); color: var(--yazi); }
 .zeta-ust [data-ipucu]:hover::after { left: auto; right: 0; transform: none; }
+.zeta-ust > [data-ipucu]:first-child:hover::after { left: 0; right: auto; }
+.zeta-proje-hap { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--cizgi); background: var(--panel2); color: var(--yazi); font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s; }
+.zeta-proje-hap:hover { background: var(--dolgu); border-color: color-mix(in srgb, var(--yazi) 26%, var(--cizgi)); }
+.zeta-gecmis-katman { position: absolute; inset: 0; z-index: 10; background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.zeta-gecmis-bas { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 6px 6px; border-bottom: 1px solid var(--cizgi); font-size: 13px; }
 .zeta-govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 16px; }
 .zeta-bos { margin: auto 0; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .zeta-selam { font-size: 15px; font-weight: 500; color: var(--soluk); margin-bottom: 4px; }
@@ -1662,11 +1668,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .dosya-etiket.guncel, .dosya-etiket-satir.guncel { background: color-mix(in srgb, #2E9E5B 14%, var(--panel)); border-color: color-mix(in srgb, #2E9E5B 36%, transparent); color: #2E9E5B; }
 .dosya-etiket-satir { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--cizgi); background: var(--panel2); color: var(--soluk); }
 
-/* ZETA Proje Moduna Geçiş Butonu & Tam Ekran Stüdyo */
-.zeta-proje-gecis { margin-top: 16px; width: 100%; max-width: 310px; padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, #E0313B 34%, var(--cizgi)); background: color-mix(in srgb, #E0313B 7%, var(--panel2)); color: var(--yazi); display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
-.zeta-proje-gecis:hover { border-color: #E0313B; background: color-mix(in srgb, #E0313B 12%, var(--panel2)); transform: translateY(-1px); }
-.zeta-proje-gecis b { display: block; font-size: 13px; }
-.zeta-proje-gecis span { font-size: 11px; color: var(--soluk); }
+/* ZETA Tam Ekran Proje Stüdyosu */
 
 .zeta-proje-tam { position: fixed; inset: 0; z-index: 160; background: var(--bg); color: var(--yazi); display: flex; flex-direction: column; animation: zeta-ac .15s ease-out; }
 .zeta-proje-ust { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--ust-bosluk)) 18px 10px; border-bottom: 1px solid var(--cizgi); background: var(--panel); flex-shrink: 0; min-height: 58px; }
