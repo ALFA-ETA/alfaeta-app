@@ -197,7 +197,8 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .dosya-kart:hover { border-color: color-mix(in srgb, var(--ton) 40%, var(--cizgi)); }
 .galeri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .galeri-kare { aspect-ratio: 1; border-radius: 12px; overflow: hidden; position: relative; display: grid; place-items: center; color: #fff; }
-.galeri-kare span { position: absolute; left: 8px; bottom: 8px; font-size: 12px; background: rgba(0,0,0,.45); padding: 2px 7px; border-radius: 6px; }
+.galeri-kare span { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; background: rgba(0,0,0,.5); padding: 2px 7px; border-radius: 6px; }
+.galeri-kare span.galeri-tarih { left: auto; bottom: auto; top: 8px; right: 8px; font-size: 11px; opacity: .92; }
 .agac-kart { display: flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; padding: 7px 10px; min-width: 0; text-align: left; width: 100%; }
 .agac-kart:hover { border-color: var(--c); }
 .agac-kart b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

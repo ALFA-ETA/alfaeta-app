@@ -37,7 +37,8 @@ export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
     if (var_) return
     const temizOzet = ozet.map((o) => ({ ad: o.ad.trim(), deger: o.deger.trim() })).filter((o) => o.ad && o.deger)
     const yeni: Sezon = { ...(z ?? { id, ad, aktif: false, kadro: [] }), kaptan: f.kaptan.trim() || '—', arac: f.arac.trim() || '—', yarisma: f.yarisma.trim() || undefined, sonuc: f.sonuc.trim() || 'Bilgi eklenmedi', aciklama: f.aciklama.trim() || undefined, uyeSayisi: Number(f.uyeSayisi) || 0, ozet: temizOzet.length ? temizOzet : undefined }
-    const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
+    const simdiIso = new Date().toISOString()
+    const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: s.ben?.id })))
     s.guncelle((v) => ({ ...v, sezonlar: z ? v.sezonlar.map((x) => (x.id === z.id ? yeni : x)) : [...v.sezonlar, yeni].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id)), galeri: [...g, ...v.galeri] }))
     s.kaydet('sezon', z ? `${yeni.ad} sezonunun bilgilerini düzenledi` : `Geçmiş sezon ekledi: ${yeni.ad}`, [yeni.arac, yeni.sonuc].filter(Boolean).join(' · '))
     s.tost(z ? 'Sezon bilgileri güncellendi' : `${yeni.ad} sezonu eklendi, Dosya Arşivi'nde klasörü de açıldı`)
@@ -244,18 +245,34 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
   )
 }
 
+function fotoTarih(t?: string, kisa?: boolean): string {
+  if (!t) return ''
+  const d = new Date(t)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('tr-TR', kisa
+    ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
+    : { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
 function Galeri({ liste }: { liste: GaleriFoto[] }) {
+  const s = useS()
   const [buyuk, setBuyuk] = useState<GaleriFoto | null>(null)
   const src = (g: GaleriFoto) => (/^(data:|sb:|idb:|https?:|\/)/.test(g.resim ?? '') ? g.resim : `/${g.resim}`)
+  const yukleyenAd = buyuk?.yukleyen ? s.uye(buyuk.yukleyen)?.ad : undefined
+  const buyukTarih = fotoTarih(buyuk?.tarih)
   return (
     <>
       <div className="galeri">
-        {liste.map((g) => (
-          <button key={g.id} className="galeri-kare" style={{ background: `linear-gradient(140deg, ${g.renk}, color-mix(in srgb, ${g.renk} 45%, #111))` }} onClick={() => setBuyuk(g)}>
-            {g.resim ? <DepoImg src={src(g)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <I n="image" s={30} c="rgba(255,255,255,.7)" w={1.5} />}
-            <span>{g.aciklama}</span>
-          </button>
-        ))}
+        {liste.map((g) => {
+          const t = fotoTarih(g.tarih, true)
+          return (
+            <button key={g.id} className="galeri-kare" style={{ background: `linear-gradient(140deg, ${g.renk}, color-mix(in srgb, ${g.renk} 45%, #111))` }} onClick={() => setBuyuk(g)}>
+              {g.resim ? <DepoImg src={src(g)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <I n="image" s={30} c="rgba(255,255,255,.7)" w={1.5} />}
+              {t && <span className="galeri-tarih">{t}</span>}
+              <span>{g.aciklama}</span>
+            </button>
+          )
+        })}
       </div>
       {liste.length === 0 && <div className="bos">Bu sezonda fotoğraf yok.</div>}
       {buyuk && (
@@ -263,7 +280,12 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
           <div style={{ borderRadius: 12, overflow: 'hidden', background: buyuk.renk, aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
             {buyuk.resim ? <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
           </div>
-          <div style={{ marginTop: 10 }}><b>{buyuk.aciklama}</b> <span className="etk">· {buyuk.sezon.replace('-', '–')} sezonu</span></div>
+          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
+            <b>{buyuk.aciklama}</b>
+            <span className="etk">· {buyuk.sezon.replace('-', '–')} sezonu</span>
+            {buyukTarih && <span className="etk">· {buyukTarih}</span>}
+            {yukleyenAd && <span className="etk">· {yukleyenAd}</span>}
+          </div>
         </Pencere>
       )}
     </>
@@ -288,7 +310,8 @@ export default function Sezonlar() {
   const ekle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/'))
     if (!f.length) return
-    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: s.aktifSezonId, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
+    const simdiIso = new Date().toISOString()
+    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: s.aktifSezonId, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: ben?.id })))
     s.guncelle((v) => ({ ...v, galeri: [...yeni, ...v.galeri] }))
     s.tost(`${yeni.length} fotoğraf galeriye eklendi`)
   }
@@ -349,7 +372,8 @@ export function SezonSayfasi() {
   const kadroGuncelle = (f: (l: KadroKisi[]) => KadroKisi[]) => s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: f(x.kadro ?? []) } : x)) }))
   const fotoEkle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/')); if (!f.length) return
-    const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
+    const simdiIso = new Date().toISOString()
+    const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: s.ben?.id })))
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
   const uyeSayisi = sezonUyeSayisi(veri.uyeler, z)
