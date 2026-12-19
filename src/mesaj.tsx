@@ -260,32 +260,53 @@ export function SesKayit({ bitti, iptal }: { bitti: (sure: string, veri?: string
     let iptalEdildi = false, t = 0
     const k = kaynak.current
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { s.tost('Bu cihazda ses kaydı desteklenmiyor'); iptal(); return }
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: 48000 } }).then((akis) => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const ctx = new AudioCtx(); k.ctx = ctx
+    void ctx.resume().catch(() => {})
+    const mikrofonAl = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }))
+    mikrofonAl().then(async (akis) => {
       if (iptalEdildi) { akis.getTracks().forEach((x) => x.stop()); return }
       k.akis = akis
-      const ctx = new AudioContext(); k.ctx = ctx
-      const an = ctx.createAnalyser(); an.fftSize = 1024
-      ctx.createMediaStreamSource(akis).connect(an)
-      const buf = new Float32Array(an.fftSize)
+      if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
+      const an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.4
+      const src = ctx.createMediaStreamSource(akis)
+      // WKWebView/Safari'de destination'a bağlı olmayan AnalyserNode örnek çekmez; sessiz GainNode ile bağlanır.
+      const sessiz = ctx.createGain(); sessiz.gain.value = 0
+      src.connect(an); an.connect(sessiz); sessiz.connect(ctx.destination)
+      const fbuf = new Float32Array(an.fftSize)
+      const bbuf = new Uint8Array(an.fftSize)
       const tur = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((x) => MediaRecorder.isTypeSupported?.(x))
-      const kayit = new MediaRecorder(akis, { ...(tur ? { mimeType: tur } : {}), audioBitsPerSecond: 128000 }); k.kayit = kayit
+      let kayit: MediaRecorder
+      try { kayit = new MediaRecorder(akis, { ...(tur ? { mimeType: tur } : {}), audioBitsPerSecond: 128000 }) }
+      catch { kayit = tur ? new MediaRecorder(akis, { mimeType: tur }) : new MediaRecorder(akis) }
+      k.kayit = kayit
       kayit.ondataavailable = (e) => { if (e.data.size) k.parca.push(e.data) }
       kayit.onstop = () => {
-        const blob = new Blob(k.parca, { type: kayit.mimeType || 'audio/webm' })
+        const blob = new Blob(k.parca, { type: kayit.mimeType || tur || 'audio/webm' })
         k.blob = blob; setVeri(URL.createObjectURL(blob))
         kapat(); setDurum('onizle')
       }
       kayit.start(250); k.bas = Date.now(); setDurum('kayit')
       t = window.setInterval(() => {
-        an.getFloatTimeDomainData(buf)
-        let top = 0; for (const x of buf) top += x * x
-        const rms = Math.sqrt(top / buf.length)
-        const h = Math.min(1, rms * 6)
+        if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+        let top = 0
+        if (typeof an.getFloatTimeDomainData === 'function') {
+          an.getFloatTimeDomainData(fbuf)
+          for (const x of fbuf) top += x * x
+          top /= fbuf.length
+        } else {
+          an.getByteTimeDomainData(bbuf)
+          for (const x of bbuf) { const v = (x - 128) / 128; top += v * v }
+          top /= bbuf.length
+        }
+        const rms = Math.sqrt(top)
+        const h = rms < 0.003 ? 0 : Math.min(1, Math.pow(rms * 8, 0.75))
         k.dalga.push(h); k.sure = (Date.now() - k.bas) / 1000
         setGecmis(k.dalga.slice(-SUTUN)); setSn(k.sure)
         if (k.sure >= ENUZUN) { clearInterval(t); kayit.state === 'recording' && kayit.stop() }
       }, 100)
-    }).catch(() => { s.tost('Mikrofon izni verilmedi. Ayarlardan mikrofona izin verip tekrar dene.'); iptal() })
+    }).catch(() => { s.tost('Mikrofon izni verilmedi. Sistem Ayarları > Gizlilik > Mikrofon kısmından izin verip tekrar dene.'); iptal() })
     return () => { iptalEdildi = true; clearInterval(t); const r = k.kayit; if (r && r.state === 'recording') { r.onstop = null; r.stop() } kapat() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const durdur = () => { const r = kaynak.current.kayit; if (r?.state === 'recording') r.stop() }
