@@ -62,11 +62,12 @@ const bilinen = new Set<string>()
 const im = (t: string, id: string) => `${t}:${id}`
 
 async function tumunuOku(tablo: string, sirali: boolean) {
-  const sonuc: { id: string; veri: Nesne }[] = []
+  const sonuc: { id: string; veri: Nesne; olusturma?: string }[] = []
+  const sec = tablo === 'galeri' ? 'id, veri, olusturma' : 'id, veri'
   for (let a = 0; ; a += 1000) {
-    const { data, error } = await sb!.from(tablo).select('id, veri').eq('arsiv', false).order(sirali ? 'sira' : 'olusturma').order('id').range(a, a + 999)
+    const { data, error } = await sb!.from(tablo).select(sec).eq('arsiv', false).order(sirali ? 'sira' : 'olusturma').order('id').range(a, a + 999)
     if (error) throw new Error(`${tablo}: ${error.message}`)
-    sonuc.push(...(data as { id: string; veri: Nesne }[]))
+    sonuc.push(...(data as unknown as { id: string; veri: Nesne; olusturma?: string }[]))
     if (!data || data.length < 1000) return sonuc
   }
 }
@@ -79,7 +80,7 @@ export async function veriYukle(): Promise<DemoVeri> {
     ...LISTELER.map(async (l) => {
       const satir = await tumunuOku(l.tablo, l.dizi === 'sira')
       satir.forEach((r) => bilinen.add(im(l.tablo, r.id)))
-      const liste = satir.map((r) => r.veri)
+      const liste = satir.map((r) => (l.tablo === 'galeri' && !r.veri.tarih && r.olusturma ? { ...r.veri, tarih: r.olusturma } : r.veri))
       if (l.dizi === 'basa') liste.reverse()
       v[l.anahtar] = liste.length || !ISTEGE_BAGLI.has(l.anahtar) ? liste : undefined
     }),

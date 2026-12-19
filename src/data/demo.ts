@@ -128,7 +128,7 @@ export function aktifSezonGuncelle(l: Sezon[], f: (z: Sezon) => Sezon): Sezon[] 
 export const sezonKimlik = (y: number) => ({ id: `${y}-${String(y + 1).slice(2)}`, ad: `${y}–${String(y + 1).slice(2)}` })
 export const sezonBasYil = (id: string) => Number(id.slice(0, 4))
 export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
-export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string }
+export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string; tarih?: string; yukleyen?: string }
 export type Goren = BirimId | 'kaptanlar'
 export interface Kanal { id: string; ad: string; ikon: string; renk: string; birim?: BirimId; gorenler?: Goren[]; tur: 'kurallar' | 'duyuru' | 'sohbet'; ozel?: boolean; aciklama?: string; izinler?: KanalIzinler }
 /** Kanal izin üzerine yazmaları: rol id (ya da '@herkes') → izin → izin ver / yasakla. Yazılmayan = varsayılan (/) */
