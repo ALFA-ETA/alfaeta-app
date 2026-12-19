@@ -85,46 +85,105 @@ export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   )
 }
 
-// Geçmiş sezon kadrosuna kişi ekleme / düzenleme: hesabı olan üye seçilir ya da sadece isim kaydı açılır.
-function KadroEkle({ z, duzenle, ilkBirim, kapat }: { z: Sezon; duzenle?: KadroKisi; ilkBirim?: BirimId; kapat: () => void }) {
+// Geçmiş sezon kadrosuna kişi ekleme / düzenleme: isim yazıldıkça hesabı olan üyeler önerilir;
+// hesabı yoksa düz isim kaydı olarak eklenir.
+function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?: KadroKisi; ilkBirim?: BirimId; ilkRol?: KadroKisi['rol']; kapat: () => void }) {
   const s = useS()
-  const [tip, setTip] = useState<'hesap' | 'isim'>(duzenle ? (duzenle.uye ? 'hesap' : 'isim') : 'hesap')
-  const [uye, setUye] = useState<string | undefined>(duzenle?.uye)
   const [ad, setAd] = useState(duzenle?.ad ?? '')
+  const [seciliUyeId, setSeciliUyeId] = useState<string | undefined>(duzenle?.uye)
   const [bi, setBi] = useState<BirimId>(duzenle?.birim ?? ilkBirim ?? 'elektronik')
-  const [rol, setRol] = useState<KadroKisi['rol']>(duzenle?.rol ?? 'uye')
+  const [rol, setRol] = useState<KadroKisi['rol']>(duzenle?.rol ?? ilkRol ?? 'uye')
   const [gorev, setGorev] = useState(duzenle?.gorev ?? '')
-  const u = uye ? s.uye(uye) : undefined
+  const seciliUye = seciliUyeId ? s.uye(seciliUyeId) : undefined
   const oneriler = ALT_SISTEMLER[bi] ?? []
+  const esAd = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr')
+  const q = esAd(ad)
+  const mevcutUyeIdler = new Set((z.kadro ?? []).filter((k) => k.id !== duzenle?.id && k.uye).map((k) => k.uye!))
+  const hesapOnerileri = !seciliUye && q.length >= 1
+    ? s.veri.uyeler.filter((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad).includes(q)).slice(0, 6)
+    : []
+  const hesapSec = (u: Uye) => {
+    setSeciliUyeId(u.id)
+    setAd(u.ad)
+    if (rol !== 'kaptan' && u.birim !== 'genel') setBi(u.birim)
+    if (!gorev && u.etiketler.length) setGorev(u.etiketler.join(', '))
+  }
   const kaydet = () => {
+    const temizAd = (seciliUye?.ad ?? ad).trim()
+    if (!temizAd) return
     const temizGorev = gorev.trim() || undefined
+    // Yazılan ad tam olarak bir üyenin adıyla eşleşiyorsa otomatik hesabına bağla
+    const tamEs = seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
     if (duzenle) {
-      const yeniAd = duzenle.uye ? (u?.ad ?? duzenle.ad) : ad.trim()
-      if (!yeniAd) return
-      const guncel: KadroKisi = { ...duzenle, ad: yeniAd, birim: bi, rol, gorev: temizGorev }
-      s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: (x.kadro ?? []).map((k) => (k.id === duzenle.id ? guncel : k)) } : x)) }))
+      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev }
+      s.guncelle((v) => ({
+        ...v,
+        sezonlar: v.sezonlar.map((x) => {
+          if (x.id !== z.id) return x
+          const kadro = (x.kadro ?? []).map((k) => (k.id === duzenle.id ? guncel : k))
+          return { ...x, kadro, ...(rol === 'kaptan' ? { kaptan: guncel.ad } : {}) }
+        }),
+      }))
       s.kaydet('sezon', `${z.ad} kadrosunda ${guncel.ad} bilgisini güncelledi`, `${birim(guncel.birim).kisa} · ${KADRO_ROL[guncel.rol]}${temizGorev ? ` · ${temizGorev}` : ''}`)
       s.tost(`${guncel.ad} güncellendi`); kapat()
       return
     }
-    // İsimle eklenen kişinin hesabı varsa sahipsiz kayıt açılmaz, doğrudan hesaba bağlanır
-    const esAd = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr')
-    const hesapli = tip === 'isim' ? s.veri.uyeler.find((x) => esAd(x.ad) === esAd(ad)) : u
-    if (tip === 'isim' && !ad.trim()) return
-    if ((z.kadro ?? []).some((x) => (hesapli && x.uye === hesapli.id) || esAd(x.ad) === esAd(hesapli?.ad ?? ad))) return s.tost(`${hesapli?.ad ?? ad.trim()} zaten ${z.ad} kadrosunda`)
-    const k: KadroKisi = hesapli ? { id: yeniId('kd'), ad: hesapli.ad, birim: bi, rol, uye: hesapli.id, gorev: temizGorev } : { id: yeniId('kd'), ad: ad.trim(), birim: bi, rol, gorev: temizGorev }
-    s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: [...(x.kadro ?? []), k] } : x)) }))
+    if ((z.kadro ?? []).some((x) => (tamEs && x.uye === tamEs.id) || esAd(x.ad) === esAd(tamEs?.ad ?? temizAd))) {
+      return s.tost(`${tamEs?.ad ?? temizAd} zaten ${z.ad} kadrosunda`)
+    }
+    const k: KadroKisi = tamEs
+      ? { id: yeniId('kd'), ad: tamEs.ad, birim: bi, rol, uye: tamEs.id, gorev: temizGorev }
+      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev }
+    s.guncelle((v) => ({
+      ...v,
+      sezonlar: v.sezonlar.map((x) => {
+        if (x.id !== z.id) return x
+        return { ...x, kadro: [...(x.kadro ?? []), k], ...(rol === 'kaptan' ? { kaptan: k.ad } : {}) }
+      }),
+    }))
     s.kaydet('sezon', `${z.ad} kadrosuna ${k.ad} kişisini ekledi`, `${birim(k.birim).kisa} · ${KADRO_ROL[k.rol]}${k.uye ? ' · hesaba bağlı' : ''}`)
     s.tost(`${k.ad} ${z.ad} kadrosuna eklendi`); kapat()
   }
   return (
     <Pencere kapat={kapat} genislik={480}>
-      <h2>{duzenle ? `${duzenle.ad} · kadro kaydını düzenle` : `${z.ad} kadrosuna kişi ekle`}</h2>
-      {!duzenle && <div style={{ margin: '10px 0 14px' }}><Sekme secenek={[['hesap', 'Hesabı olan üye'], ['isim', 'Hesabı yok']]} deger={tip} degis={setTip} /></div>}
-      {!duzenle && (tip === 'hesap'
-        ? <div className="form-satir"><label>Üye</label><Secici ara genislik="100%" yer="Üye seç" deger={uye} degis={(x: string) => { setUye(x); const y = s.uye(x); if (y) { setBi(y.birim === 'genel' ? 'elektronik' : y.birim); if (!gorev && y.etiketler.length) setGorev(y.etiketler.join(', ')) } }} secenekler={kisiSecenek(s.veri.uyeler.filter((x) => !(z.kadro ?? []).some((k) => k.uye === x.id)))} /></div>
-        : <div className="form-satir"><label>Ad Soyad</label><input className="alan" value={ad} placeholder="Ayrılmış ya da mezun üye" onChange={(e) => setAd(e.target.value)} /><div className="etk" style={{ fontSize: 12, marginTop: 4 }}>Kişi sonradan hesap açarsa sezon sayfasından hesabına bağlayabilirsin.</div></div>)}
-      {duzenle && !duzenle.uye && <div className="form-satir"><label>Ad Soyad</label><input className="alan" value={ad} onChange={(e) => setAd(e.target.value)} /></div>}
+      <h2>{duzenle ? `${duzenle.ad} · kadro kaydını düzenle` : rol === 'kaptan' ? `${z.ad} takım kaptanı ekle` : `${z.ad} kadrosuna kişi ekle`}</h2>
+      <div className="form-satir" style={{ marginTop: 10 }}>
+        <label>Ad Soyad</label>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input
+            className="alan"
+            autoFocus
+            value={ad}
+            placeholder="İsim yaz — hesabı varsa aşağıda önerilir"
+            onChange={(e) => { setAd(e.target.value); if (seciliUyeId) setSeciliUyeId(undefined) }}
+          />
+          {seciliUye && (
+            <button type="button" className="btn ince kucuk" title="Hesap bağlantısını kaldır" onClick={() => setSeciliUyeId(undefined)}>
+              <I n="x" s={12} />
+            </button>
+          )}
+        </div>
+        {seciliUye ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12 }}>
+            <Av u={seciliUye} s={20} />
+            <Rozet c="#2E9E5B"><I n="check" s={11} /> Hesaba bağlı</Rozet>
+            <span className="etk">Profiline {z.ad} geçmişi ve sezon rozeti yansır.</span>
+          </div>
+        ) : (
+          <div className="etk" style={{ fontSize: 12, marginTop: 4 }}>Takımdan ayrılmış veya hesabı olmayan biri için sadece adını yazıp ekleyebilirsin.</div>
+        )}
+        {hesapOnerileri.length > 0 && (
+          <div className="blok" style={{ marginTop: 6, padding: 4, display: 'grid', gap: 2 }}>
+            {hesapOnerileri.map((u) => (
+              <button key={u.id} type="button" className="oge" style={{ padding: '6px 8px' }} onClick={() => hesapSec(u)}>
+                <Av u={u} s={22} />
+                <b>{u.ad}</b>
+                <span className="etk" style={{ marginLeft: 'auto', fontSize: 11.5 }}>{u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa} · Hesabı bağla</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="yan-yana">
         <div className="form-satir"><label>O sezondaki birimi</label><Secici<BirimId> genislik="100%" deger={bi} degis={setBi} secenekler={BIRIMLER.map((b) => ({ id: b.id, ad: b.ad }))} /></div>
         <div className="form-satir"><label>Rolü</label><Secici<KadroKisi['rol']> genislik="100%" deger={rol} degis={setRol} secenekler={(Object.keys(KADRO_ROL) as KadroKisi['rol'][]).map((r) => ({ id: r, ad: KADRO_ROL[r] }))} /></div>
@@ -138,7 +197,7 @@ function KadroEkle({ z, duzenle, ilkBirim, kapat }: { z: Sezon; duzenle?: KadroK
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={duzenle ? (!duzenle.uye && !ad.trim()) : (tip === 'hesap' ? !u : !ad.trim())} onClick={kaydet}><I n={duzenle ? 'check' : 'plus'} s={14} /> {duzenle ? 'Kaydet' : 'Ekle'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={!ad.trim()} onClick={kaydet}><I n={duzenle ? 'check' : 'plus'} s={14} /> {duzenle ? 'Kaydet' : 'Ekle'}</button></div>
     </Pencere>
   )
 }
@@ -237,7 +296,8 @@ export function SezonSayfasi() {
   const { veri, sezon, sezonSec } = s
   const z = veri.sezonlar.find((x) => x.id === sezon) ?? veri.sezonlar[0]
   const [form, setForm] = useState(false)
-  const [ekle, setEkle] = useState<{ acik: boolean; birim?: BirimId; duzenle?: KadroKisi }>({ acik: false })
+  const [silOnay, setSilOnay] = useState(false)
+  const [ekle, setEkle] = useState<{ acik: boolean; birim?: BirimId; rol?: KadroKisi['rol']; duzenle?: KadroKisi }>({ acik: false })
   const [gorunum, setGorunum] = useState<'agac' | 'liste'>('agac')
   const [bagla, setBagla] = useState<string | null>(null)
   const [secUye, setSecUye] = useState<Uye | null>(null)
@@ -251,6 +311,15 @@ export function SezonSayfasi() {
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
   const uyeSayisi = sezonUyeSayisi(veri.uyeler, z)
+  const sezonSil = () => {
+    if (z.aktif) return
+    s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.filter((x) => x.id !== z.id), galeri: v.galeri.filter((g) => g.sezon !== z.id) }))
+    s.kaydet('sezon', `${z.ad} geçmiş sezonunu sildi`)
+    s.tost(`${z.ad} sezonu silindi`)
+    setSilOnay(false)
+    sezonSec(s.aktifSezonId)
+    s.git({ sayfa: 'sezonlar' })
+  }
   const bagliUye = new Set(yeniKadro.map((k) => k.uye).filter(Boolean))
   const gecmis = veri.uyeler.filter((u) => !bagliUye.has(u.id)).flatMap((u) => (u.gecmis ?? []).filter((g) => g.sezon === z.ad).map((g) => ({ ad: u.ad, uye: u.id, ...g })))
   const kaptanKayit = yeniKadro.find((k) => k.rol === 'kaptan')
@@ -262,11 +331,22 @@ export function SezonSayfasi() {
       <Ust baslik={`${z.ad} ${s.t('Sezonu')}`} alt={<><I n="lock" s={12} /> {s.t('salt okunur arşiv')}</>}>
         <span className="sag" style={{ display: 'flex', gap: 8 }}>
           {ana && !z.aktif && <button className="btn ince" onClick={() => setForm(true)}><I n="pencil" s={14} /> Düzenle</button>}
+          {ana && !z.aktif && <button className="btn kirmizi-cizgi" onClick={() => setSilOnay(true)}><I n="trash" s={14} /> Sil</button>}
           {!z.aktif && <button className="btn ince" onClick={() => sezonSec(s.aktifSezonId)}><I n="rotate" s={14} /> {s.t('Aktif sezona dön')}</button>}
         </span>
       </Ust>
       {form && <SezonFormu z={z} kapat={() => setForm(false)} />}
-      {ekle.acik && <KadroEkle z={z} duzenle={ekle.duzenle} ilkBirim={ekle.birim} kapat={() => setEkle({ acik: false })} />}
+      {silOnay && (
+        <Pencere kapat={() => setSilOnay(false)} genislik={420}>
+          <h2>Geçmiş sezonu sil</h2>
+          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{z.ad}</b> sezonunu, kadro kayıtlarını ve galerisini silmek istediğine emin misin? Bu işlem geri alınamaz.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn ince" onClick={() => setSilOnay(false)}>Vazgeç</button>
+            <button className="btn kirmizi" onClick={sezonSil}><I n="trash" s={14} /> Sezonu sil</button>
+          </div>
+        </Pencere>
+      )}
+      {ekle.acik && <KadroEkle z={z} duzenle={ekle.duzenle} ilkBirim={ekle.birim} ilkRol={ekle.rol} kapat={() => setEkle({ acik: false })} />}
       {secUye && <UyeKarti u={secUye} kapat={() => setSecUye(null)} />}
       <div className="icerik">
         {/yanki/i.test(z.arac ?? '') && <div className="sezon-arac"><div><div className="etk">{z.ad} sezon aracı</div><h2>{z.arac}</h2></div><img src="/acilis/yanki-yan.webp" alt="YANKI sezon aracı" /></div>}
@@ -300,18 +380,46 @@ export function SezonSayfasi() {
             <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
                 <div style={{ width: 280 }}>
-                  <button
-                    className="agac-kart"
-                    style={{ ['--c' as string]: '#E0313B', borderColor: 'color-mix(in srgb, #E0313B 40%, var(--cizgi))', padding: '10px 12px', cursor: kaptanHesap ? 'pointer' : 'default' }}
-                    onClick={() => kaptanHesap && setSecUye(kaptanHesap)}
-                  >
-                    {kaptanHesap ? <Av u={kaptanHesap} s={38} /> : <span className="kadro-bos" style={{ width: 38, height: 38 }}><I n="user" s={16} /></span>}
-                    <div style={{ minWidth: 0 }}>
-                      <b style={{ fontSize: 14 }}>{kaptanAd ?? 'Kaptan belirtilmedi'}</b>
-                      <div className="etk">Takım Kaptanı{kaptanKayit?.gorev ? ` · ${kaptanKayit.gorev}` : ''}</div>
+                  {kaptanAd ? (
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        className="agac-kart"
+                        style={{ ['--c' as string]: '#E0313B', borderColor: 'color-mix(in srgb, #E0313B 40%, var(--cizgi))', padding: '10px 12px', cursor: kaptanHesap || (ana && !z.aktif) ? 'pointer' : 'default' }}
+                        onClick={() => {
+                          if (kaptanHesap) setSecUye(kaptanHesap)
+                          else if (ana && !z.aktif) setEkle({ acik: true, rol: 'kaptan', duzenle: kaptanKayit })
+                        }}
+                      >
+                        {kaptanHesap ? <Av u={kaptanHesap} s={38} /> : <span className="kadro-bos" style={{ width: 38, height: 38 }}><I n="user" s={16} /></span>}
+                        <div style={{ minWidth: 0 }}>
+                          <b style={{ fontSize: 14 }}>{kaptanAd}</b>
+                          <div className="etk">Takım Kaptanı{kaptanKayit?.gorev ? ` · ${kaptanKayit.gorev}` : ''}</div>
+                        </div>
+                        <I n="crown" s={15} c="#E0313B" style={{ marginLeft: 'auto', flexShrink: 0 }} />
+                      </button>
+                      {ana && !z.aktif && (
+                        <button
+                          type="button"
+                          className="ikon-btn"
+                          title="Kaptanı düzenle"
+                          aria-label="Kaptanı düzenle"
+                          style={{ position: 'absolute', right: -34, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28 }}
+                          onClick={() => setEkle({ acik: true, rol: 'kaptan', duzenle: kaptanKayit })}
+                        >
+                          <I n="pencil" s={13} />
+                        </button>
+                      )}
                     </div>
-                    <I n="crown" s={15} c="#E0313B" style={{ marginLeft: 'auto', flexShrink: 0 }} />
-                  </button>
+                  ) : (
+                    <button
+                      className="agac-kart"
+                      disabled={!ana || z.aktif}
+                      style={{ ['--c' as string]: '#E0313B', borderStyle: 'dashed', padding: '10px 12px', justifyContent: 'center', color: 'var(--soluk)' }}
+                      onClick={() => setEkle({ acik: true, rol: 'kaptan' })}
+                    >
+                      <I n="user-plus" s={15} /> {ana && !z.aktif ? 'Takım kaptanı ekle' : 'Takım kaptanı belirtilmedi'}
+                    </button>
+                  )}
                 </div>
               </div>
               <div style={{ height: 18, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
@@ -348,7 +456,7 @@ export function SezonSayfasi() {
                         })}
                         {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10, fontSize: 12 }}>Henüz üye yok</div>}
                         {ana && !z.aktif && (
-                          <button className="btn ince kucuk" style={{ justifyContent: 'center', marginTop: 2 }} onClick={() => setEkle({ acik: true, birim: b })}><I n="plus" s={12} /> Ekle</button>
+                          <button className="btn ince kucuk" style={{ justifyContent: 'center', marginTop: 2 }} onClick={() => setEkle({ acik: true, birim: b })}><I n="plus" s={12} /> Üye ekle</button>
                         )}
                       </div>
                     </div>
