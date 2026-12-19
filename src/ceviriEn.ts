@@ -1534,6 +1534,7 @@ export const EN_EK: Record<string, string> = {
   "Testlerde sökülebilir kutu": "Removable box for tests",
   "Toplam akım": "Total current",
   "Toplantı": "Meeting",
+  "Canlı Toplantı": "Live Meeting",
   "Etkinlik": "Event",
   "Örn. Takım yemeği": "E.g. Team dinner",
   "Ne yapılacak, ne getirilecek": "What will happen, what to bring",
