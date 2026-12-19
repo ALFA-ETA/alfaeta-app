@@ -329,6 +329,7 @@ function BotAv() {
 }
 
 function ZetaKarti({ kapat }: { kapat: () => void }) {
+  const s = useS()
   const [fotoBuyuk, setFotoBuyuk] = useState(false)
   useEffect(() => {
     if (!fotoBuyuk) return
@@ -366,6 +367,9 @@ function ZetaKarti({ kapat }: { kapat: () => void }) {
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
             <i style={{ width: 9, height: 9, borderRadius: 9, background: '#2E9E5B' }} />Çevrimiçi<span className="etk">· 7/24 atölyede</span>
+            <button type="button" className="btn kucuk" style={{ marginLeft: 'auto' }} onClick={() => { kapat(); s.katmanAc('zeta') }}>
+              <I n="sparkles" s={13} /> ZETA'ya sor
+            </button>
           </div>
         </div>
       </Pencere>
