@@ -13,7 +13,21 @@ export interface Uye {
   durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
 }
-export interface Gorev { id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string }
+export interface Gorev {
+  id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string
+  /** Ortak görevlerde aynı gruba ait satırları bağlar */
+  grup?: string
+  /** Ortak görevde atanan tüm üyelerin kimlikleri */
+  ekip?: string[]
+  /** Test göreviyse Test Günlüğü'ne bağlı birim ve alt sistem (test kaydı girilmeden bitirilemez) */
+  test?: { birim: BirimId; altSistem: string }
+}
+export const gorevTesti = (v: { testler: Test[] }, g: Gorev): Test | undefined =>
+  v.testler.find((t) => t.gorevGrup && t.gorevGrup === (g.grup ?? g.id))
+export const gorevBittiMi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): boolean =>
+  g.durum === 'bitti' || (!!g.grup && v.gorevler.some((x) => x.grup === g.grup && x.durum === 'bitti')) || !!gorevTesti(v, g)
+export const gorevBitisTarihi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): string | undefined =>
+  g.bitis ?? (g.grup ? v.gorevler.find((x) => x.grup === g.grup && x.bitis)?.bitis : undefined) ?? gorevTesti(v, g)?.tarih
 export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
@@ -41,6 +55,8 @@ export interface Test {
   saat?: string; cihazlar?: string; kosullar?: string; adimlar?: string[]; sonrakiAdim?: string; iliskili?: string
   // Arıza ayrıntıları
   nerede?: 'test' | 'surus' | 'atolye' | 'yaris'; onem?: 'dusuk' | 'orta' | 'yuksek' | 'kritik'; belirtiler?: string; olasiNeden?: string; geciciOnlem?: string; sorumlu?: string
+  /** Test göreviyle ilişkiliyse görevin grup (veya id) anahtarı */
+  gorevGrup?: string
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */

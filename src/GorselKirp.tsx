@@ -117,10 +117,7 @@ export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
 
   return (
     <Pencere kapat={kapat} genislik={516}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
-        <h2 style={{ margin: 0 }}>Görseli Düzenle</h2>
-        <button className="ikon-btn" style={{ marginLeft: 'auto' }} aria-label="Kapat" onClick={kapat}><I n="x" s={17} /></button>
-      </div>
+      <h2 style={{ margin: '0 0 14px', paddingRight: 30 }}>Görseli Düzenle</h2>
 
       {hata ? (
         <div className="bos">Bu görsel açılamadı, JPG veya PNG dene.</div>

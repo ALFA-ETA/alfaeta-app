@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { birim, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
+import { birim, gorevBittiMi, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
@@ -133,7 +133,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const kt = useKanalTercih()
   const aktif = sezon === s.aktifSezonId
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
-  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').length
+  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).length
 
   const haftaOnce = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)
   const raporYok = !veri.raporlar.some((r) => r.uye === ben!.id && r.tarih >= haftaOnce)
