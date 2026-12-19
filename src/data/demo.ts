@@ -46,7 +46,7 @@ export interface Test {
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
 export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
-export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string }
+export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
 export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
