@@ -1624,11 +1624,13 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 @keyframes zeta-ac { from { opacity: .6; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
 .zeta-ust { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
 .zeta-govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 16px; }
-.zeta-bos { margin-top: auto; padding-bottom: 6px; display: flex; flex-direction: column; align-items: flex-start; }
-.zeta-bos h3 { margin: 0 0 12px; font-size: 16px; font-weight: 650; }
-.zeta-komutlar { display: flex; flex-direction: column; gap: 2px; width: 100%; }
-.zeta-komut { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; color: var(--yazi); text-align: left; transition: background .12s; }
-.zeta-komut:hover { background: var(--dolgu); }
+.zeta-bos { margin: auto 0; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.zeta-selam { font-size: 15px; font-weight: 500; color: var(--soluk); margin-bottom: 4px; }
+.zeta-bos h3 { margin: 0 0 20px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.zeta-komutlar { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.zeta-komut { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; padding: 8px 16px; border: 1px solid var(--cizgi); border-radius: 999px; background: var(--panel2); font-size: 13px; font-weight: 500; color: var(--yazi); text-align: center; transition: background .14s, border-color .14s; }
+.zeta-komut:hover { background: var(--dolgu); border-color: color-mix(in srgb, var(--yazi) 26%, var(--cizgi)); }
+.zeta-dipnot { text-align: center; font-size: 11px; color: var(--soluk); margin-top: 8px; opacity: .85; }
 .zeta-etiket { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, #3E7BE0 16%, transparent); color: #3E7BE0; }
 .zeta-akis { display: flex; flex-direction: column; gap: 12px; }
 .zeta-balon { display: flex; gap: 8px; align-items: flex-start; }

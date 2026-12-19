@@ -12,7 +12,7 @@ const KOMUTLAR: { ik: string; ad: string; soru: string; mod: 'malzeme' | 'genel'
   { ik: 'file-text', ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
 ]
 
-const OTURUM_ANAHTAR = 'alfaeta-zeta-sohbet'
+const OTURUM_ONEK = 'alfaeta-zeta-sohbet'
 const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
 const VARSAYILAN_GENISLIK = 400
 const MIN_GENISLIK = 310
@@ -20,6 +20,7 @@ const MIN_GENISLIK = 310
 export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zoom?: number }) {
   const s = useS()
   const { veri, ben, ayar } = s
+  const oturumAnahtar = `${OTURUM_ONEK}:${ben?.id ?? 'demo'}`
   const [soru, setSoru] = useState('')
   const [mod, setMod] = useState<'genel' | 'malzeme'>('genel')
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -32,7 +33,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
   })
   const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>(() => {
-    try { return JSON.parse(sessionStorage.getItem(OTURUM_ANAHTAR) ?? '[]') as ZetaMesaj[] } catch { return [] }
+    try { return JSON.parse(sessionStorage.getItem(oturumAnahtar) ?? '[]') as ZetaMesaj[] } catch { return [] }
   })
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
@@ -47,8 +48,8 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   }, [zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    try { sessionStorage.setItem(OTURUM_ANAHTAR, JSON.stringify(mesajlar.slice(-24))) } catch { /* */ }
-  }, [mesajlar])
+    try { sessionStorage.setItem(oturumAnahtar, JSON.stringify(mesajlar.slice(-24))) } catch { /* */ }
+  }, [mesajlar, oturumAnahtar])
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -116,7 +117,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     setMesajlar([])
     setSoru('')
     setMod('genel')
-    try { sessionStorage.removeItem(OTURUM_ANAHTAR) } catch { /* */ }
+    try { sessionStorage.removeItem(oturumAnahtar) } catch { /* */ }
     girdiRef.current?.focus()
   }
 
@@ -155,15 +156,12 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       <div className="zeta-govde">
         {mesajlar.length === 0 ? (
           <div className="zeta-bos">
-            <span className="av bot-av" style={{ width: 46, height: 46, marginBottom: 10 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
-            {ben?.ad && <div className="etk" style={{ fontSize: 13, marginBottom: 2 }}>Merhaba {ben.ad}!</div>}
-            <h3>Bugün nasıl yardımcı olabilirim?</h3>
+            {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad}!</div>}
+            <h3>Sana nasıl yardımcı olabilirim?</h3>
             <div className="zeta-komutlar">
               {KOMUTLAR.map((k) => (
                 <button key={k.ad} type="button" className="zeta-komut" onClick={() => void gonder(k.soru, k.mod)}>
-                  <I n={k.ik} s={15} c="var(--soluk)" />
                   <span>{k.ad}</span>
-                  {k.yeni && <em className="zeta-etiket">Öneri</em>}
                 </button>
               ))}
             </div>
@@ -243,6 +241,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             </button>
           </div>
         </div>
+        <div className="zeta-dipnot">ZETA hata yapabilir · Sohbetin yalnızca sana özeldir.</div>
       </form>
       </aside>
     </>
