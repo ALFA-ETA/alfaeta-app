@@ -32,7 +32,8 @@ export default function TestGunlugu() {
   const [df, setDf] = useState<Test['sonuc'] | 'hepsi'>('hepsi')
   const [ara, setAra] = useState('')
   const [sec, setSec] = useState<string | null>(s.konum.sayfa === 'test' && s.konum.sekme !== 'yeni' ? s.konum.sekme ?? null : null)
-  const [yeni, setYeni] = useState<Partial<Test> | null>(s.konum.sekme === 'yeni' ? {} : null)
+  const [yeni, setYeni] = useState<{ ilk: Partial<Test>; duzenle?: Test } | null>(s.konum.sekme === 'yeni' ? { ilk: {} } : null)
+  const [silOnay, setSilOnay] = useState<Test | null>(null)
   const [yorum, setYorum] = useState('')
   const q = ara.trim().toLocaleLowerCase('tr')
   const liste = veri.testler.filter((x) => (tur === 'hepsi' || x.tur === tur) && (bf === 'hepsi' || x.birim === bf) && (af === 'hepsi' || x.altSistem === af) && (kf === 'hepsi' || x.yapanlar.includes(kf) || x.sorumlu === kf) && (df === 'hepsi' || x.sonuc === df)
@@ -45,7 +46,14 @@ export default function TestGunlugu() {
     s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === id ? { ...x, ...p, gecmis: [...(x.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin, durum: p.sonuc }] } : x)) }))
   }
   const durumDegis = (x: Test, sonuc: Test['sonuc']) => { guncelle(x.id, { sonuc }, `durumu "${SONUC[sonuc][0]}" yaptı`); s.kaydet('test', `${x.baslik} kaydının durumunu ${SONUC[sonuc][0]} yaptı`); s.tost(`Durum: ${SONUC[sonuc][0]}`) }
-  const duzenleyebilir = (x: Test) => kaptan || x.yapanlar.includes(ben!.id) || x.sorumlu === ben!.id
+  const duzenleyebilir = (x: Test) => kaptan || x.birim === ben!.birim || x.yapanlar.includes(ben!.id)
+  const sil = (x: Test) => {
+    s.guncelle((v) => ({ ...v, testler: v.testler.filter((y) => y.id !== x.id) }))
+    s.kaydet('test', `${x.tur === 'ariza' ? 'Arıza' : 'Test'} kaydını sildi: ${x.baslik}`)
+    s.tost('Kayıt silindi')
+    if (sec === x.id) setSec(null)
+    setSilOnay(null)
+  }
   const Bolum = ({ b, children }: { b: string; children: ReactNode }) => <><div className="tg-bas">{b}</div><div className="tg-icerik">{children}</div></>
 
   return (
@@ -53,7 +61,7 @@ export default function TestGunlugu() {
       <Ust baslik={t('Test Günlüğü')} alt={`${veri.testler.filter((x) => x.tur === 'test').length} test · ${acikAriza ? `${acikAriza} açık arıza` : 'açık arıza yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Sekme secenek={[['hepsi', t('Tümü')], ['test', t('Testler')], ['ariza', t('Arızalar')]]} deger={tur} degis={setTur} />
-          <button className="btn" onClick={() => setYeni({})}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
+          <button className="btn" onClick={() => setYeni({ ilk: {} })}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
         </div>
       </Ust>
       <div className="icerik">
@@ -83,6 +91,12 @@ export default function TestGunlugu() {
                 <Rozet c={SONUC[secili.sonuc][1]}>{SONUC[secili.sonuc][0]}</Rozet><BirimRozet b={secili.birim} />
                 {secili.onem && <Rozet c={ONEM[secili.onem][1]}>{ONEM[secili.onem][0]}</Rozet>}
                 <span className="etk">{secili.tur === 'ariza' ? 'Arıza kaydı' : 'Test kaydı'} · {tr.uzun(secili.tarih)}{secili.saat ? ` · ${secili.saat}` : ''}{secili.nerede ? ` · ${NEREDE[secili.nerede]}` : ''}</span>
+                {duzenleyebilir(secili) && (
+                  <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                    <button className="btn ince kucuk" onClick={() => setYeni({ ilk: secili, duzenle: secili })}><I n="pencil" s={13} /> Düzenle</button>
+                    <button className="btn kirmizi-cizgi kucuk" onClick={() => setSilOnay(secili)}><I n="trash" s={13} /> Sil</button>
+                  </span>
+                )}
               </div>
               <h2 style={{ margin: '4px 0 10px', fontSize: 18 }}>{secili.baslik}</h2>
               <div className="etk" style={{ fontWeight: 600, marginBottom: 4 }}>ALT SİSTEM · {secili.tur === 'ariza' ? 'BİLDİREN' : 'YAPANLAR'}</div>
@@ -116,7 +130,7 @@ export default function TestGunlugu() {
                   <span className="etk">Durumu güncelle:</span>
                   <Secici<Test['sonuc']> kucuk deger={secili.sonuc} degis={(v) => durumDegis(secili, v)} secenekler={((secili.tur === 'ariza' ? ['acik', 'inceleniyor', 'cozuldu'] : ['basarili', 'sorunlu']) as Test['sonuc'][]).map((k) => ({ id: k, ad: SONUC[k][0] }))} />
                   {secili.tur === 'test' && secili.sonuc === 'sorunlu' && !veri.testler.some((x) => x.iliskili === secili.id) && (
-                    <button className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={() => setYeni({ tur: 'ariza', birim: secili.birim, altSistem: secili.altSistem, baslik: secili.baslik, amac: secili.sorun ?? '', iliskili: secili.id })}><I n="alert" s={13} /> Bu testten arıza aç</button>
+                    <button className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={() => setYeni({ ilk: { tur: 'ariza', birim: secili.birim, altSistem: secili.altSistem, baslik: secili.baslik, amac: secili.sorun ?? '', iliskili: secili.id } })}><I n="alert" s={13} /> Bu testten arıza aç</button>
                   )}
                 </div>
               )}
@@ -136,44 +150,66 @@ export default function TestGunlugu() {
           )}
         </div>
       </div>
-      {yeni && <YeniKayit ilk={yeni} kapat={() => setYeni(null)} sec={setSec} />}
+      {yeni && <YeniKayit ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
+      {silOnay && (
+        <Pencere kapat={() => setSilOnay(null)} genislik={420}>
+          <h2>Kaydı sil</h2>
+          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{silOnay.baslik}</b> kaydını listeden kaldırmak istediğine emin misin?</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
+            <button className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
+          </div>
+        </Pencere>
+      )}
     </>
   )
 }
 
-function YeniKayit({ ilk, kapat, sec }: { ilk: Partial<Test>; kapat: () => void; sec: (id: string) => void }) {
+function YeniKayit({ ilk, duzenle, kapat, sec }: { ilk: Partial<Test>; duzenle?: Test; kapat: () => void; sec: (id: string) => void }) {
   const s = useS()
   const { ben, veri } = s
   const ALAN = veri.alanlar ?? ALT_SISTEMLER
   const bir: BirimId = ilk.birim ?? (ben!.birim === 'genel' || ben!.birim === 'sosyal' ? 'elektronik' : ben!.birim)
   const n = new Date()
   const [f, setF] = useState<Partial<Test>>({ tur: 'test', birim: bir, altSistem: ALAN[bir]?.[0] ?? '', tarih: bugunStr(), saat: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, yapanlar: [ben!.id], baslik: '', amac: '', ...ilk })
-  const [olcum, setOlcum] = useState<Olcum[]>([{ ad: '', deger: '' }])
-  const [adimlar, setAdimlar] = useState<string[]>([''])
-  const [ekler, setEkler] = useState<Ek[]>([])
+  const [olcum, setOlcum] = useState<Olcum[]>(() => (duzenle?.olcumler.length ? duzenle.olcumler.map((o) => ({ ...o })) : [{ ad: '', deger: '' }]))
+  const [adimlar, setAdimlar] = useState<string[]>(() => (duzenle?.adimlar?.length ? [...duzenle.adimlar] : ['']))
+  const [ekler, setEkler] = useState<Ek[]>(() => (duzenle?.ekler ? [...duzenle.ekler] : []))
   const ariza = f.tur === 'ariza'
   const set = (p: Partial<Test>) => setF((x) => ({ ...x, ...p }))
   const kaydet = () => {
     if (!f.baslik?.trim()) return s.tost('Başlık yaz')
-    const id = yeniId('ts')
+    const id = duzenle?.id ?? yeniId('ts')
+    const sonuc: Test['sonuc'] = duzenle
+      ? (ariza ? (['acik', 'inceleniyor', 'cozuldu'].includes(f.sonuc ?? '') ? f.sonuc! : 'acik') : (['basarili', 'sorunlu'].includes(f.sonuc ?? '') ? f.sonuc! : 'basarili'))
+      : (ariza ? 'acik' : f.sonuc ?? 'basarili')
     const t: Test = {
       id, tarih: f.tarih ?? bugunStr(), saat: f.saat, baslik: f.baslik.trim(), altSistem: f.altSistem ?? '', birim: f.birim ?? bir, tur: ariza ? 'ariza' : 'test',
-      sonuc: ariza ? 'acik' : f.sonuc ?? 'basarili', yapanlar: f.yapanlar?.length ? f.yapanlar : [ben!.id], amac: f.amac?.trim() ?? '', olcumler: olcum.filter((o) => o.ad.trim() && o.deger.trim()), ekler,
+      sonuc, yapanlar: f.yapanlar?.length ? f.yapanlar : [ben!.id], amac: f.amac?.trim() ?? '', olcumler: olcum.filter((o) => o.ad.trim() && o.deger.trim()), ekler,
       sorun: f.sorun?.trim() || undefined, cozum: f.cozum?.trim() || undefined, cihazlar: f.cihazlar?.trim() || undefined, kosullar: f.kosullar?.trim() || undefined, adimlar: adimlar.map((a) => a.trim()).filter(Boolean),
       sonrakiAdim: f.sonrakiAdim?.trim() || undefined, iliskili: f.iliskili, nerede: ariza ? f.nerede ?? 'test' : undefined, onem: ariza ? f.onem ?? 'orta' : undefined,
       belirtiler: f.belirtiler?.trim() || undefined, olasiNeden: f.olasiNeden?.trim() || undefined, geciciOnlem: f.geciciOnlem?.trim() || undefined, sorumlu: f.sorumlu,
-      gecmis: [{ zaman: simdi(), kisi: ben!.id, metin: ariza ? 'arızayı bildirdi' : 'testi kaydetti', durum: ariza ? 'acik' : f.sonuc ?? 'basarili' }],
+      gecmis: duzenle
+        ? [...(duzenle.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin: 'kaydı düzenledi' }]
+        : [{ zaman: simdi(), kisi: ben!.id, metin: ariza ? 'arızayı bildirdi' : 'testi kaydetti', durum: sonuc }],
     }
-    s.guncelle((v) => ({ ...v, testler: [t, ...v.testler] }))
-    s.kaydet('test', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)
-    s.tost(ariza && t.onem === 'kritik' ? 'Kritik arıza kaydedildi, kaptanlara bildirim gitti' : 'Kayıt eklendi'); sec(id); kapat()
+    if (duzenle) {
+      s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === duzenle.id ? t : x)) }))
+      s.kaydet('test', `${ariza ? 'Arıza' : 'Test'} kaydını düzenledi: ${t.baslik}`)
+      s.tost('Kayıt güncellendi')
+    } else {
+      s.guncelle((v) => ({ ...v, testler: [t, ...v.testler] }))
+      s.kaydet('test', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)
+      s.tost(ariza && t.onem === 'kritik' ? 'Kritik arıza kaydedildi, kaptanlara bildirim gitti' : 'Kayıt eklendi')
+    }
+    sec(id); kapat()
   }
   const metin = (k: keyof Test, a: string, yer: string, uzun?: boolean) => (
     <div className="form-satir"><label>{a}</label>{uzun ? <textarea className="alan" style={{ minHeight: 58 }} placeholder={yer} value={(f[k] as string) ?? ''} onChange={(e) => set({ [k]: e.target.value })} /> : <input className="alan" placeholder={yer} value={(f[k] as string) ?? ''} onChange={(e) => set({ [k]: e.target.value })} />}</div>
   )
   return (
     <Pencere kapat={kapat} genislik={640}>
-      <h2>{ariza ? 'Arıza kaydı' : 'Test kaydı'}</h2>
+      <h2>{duzenle ? (ariza ? 'Arıza kaydını düzenle' : 'Test kaydını düzenle') : (ariza ? 'Arıza kaydı' : 'Test kaydı')}</h2>
       <div className="etk" style={{ marginBottom: 12 }}>Sadece başlık ve birim zorunlu, gerisini bildiğin kadar doldur. Kayıt herkese açık, ekip aynı hatayı tekrar yaşamasın.</div>
       <div className="form-satir"><Sekme secenek={[['test', 'Test'], ['ariza', 'Arıza']]} deger={f.tur ?? 'test'} degis={(v) => set({ tur: v })} /></div>
       <div className="tg-form-bas">Genel</div>

@@ -219,9 +219,8 @@ function Hesap() {
   const [pencere, setPencere] = useState<'ad' | 'sifre' | 'dondur' | 'sil' | null>(null)
   const [cihazlar, setCihazlar] = useState([
     { id: 'bu', ad: tarayiciCihaz()[0], ik: 'laptop', alt: `${tarayiciCihaz()[1]} · Alfa Eta ${__SURUM__} · şu an`, bu: true },
-    { id: 'lab', ad: 'Atölye bilgisayarı', ik: 'monitor', alt: 'Windows 11 · 3 gün önce · Gebze' },
-    { id: 'ev', ad: 'Ev bilgisayarı', ik: 'monitor', alt: 'Ubuntu 24.04 · 2 hafta önce · Kocaeli' },
   ])
+  const [digerCikis, setDigerCikis] = useState(false)
   // Bu cihazın gerçek adı: uygulamada işletim sisteminden (cihaz_bilgisi), tarayıcıda tarayıcı bilgisinden
   useEffect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return
@@ -269,8 +268,21 @@ function Hesap() {
           {!c.bu && <button className="btn kirmizi kucuk" onClick={() => { setCihazlar(cihazlar.filter((x) => x.id !== c.id)); s.tost(`${c.ad} oturumu kapatıldı`) }}><I n="log-out" s={13} /> Çıkış yap</button>}
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        {cihazlar.length > 1 && <button className="btn ince" onClick={() => { setCihazlar(cihazlar.filter((x) => x.bu)); s.tost('Diğer tüm cihazlardan çıkış yapıldı') }}><I n="log-out" s={14} /> Diğer cihazlardan çıkış yap</button>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+        {ONLINE && (
+          <button
+            className="btn ince"
+            disabled={digerCikis}
+            onClick={async () => {
+              setDigerCikis(true)
+              const { error } = (await sb?.auth.signOut({ scope: 'others' })) ?? { error: null }
+              setDigerCikis(false)
+              s.tost(error ? `Diğer oturumlar kapatılamadı: ${error.message}` : 'Diğer tüm cihazlardan çıkış yapıldı')
+            }}
+          >
+            <I n="log-out" s={14} /> Diğer cihazlardan çıkış yap
+          </button>
+        )}
         <button className="btn ince" onClick={() => s.cikisYap()}><I n="log-out" s={14} /> {t('Çıkış yap')}</button>
       </div>
 
