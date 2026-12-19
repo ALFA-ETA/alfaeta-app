@@ -291,7 +291,7 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .pp-rol-x:hover { color: #fff; }
 .pp-rol.ekle { padding: 3px 6px; color: var(--soluk); }
 .pp-rol.ekle:hover { color: var(--yazi); }
-.pp-rol-liste { margin-top: 8px; border-top: 1px solid var(--cizgi); padding-top: 6px; }
+.pp-rol-liste { margin-top: 8px; border-top: 1px solid var(--cizgi); padding-top: 6px; max-height: 210px; overflow-y: auto; }
 .pp-rol-liste .oge { gap: 8px; padding: 6px 8px; color: var(--yazi); }
 .pp-mesaj { display: flex; align-items: center; gap: 6px; margin-top: 12px; background: var(--dolgu); border-radius: 9px; padding: 0 6px 0 12px; height: 38px; }
 .pp-mesaj input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--yazi); font: inherit; font-size: 13px; }

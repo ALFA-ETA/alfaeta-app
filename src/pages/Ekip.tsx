@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, type BirimId, type Rol, type Uye } from '../data/demo'
+import { aktifSezon, birim, type BirimId, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
-import { Av, BirimRozet, birimSecenek, DepoImg, DURUM, I, Pencere, Rozet, Secici, Ust } from '../ui'
+import { Av, DepoImg, DURUM, I, Pencere, Rozet, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
+import { RolCubugu } from '../profil'
 
 export default function Ekip() {
   const s = useS()
@@ -63,7 +64,6 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const s = useS()
   const { veri } = s
   const u = veri.uyeler.find((x) => x.id === ilk.id) ?? ilk
-  const [duzen, setDuzen] = useState(false)
   const [fotoBuyuk, setFotoBuyuk] = useState(false)
   const durum = DURUM[u.durum]
   useEffect(() => {
@@ -83,9 +83,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <h2 style={{ margin: '6px 0 2px' }}>{u.ad}</h2>
         <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}</div>
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
-        <div className="etiket-satir" style={{ margin: '10px 0' }}>
-          {u.birim !== 'genel' && <BirimRozet b={u.birim} />}{u.etiketler.map((e) => <Rozet key={e} c="#6B7280">{e}</Rozet>)}
-        </div>
+        <RolCubugu u={u} stil={{ margin: '10px 0 12px' }} />
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>
           <i style={{ width: 9, height: 9, borderRadius: 9, background: durum[1] }} />{durum[0]}{u.durum !== 'on' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}
@@ -101,8 +99,6 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           </>
         )}
         {u.id === s.ben?.id && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => { kapat(); s.katmanAc('ayarlar') }}><I n="pencil" s={13} /> Profili düzenle</button>}
-        {s.ana && u.rol !== 'ana' && !duzen && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => setDuzen(true)}><I n="pencil" s={13} /> Rolü düzenle</button>}
-        {duzen && <RolDuzenle u={u} bitti={() => setDuzen(false)} />}
         </div>
       </Pencere>
       {fotoBuyuk && u.foto && (
@@ -119,33 +115,5 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         </div>
       )}
     </>
-  )
-}
-
-function RolDuzenle({ u, bitti }: { u: Uye; bitti: () => void }) {
-  const s = useS()
-  const [b, setB] = useState<BirimId>(u.birim === 'genel' ? 'elektronik' : u.birim)
-  const [rol, setRol] = useState<Rol>(u.rol)
-  const [et, setEt] = useState<string[]>(u.etiketler)
-  const [yil, setYil] = useState(u.katilis)
-  const kaydet = () => {
-    s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, birim: b, rol, etiketler: et, katilis: yil } : x)) }))
-    s.kaydet('rol', `${u.ad} kişisinin rolünü düzenledi`, `${birim(b).kisa} · ${rol === 'kaptan' ? 'Birim kaptanı' : 'Üye'}`)
-    s.tost(`${u.ad.split(' ')[0]} için rol güncellendi`); bitti()
-  }
-  return (
-    <div className="blok" style={{ marginTop: 14, background: 'var(--panel2)' }}>
-      <h3><I n="shield" s={15} c="var(--ton-yazi)" /> Rolü düzenle <span className="a">sadece kaptanlar</span></h3>
-      <div className="yan-yana">
-        <div className="form-satir"><label>Birim</label><Secici<BirimId> deger={b} degis={(x) => { setB(x); setEt(et.filter((y) => ALT_SISTEMLER[x]?.includes(y))) }} secenekler={birimSecenek(['kompozit', 'mekanik', 'elektronik', 'sosyal'])} /></div>
-        <div className="form-satir"><label>Yetki</label><Secici<Rol> deger={rol} degis={setRol} secenekler={[{ id: 'uye', ad: 'Üye' }, { id: 'kaptan', ad: 'Birim kaptanı', ikon: <I n="crown" s={14} c="#E5A11B" /> }]} /></div>
-        <div className="form-satir"><label>Katılış yılı</label><Secici<number> deger={yil} degis={setYil} secenekler={[2026, 2025, 2024, 2023, 2022].map((y) => ({ id: y, ad: String(y) }))} /></div>
-      </div>
-      <div className="form-satir"><label>Alanları</label>
-        <div className="etiket-satir">{(ALT_SISTEMLER[b] ?? []).map((x) => { const v = et.includes(x); return <button key={x} onClick={() => setEt(v ? et.filter((y) => y !== x) : [...et, x])}><Rozet c={v ? birim(b).renk : '#9AA0A6'} style={{ padding: '4px 10px' }}>{v && <I n="check" s={11} />}{x}</Rozet></button> })}</div>
-      </div>
-      {rol === 'kaptan' && u.rol !== 'kaptan' && <div className="etk" style={{ marginBottom: 10 }}>Birim kaptanı olunca Kaptan Paneli açılır, kendi biriminin yoklamasını, görevlerini ve kanallarını yönetir.</div>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}><button className="btn ince" onClick={bitti}>Vazgeç</button><button className="btn" onClick={kaydet}><I n="check" s={14} /> Kaydet</button></div>
-    </div>
   )
 }
