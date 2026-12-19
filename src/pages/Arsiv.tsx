@@ -161,7 +161,10 @@ export default function Arsiv() {
                   const [ik, c] = DOSYA_IKON[d.tur]
                   return (
                     <button key={d.id} className="dosya-kart" onClick={() => void dosyaAc(d)}>
-                      <div style={{ height: 74, borderRadius: 9, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${c} 10%, var(--panel2))` }}><I n={ik} s={30} c={c} w={1.6} /></div>
+                      <div style={{ height: 74, borderRadius: 9, display: 'grid', placeItems: 'center', position: 'relative', background: `color-mix(in srgb, ${c} 10%, var(--panel2))` }}>
+                        <I n={ik} s={30} c={c} w={1.6} />
+                        {d.etiket && <span className={`dosya-etiket ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}
+                      </div>
                       <b style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
                       <div className="etk" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Av u={s.uye(d.yukleyen)} s={16} />{s.uye(d.yukleyen)?.ad.split(' ')[0]} · {tr.kisa(d.tarih)}<span style={{ marginLeft: 'auto' }}>{d.boyut}</span></div>
                       {(q || !yol.birim) && <div className="etk" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><I n="folder" s={11} /> {yolYazi(d)}</div>}
@@ -174,7 +177,7 @@ export default function Arsiv() {
               <div className="blok" style={{ padding: '4px 14px' }}>
                 <table className="tablo"><thead><tr><th>Ad</th><th>Klasör</th><th>Yükleyen</th><th>Tarih</th><th>Boyut</th></tr></thead>
                   <tbody>{liste.map((d) => { const [ik, c] = DOSYA_IKON[d.tur]; return (
-                    <tr key={d.id} onClick={() => void dosyaAc(d)} style={{ cursor: 'pointer' }}><td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b></span></td><td className="etk">{yolYazi(d)}</td><td>{s.uye(d.yukleyen)?.ad}</td><td className="etk">{tr.kisa(d.tarih)}</td><td className="etk">{d.boyut}</td></tr>
+                    <tr key={d.id} onClick={() => void dosyaAc(d)} style={{ cursor: 'pointer' }}><td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b>{d.etiket && <span className={`dosya-etiket-satir ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}</span></td><td className="etk">{yolYazi(d)}</td><td>{s.uye(d.yukleyen)?.ad}</td><td className="etk">{tr.kisa(d.tarih)}</td><td className="etk">{d.boyut}</td></tr>
                   ) })}</tbody></table>
               </div>
             )}
