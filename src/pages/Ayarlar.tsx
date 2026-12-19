@@ -10,6 +10,7 @@ import { Banner, bannerTuru } from '../bannerlar'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
 import { TakimLogo } from '../ozelGun'
+import GorselKirp from '../GorselKirp'
 
 type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
 const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
@@ -42,42 +43,30 @@ function Profil() {
   const s = useS()
   const { ben, t } = s
   const [bio, setBio] = useState(ben!.bio ?? '')
-  const bannerSec = (f?: File) => {
+  const [kirp, setKirp] = useState<{ kaynak: string; tur: 'foto' | 'banner' } | null>(null)
+  const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
+  const dosyaAc = (tur: 'foto' | 'banner', f?: File) => {
     if (!f) return
     const r = new FileReader()
-    r.onload = () => {
-      const img = new Image()
-      img.onload = () => {
-        const c = document.createElement('canvas'); c.width = 1200; c.height = 390 // profil kartının oranı; 2x ekrana yeter, depoda az yer tutar
-        const o = Math.max(c.width / img.width, c.height / img.height), w = img.width * o, h = img.height * o
-        const x = c.getContext('2d')!
-        x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height) // saydam görseller JPEG'de bozulmasın
-        x.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
-        void resimYukle(c.toDataURL('image/jpeg', 0.82), 'profil-banner', `profil/${ben!.id}`).then((ref) => {
-          s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben!.id ? { ...u, banner: ref } : u) }))
-          s.tost('Profil bannerı güncellendi')
-        }).catch((e) => s.tost(e instanceof Error ? e.message : String(e)))
-      }
-      img.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
-      img.src = String(r.result)
-    }
+    r.onload = () => setKirp({ kaynak: String(r.result), tur })
+    r.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
     r.readAsDataURL(f)
   }
-  const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
-  const foto = (f?: File) => {
-    if (!f) return
-    const r = new FileReader()
-    r.onload = () => {
-      const img = new Image()
-      img.onload = () => {
-        const c = document.createElement('canvas'); c.width = c.height = 256
-        const k = Math.min(img.width, img.height)
-        c.getContext('2d')!.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 256, 256)
-        void resimYukle(c.toDataURL('image/jpeg', 0.85), 'profil', `profil/${ben!.id}`).then((ref) => { guncelle({ foto: ref }); s.tost('Profil fotoğrafı güncellendi') }).catch((er) => s.tost(er instanceof Error ? er.message : String(er)))
+  const kirpUygula = async (dataUrl: string) => {
+    if (!kirp) return
+    try {
+      if (kirp.tur === 'foto') {
+        const ref = await resimYukle(dataUrl, 'profil', `profil/${ben!.id}`)
+        guncelle({ foto: ref })
+        s.tost('Profil fotoğrafı güncellendi')
+      } else {
+        const ref = await resimYukle(dataUrl, 'profil-banner', `profil/${ben!.id}`)
+        guncelle({ banner: ref })
+        s.tost('Profil bannerı güncellendi')
       }
-      img.src = r.result as string
+    } catch (er) {
+      s.tost(er instanceof Error ? er.message : String(er))
     }
-    r.readAsDataURL(f)
   }
   return (
     <>
@@ -87,7 +76,7 @@ function Profil() {
         <label style={{ position: 'relative', cursor: 'pointer' }} title="Fotoğraf değiştir">
           <Av u={ben!} s={84} />
           <span style={{ position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, borderRadius: 99, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', border: '3px solid var(--panel)' }}><I n="camera" s={13} /></span>
-          <input type="file" accept="image/*" hidden onChange={(e) => { foto(e.target.files?.[0]); e.target.value = '' }} />
+          <input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('foto', e.target.files?.[0]); e.target.value = '' }} />
         </label>
         <div>
           <div style={{ fontSize: 18, fontWeight: 700 }}>{ben!.ad}</div>
@@ -97,9 +86,9 @@ function Profil() {
         </div>
       </div>
       <div className="gorunum-banner">
-        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. Görsel otomatik kırpılır.</div></div>
+        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. Yükledikten sonra konum, yakınlaştırma ve açıyı ayarlayabilirsin.</div></div>
         <div className="gorunum-banner-onizleme">{ben?.banner ? <DepoImg src={ben.banner} alt="Profil bannerı" /> : <Banner tur={bannerTuru(ben!)} yukseklik={88} />}</div>
-        <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { bannerSec(e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
+        <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('banner', e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
       </div>
       <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Takımda ne yapıyorsun, neyle ilgileniyorsun?" /></div>
       <div className="form-satir"><label>Okuduğun bölüm</label>
@@ -111,6 +100,7 @@ function Profil() {
         <div className="etk" style={{ marginTop: 6, fontSize: 12 }}>Gebze Teknik Üniversitesi lisans bölümleri. Profil kartında görünür.</div>
       </div>
       <div className="form-satir"><label>Alanlarım</label><div className="etiket-satir">{ben!.etiketler.map((e) => <Rozet key={e} c={birim(ben!.birim).renk}>{e}</Rozet>)}<span className="etk">Alanlarını kaptanın düzenler.</span></div></div>
+      {kirp && <GorselKirp kaynak={kirp.kaynak} tur={kirp.tur} kapat={() => setKirp(null)} uygula={kirpUygula} />}
     </>
   )
 }
