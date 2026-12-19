@@ -79,17 +79,17 @@ export default function Shell() {
   return (
     <>
       <Surukle />
-      <div className={`uyg ${ayar.yan === 'sag' ? 'sag-yan' : ''} ${ayar.yanGizli ? 'yan-gizli' : ''} ${ayar.yanGizli && kayan ? 'yan-kayan' : ''}`} style={{ zoom }}>
+      <div className={`uyg ${ayar.yan === 'sag' ? 'sag-yan' : ''} ${ayar.yanGizli ? 'yan-gizli' : ''} ${ayar.yanGizli && kayan ? 'yan-kayan' : ''} ${katman === 'zeta' ? 'zeta-acik' : ''}`} style={{ zoom }}>
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
         {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={`Kenar çubuğunu göster (${KMD}S)`}><I n="panel-left-open" s={17} /></button>}
         <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} />
         <main className="ana"><Icerik /></main>
+        {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} zoom={zoom} />}
       </div>
       {katman === 'ayarlar' || katman?.startsWith('ayarlar:') ? <AyarlarPenceresi /> : null}
       {katman === 'takim' && <TakimKarti />}
       {katman?.startsWith('sezon-ayar') && <SezonAyar />}
       {katman === 'ara' && <AraPenceresi />}
-      {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} />}
       {!katman && !mezunMu(ben) && s.konum.sayfa !== 'kanal' && (
         <button type="button" className="zeta-fab" data-ipucu="ZETA'ya sor" aria-label="ZETA AI Asistanı" onClick={() => s.katmanAc('zeta')}>
           <img src="/zeta-logo.webp" alt="ZETA" />

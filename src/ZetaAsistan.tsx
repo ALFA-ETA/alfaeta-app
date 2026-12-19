@@ -1,4 +1,4 @@
-// ZETA Takım AI Asistanı — Notion AI tarzı sağdan kayarak açılan çekmece.
+// ZETA Takım AI Asistanı — Ana sayfayı daraltarak yanına oturan, sürüklenerek yeniden boyutlandırılabilen panel.
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { I } from './ui'
@@ -13,31 +13,80 @@ const KOMUTLAR: { ik: string; ad: string; soru: string; mod: 'malzeme' | 'genel'
 ]
 
 const OTURUM_ANAHTAR = 'alfaeta-zeta-sohbet'
+const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
+const VARSAYILAN_GENISLIK = 400
+const MIN_GENISLIK = 310
 
-export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
+export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zoom?: number }) {
   const s = useS()
-  const { veri, ben } = s
+  const { veri, ben, ayar } = s
   const [soru, setSoru] = useState('')
   const [mod, setMod] = useState<'genel' | 'malzeme'>('genel')
   const [yukleniyor, setYukleniyor] = useState(false)
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
+  const [surukle, setSurukle] = useState(false)
+  const [genislik, setGenislik] = useState<number>(() => {
+    const kayitli = Number(localStorage.getItem(GENISLIK_ANAHTAR))
+    return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
+  })
   const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>(() => {
     try { return JSON.parse(sessionStorage.getItem(OTURUM_ANAHTAR) ?? '[]') as ZetaMesaj[] } catch { return [] }
   })
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
 
+  const maksGenislik = () => Math.max(MIN_GENISLIK, Math.min(720, Math.floor((window.innerWidth / zoom) * 0.58)))
+
+  useEffect(() => {
+    const pencereDegisti = () => setGenislik((g) => Math.max(MIN_GENISLIK, Math.min(maksGenislik(), g)))
+    pencereDegisti()
+    addEventListener('resize', pencereDegisti)
+    return () => removeEventListener('resize', pencereDegisti)
+  }, [zoom]) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     try { sessionStorage.setItem(OTURUM_ANAHTAR, JSON.stringify(mesajlar.slice(-24))) } catch { /* */ }
   }, [mesajlar])
 
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat() }
+    const f = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.perde')) kapat()
+    }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, [kapat])
+
+  const boyutSurukle = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const basX = e.clientX
+    const basG = genislik
+    const ters = ayar.yan === 'sag'
+    let son = basG
+    setSurukle(true)
+    const oncekiImlec = document.body.style.cursor
+    const oncekiSecim = document.body.style.userSelect
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+    const hareket = (ev: PointerEvent) => {
+      const fark = (ters ? ev.clientX - basX : basX - ev.clientX) / zoom
+      son = Math.round(Math.max(MIN_GENISLIK, Math.min(maksGenislik(), basG + fark)))
+      setGenislik(son)
+    }
+    const bitir = () => {
+      setSurukle(false)
+      document.body.style.cursor = oncekiImlec
+      document.body.style.userSelect = oncekiSecim
+      try { localStorage.setItem(GENISLIK_ANAHTAR, String(son)) } catch { /* */ }
+      removeEventListener('pointermove', hareket)
+      removeEventListener('pointerup', bitir)
+      removeEventListener('pointercancel', bitir)
+    }
+    addEventListener('pointermove', hareket)
+    addEventListener('pointerup', bitir)
+    addEventListener('pointercancel', bitir)
+  }
 
   useEffect(() => {
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -72,7 +121,22 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
   }
 
   return (
-    <aside className="zeta-cekmece" aria-label="ZETA AI Asistanı">
+    <>
+      <div
+        className={`zeta-ayirici ${surukle ? 'surukleniyor' : ''}`}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="ZETA panel genişliğini ayarla"
+        title="Genişliği ayarlamak için sürükle · sıfırlamak için çift tıkla"
+        onPointerDown={boyutSurukle}
+        onDoubleClick={() => {
+          setGenislik(VARSAYILAN_GENISLIK)
+          try { localStorage.setItem(GENISLIK_ANAHTAR, String(VARSAYILAN_GENISLIK)) } catch { /* */ }
+        }}
+      >
+        <span />
+      </div>
+      <aside className={`zeta-cekmece ${surukle ? 'surukleniyor' : ''}`} style={{ width: genislik }} aria-label="ZETA AI Asistanı">
       <header className="zeta-ust">
         <span className="av bot-av" style={{ width: 24, height: 24 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
         <b style={{ fontSize: 13.5 }}>Yeni ZETA sohbeti</b>
@@ -84,7 +148,7 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
           </button>
         )}
         <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Kapat (Esc)" aria-label="Kapat" onClick={kapat}>
-          <I n="chevron-right" s={17} />
+          <I n="x" s={16} />
         </button>
       </header>
 
@@ -92,6 +156,7 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
         {mesajlar.length === 0 ? (
           <div className="zeta-bos">
             <span className="av bot-av" style={{ width: 46, height: 46, marginBottom: 10 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
+            {ben?.ad && <div className="etk" style={{ fontSize: 13, marginBottom: 2 }}>Merhaba {ben.ad}!</div>}
             <h3>Bugün nasıl yardımcı olabilirim?</h3>
             <div className="zeta-komutlar">
               {KOMUTLAR.map((k) => (
@@ -179,6 +244,7 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
           </div>
         </div>
       </form>
-    </aside>
+      </aside>
+    </>
   )
 }
