@@ -149,6 +149,18 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [ek, setEk] = useState<Ek | undefined>()
   const [kart, setKart] = useState<Uye | null>(null)
   const [zetaAcik, setZetaAcik] = useState(false)
+  const [duzenleId, setDuzenleId] = useState<string | null>(null)
+  const [duzenleMetin, setDuzenleMetin] = useState('')
+  const duzenlenebilir = (m: Mesaj) => m.yazar === ben!.id && m.yazar !== 'alfaeta' && !m.hosGeldin && !m.dogumGunu && !m.anket && !m.ses
+  const duzenleAc = (m: Mesaj) => { setDuzenleId(m.id); setDuzenleMetin(m.metin) }
+  const duzenleKaydet = (m: Mesaj) => {
+    const yeni = duzenleMetin.trim()
+    if (!yeni && !m.ek) return
+    if (yeni !== m.metin) {
+      s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.map((x) => (x.id === m.id ? { ...x, metin: yeni, duzenlendi: true } : x)) }))
+    }
+    setDuzenleId(null)
+  }
   const [menu, setMenu] = useState<{ m: Mesaj; x: number; y: number } | null>(null)
   const [secici, setSecici] = useState<{ id: string; x: number; y: number } | null>(null)
   const [kayit, setKayit] = useState(false)
@@ -247,14 +259,38 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                         : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
                       {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
-                      {m.hosGeldin ? <HosGeldinKarti id={m.hosGeldin} kisiTik={setKart} /> : m.metin && <div className="metin" translate="no"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}
+                      {duzenleId === m.id ? (
+                        <div className="mesaj-duzen">
+                          <textarea
+                            className="alan"
+                            autoFocus
+                            rows={Math.min(6, Math.max(1, duzenleMetin.split('\n').length))}
+                            value={duzenleMetin}
+                            onChange={(e) => setDuzenleMetin(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') { e.preventDefault(); setDuzenleId(null) }
+                              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); duzenleKaydet(m) }
+                            }}
+                          />
+                          <div className="mesaj-duzen-alt">
+                            <span className="etk">Esc ile iptal · Enter ile kaydet</span>
+                            <button type="button" className="btn ince kucuk" onClick={() => setDuzenleId(null)}>Vazgeç</button>
+                            <button type="button" className="btn kucuk" disabled={!duzenleMetin.trim() && !m.ek} onClick={() => duzenleKaydet(m)}>Kaydet</button>
+                          </div>
+                        </div>
+                      ) : m.hosGeldin ? <HosGeldinKarti id={m.hosGeldin} kisiTik={setKart} /> : m.metin && (
+                        <div className="metin" translate="no">
+                          <EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} />
+                          {m.duzenlendi && <span className="mesaj-duzenlendi"> (düzenlendi)</span>}
+                        </div>
+                      )}
                       {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
                       {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
                       {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}
                       {m.dogumGunu && <DogumKarti id={m.dogumGunu} tepki={m.tepki ?? 0} kisiTik={setKart} />}
                       {!m.dogumGunu && <Tepkiler m={m} emojiler={emojiler} ekle={(x, y) => setSecici({ id: m.id, x: x + 360, y })} />}
                     </div>
-                    {!bekliyor && <MesajArac m={m} emojiler={emojiler} secici={(x, y) => setSecici({ id: m.id, x, y })} menu={(x, y) => setMenu({ m, x, y })} />}
+                    {!bekliyor && duzenleId !== m.id && <MesajArac m={m} emojiler={emojiler} secici={(x, y) => setSecici({ id: m.id, x, y })} menu={(x, y) => setMenu({ m, x, y })} duzenle={duzenlenebilir(m) ? () => duzenleAc(m) : undefined} />}
                   </div>
                 </div>
               )
@@ -280,7 +316,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
       </div>
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
       {zetaAcik && <ZetaKarti kapat={() => setZetaAcik(false)} />}
-      {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} />}
+      {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} duzenle={duzenlenebilir(menu.m) ? () => duzenleAc(menu.m) : undefined} />}
       {secici && <SeciciKatman x={secici.x} y={secici.y} emojiler={emojiler} kapat={() => setSecici(null)} sec={(e) => {
         if (secici.id === 'yaz') { const ek2 = e.startsWith(':') ? `${e} ` : e; setMetin((x) => x + (x && !x.endsWith(' ') && e.startsWith(':') ? ' ' : '') + ek2); setTimeout(() => girdi.current?.focus(), 0) } else tepki(secici.id, e)
       }} />}
