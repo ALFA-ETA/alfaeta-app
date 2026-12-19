@@ -13,7 +13,7 @@ export const ROZET_EN: Record<string, string> = {
   'İlk Tur': 'First Lap',
   'Telsiz Açık': 'Radio On',
   'Gece Vardiyası': 'Night Shift',
-  'Yarış Haftası': 'Race Week',
+  'Teknik Kalem': 'Technical Pen',
   Efsane: 'Legend',
   Bronz: 'Bronze',
   Gümüş: 'Silver',
@@ -22,6 +22,7 @@ export const ROZET_EN: Record<string, string> = {
   'İlk raporunu yazdı': 'Wrote their first report',
   'Kanallara yazdığı mesaj': 'Messages in channels',
   'Gece 00.00 ile 05.00 arası yazdığı mesaj': 'Messages sent between 00:00 and 05:00',
-  'Yarışa katılan sezonda takımdaydı': 'On the team in a race season',
+  'Sorumlu olduğu TTR bölümünü bitirdi': 'Completed an assigned TTR section',
+  'Sorumlu olduğu TTR bölümünü tamamladı.': 'Completed an assigned TTR section.',
   'Takımın ilk sezonunda vardı': "On the team in its first season",
 }
