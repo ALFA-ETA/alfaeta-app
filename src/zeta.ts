@@ -4,13 +4,17 @@ import { botCevap } from './botEnvanter'
 import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri } from './data/demo'
 import { ONLINE, sb } from './online'
 
-export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string }
+export type ZetaMod = 'genel' | 'malzeme' | 'proje'
+export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string }
+export interface ZetaPrSonuc { url: string; no: number; dal: string }
+export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc }
 export interface ZetaSonuc {
   cevap: string
   kaynak: 'ai' | 'yerel'
   kalan?: number
   limit?: number
   hata?: string
+  prOneri?: ZetaPrOneri
 }
 
 function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, benId?: string): string {
@@ -74,7 +78,7 @@ function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, ben
 /** ZETA'ya soru sorar. Online'da Supabase Edge Function kullanır; kurulu değilse yerel aramaya düşer. */
 export async function zetaSor(
   soru: string,
-  mod: 'malzeme' | 'genel',
+  mod: ZetaMod,
   veri: DemoVeri,
   aktifBirim?: BirimId,
   gecmis: ZetaMesaj[] = [],
@@ -83,11 +87,11 @@ export async function zetaSor(
   if (ONLINE && sb) {
     try {
       const { data, error } = await sb.functions.invoke('zeta', {
-        body: { soru, mod, birim: aktifBirim, gecmis: gecmis.slice(-6) },
+        body: { soru, mod, birim: aktifBirim, gecmis: gecmis.slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })) },
       })
       if (!error && data && typeof data === 'object' && 'cevap' in data) {
-        const d = data as { cevap: string; kalan?: number; limit?: number }
-        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit }
+        const d = data as { cevap: string; kalan?: number; limit?: number; prOneri?: ZetaPrOneri }
+        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, prOneri: d.prOneri }
       }
       if (data && typeof data === 'object' && 'hata' in data && !('yapilandirilmadi' in data)) {
         const d = data as { hata: string; kalan?: number }
@@ -98,9 +102,34 @@ export async function zetaSor(
     }
   }
 
+  if (mod === 'proje') {
+    return {
+      cevap: 'Proje (GitHub) modu için Supabase üzerinde ZETA_API_KEY ve ZETA_GITHUB_TOKEN (ALFA-ETA/alfaeta-elektronik) tanımlı olmalıdır.',
+      kaynak: 'yerel',
+    }
+  }
+
   const malzemeler = (veri.malzemeler ?? []).filter((m) => !m.arsiv)
   const cevap = mod === 'malzeme'
     ? botCevap(soru, aktifBirim ?? 'elektronik', malzemeler)
     : yerelGenelCevap(soru, veri, aktifBirim, benId)
   return { cevap, kaynak: 'yerel' }
+}
+
+/** ZETA'nın önerdiği DURUM.md güncellemesi için sunucu tarafında korumalı dal + Pull Request açar. */
+export async function zetaPrAc(pr: ZetaPrOneri): Promise<{ ok: true; pr: ZetaPrSonuc } | { ok: false; hata: string }> {
+  if (!ONLINE || !sb) return { ok: false, hata: 'PR açmak için çevrimiçi oturum gerekli.' }
+  try {
+    const { data, error } = await sb.functions.invoke('zeta', {
+      body: { islem: 'pr_ac', dosya: pr.dosya, baslik: pr.baslik, ozet: pr.ozet, icerik: pr.icerik },
+    })
+    if (!error && data && typeof data === 'object' && 'prUrl' in data) {
+      const d = data as { prUrl: string; prNo: number; dal: string }
+      return { ok: true, pr: { url: d.prUrl, no: d.prNo, dal: d.dal } }
+    }
+    const hata = (data && typeof data === 'object' && 'hata' in data) ? String((data as { hata: unknown }).hata) : (error?.message ?? 'PR açılamadı.')
+    return { ok: false, hata }
+  } catch (e) {
+    return { ok: false, hata: e instanceof Error ? e.message : 'PR açılırken bağlantı hatası oluştu.' }
+  }
 }
