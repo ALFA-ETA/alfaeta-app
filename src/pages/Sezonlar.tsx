@@ -95,7 +95,28 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
   const [rol, setRol] = useState<KadroKisi['rol']>(duzenle?.rol ?? ilkRol ?? 'uye')
   const [gorev, setGorev] = useState(duzenle?.gorev ?? '')
   const seciliUye = seciliUyeId ? s.uye(seciliUyeId) : undefined
-  const oneriler = ALT_SISTEMLER[bi] ?? []
+  const oneriler = (s.veri.alanlar ?? ALT_SISTEMLER)[bi] ?? []
+  const gorevParcalari = gorev.split(',').map((x) => x.trim()).filter(Boolean)
+  const gorevToggle = (o: string) => {
+    const varMi = gorevParcalari.includes(o)
+    const yeni = varMi ? gorevParcalari.filter((x) => x !== o) : [...gorevParcalari, o]
+    setGorev(yeni.join(', '))
+  }
+  const kaldir = () => {
+    if (!duzenle) return
+    s.guncelle((v) => ({
+      ...v,
+      sezonlar: v.sezonlar.map((x) => {
+        if (x.id !== z.id) return x
+        const kadro = (x.kadro ?? []).filter((k) => k.id !== duzenle.id)
+        const kaptanSilindi = duzenle.rol === 'kaptan' && x.kaptan === duzenle.ad
+        return { ...x, kadro, ...(kaptanSilindi ? { kaptan: '—' } : {}) }
+      }),
+    }))
+    s.kaydet('sezon', `${z.ad} kadrosundan ${duzenle.ad} kaydını çıkardı`)
+    s.tost(`${duzenle.ad} kadrodan çıkarıldı`)
+    kapat()
+  }
   const esAd = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr')
   const q = esAd(ad)
   const mevcutUyeIdler = new Set((z.kadro ?? []).filter((k) => k.id !== duzenle?.id && k.uye).map((k) => k.uye!))
@@ -193,11 +214,32 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
         <input className="alan" value={gorev} placeholder="Ör. BMS, Şasi, Sosyal Medya" onChange={(e) => setGorev(e.target.value)} />
         {oneriler.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
-            {oneriler.map((o) => <button key={o} type="button" className="btn ince kucuk" style={{ fontSize: 11.5, padding: '2px 8px' }} onClick={() => setGorev((g) => (g ? g.split(',').map((x) => x.trim()).includes(o) ? g : `${g}, ${o}` : o))}>{o}</button>)}
+            {oneriler.map((o) => {
+              const aktif = gorevParcalari.includes(o)
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  className={`btn ince kucuk${aktif ? ' kadro-alan-aktif' : ''}`}
+                  style={{ fontSize: 11.5, padding: '2px 8px' }}
+                  onClick={() => gorevToggle(o)}
+                >
+                  {aktif && <I n="check" s={11} />} {o}
+                </button>
+              )
+            })}
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={!ad.trim()} onClick={kaydet}><I n={duzenle ? 'check' : 'plus'} s={14} /> {duzenle ? 'Kaydet' : 'Ekle'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+        {duzenle && (
+          <button type="button" className="btn kirmizi-cizgi" style={{ marginRight: 'auto' }} onClick={kaldir}>
+            <I n="trash" s={13} /> Kadrodan çıkar
+          </button>
+        )}
+        <button className="btn ince" onClick={kapat}>Vazgeç</button>
+        <button className="btn" disabled={!ad.trim()} onClick={kaydet}><I n={duzenle ? 'check' : 'plus'} s={14} /> {duzenle ? 'Kaydet' : 'Ekle'}</button>
+      </div>
     </Pencere>
   )
 }
@@ -438,20 +480,35 @@ export function SezonSayfasi() {
                         {l.map((k) => {
                           const hu = k.uye ? s.uye(k.uye) : undefined
                           const alt = k.rol === 'birimKaptani' ? `Birim kaptanı${k.gorev ? ` · ${k.gorev}` : ''}` : k.rol === 'pilot' ? `Pilot${k.gorev ? ` · ${k.gorev}` : ''}` : (k.gorev || 'Üye')
+                          const duzenlenebilir = ana && !z.aktif
                           return (
-                            <button
+                            <div
                               key={k.id}
-                              className="agac-kart"
-                              style={{ ['--c' as string]: bBilgi.renk, cursor: hu ? 'pointer' : 'default' }}
-                              onClick={() => hu && setSecUye(hu)}
+                              className="agac-kart kadro-kart"
+                              style={{ ['--c' as string]: bBilgi.renk, cursor: hu || duzenlenebilir ? 'pointer' : 'default' }}
+                              onClick={() => {
+                                if (hu) setSecUye(hu)
+                                else if (duzenlenebilir) setEkle({ acik: true, duzenle: k })
+                              }}
                             >
                               {hu ? <Av u={hu} s={30} /> : <span className="kadro-bos" style={{ width: 30, height: 30 }}><I n="user" s={14} /></span>}
-                              <div style={{ minWidth: 0 }}>
+                              <div style={{ minWidth: 0, flex: 1 }}>
                                 <b>{k.ad}</b>
                                 <div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{alt}</div>
                               </div>
-                              {k.rol === 'birimKaptani' && <I n="crown" s={13} c={bBilgi.renk} style={{ marginLeft: 'auto', flexShrink: 0 }} />}
-                            </button>
+                              {k.rol === 'birimKaptani' && <I n="crown" s={13} c={bBilgi.renk} style={{ flexShrink: 0 }} />}
+                              {duzenlenebilir && (
+                                <button
+                                  type="button"
+                                  className="ikon-btn kadro-duzen-btn"
+                                  title="Kişiyi ve alanını düzenle"
+                                  aria-label={`${k.ad} kaydını düzenle`}
+                                  onClick={(e) => { e.stopPropagation(); setEkle({ acik: true, duzenle: k }) }}
+                                >
+                                  <I n="pencil" s={12} />
+                                </button>
+                              )}
+                            </div>
                           )
                         })}
                         {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10, fontSize: 12 }}>Henüz üye yok</div>}
