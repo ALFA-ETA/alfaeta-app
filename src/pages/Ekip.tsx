@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, type BirimId, type Rol, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
-import { Av, BirimRozet, birimSecenek, DepoImg, DURUM, I, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, DepoImg, DURUM, I, Pencere, Rozet, Secici, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
@@ -10,10 +10,7 @@ export default function Ekip() {
   const s = useS()
   const { veri, t } = s
   const [ara, setAra] = useState('')
-  const [sekme, setSekme] = useState<'agac' | 'eski'>('agac')
   const [sec, setSec] = useState<Uye | null>(null)
-  // Demoda örnek liste; online sürümde geçmiş sezon kadrolarındaki hesapsız isim kayıtları
-  const eskiUyeler = DEMO ? ESKI_UYELER : veri.sezonlar.filter((z) => !z.aktif).flatMap((z) => (z.kadro ?? []).filter((k) => !k.uye).map((k) => ({ ad: k.ad, birim: birim(k.birim).kisa, rol: KADRO_ROL[k.rol], sezon: z.id })))
   const uygun = (u: Uye) => !ara || (u.ad + u.etiketler.join(' ')).toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))
   const ana = veri.uyeler.find((u) => u.rol === 'ana')!
   const birimler: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
@@ -28,46 +25,34 @@ export default function Ekip() {
     <>
       <Ust baslik={t('Ekip')} alt={`${veri.uyeler.length} üye · ${aktifSezon(veri).ad}`}>
         <div className="sag" style={{ display: 'flex', gap: 10 }}>
-          <Sekme secenek={[['agac', t('Ekip ağacı')], ['eski', t('Eski üyeler')]]} deger={sekme} degis={setSekme} />
           <div className="yazma" style={{ padding: '3px 10px', width: 200 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="İsim ya da alan ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
         </div>
       </Ust>
       <div className="icerik">
-        {sekme === 'agac' ? (
-          <>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
-              <div style={{ width: 280 }}>
-                <button className="agac-kart" style={{ ['--c' as string]: '#E0313B', borderColor: 'color-mix(in srgb, #E0313B 40%, var(--cizgi))', padding: '10px 12px' }} onClick={() => setSec(ana)}>
-                  <Av u={ana} s={38} durum /><div><b style={{ fontSize: 14 }}>{ana.ad}</b><div className="etk">Takım Kaptanı</div></div><I n="crown" s={15} c="#E0313B" style={{ marginLeft: 'auto' }} />
-                </button>
-              </div>
-            </div>
-            <div style={{ height: 18, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
-            <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
-              {birimler.map((b) => {
-                const l = veri.uyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0))
-                return (
-                  <div key={b}>
-                    <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
-                    <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {veri.uyeler.filter((u) => u.birim === b).length}</Rozet></div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${birim(b).renk} 6%, var(--panel2))` }}>
-                      {l.map(kart)}
-                      {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10 }}>Sonuç yok</div>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </>
-        ) : (
-          <div className="blok">
-            <h3>Eski üyeler ve mezunlar <span className="a">hesapsız arşiv kaydı</span></h3>
-            {!eskiUyeler.length && <div className="etk">Henüz kayıt yok. Geçmiş sezon kadroları Sezonlar ve Galeri'den eklenir.</div>}
-            {eskiUyeler.length > 0 && <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Görev</th><th>Sezon</th></tr></thead>
-              <tbody>{eskiUyeler.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))).map((u, i) => <tr key={i}><td><b>{u.ad}</b></td><td>{u.birim}</td><td>{u.rol}</td><td>{u.sezon.replace('-', '–')}</td></tr>)}</tbody></table>}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
+          <div style={{ width: 280 }}>
+            <button className="agac-kart" style={{ ['--c' as string]: '#E0313B', borderColor: 'color-mix(in srgb, #E0313B 40%, var(--cizgi))', padding: '10px 12px' }} onClick={() => setSec(ana)}>
+              <Av u={ana} s={38} durum /><div><b style={{ fontSize: 14 }}>{ana.ad}</b><div className="etk">Takım Kaptanı</div></div><I n="crown" s={15} c="#E0313B" style={{ marginLeft: 'auto' }} />
+            </button>
           </div>
-        )}
+        </div>
+        <div style={{ height: 18, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
+        <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+          {birimler.map((b) => {
+            const l = veri.uyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0))
+            return (
+              <div key={b}>
+                <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
+                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {veri.uyeler.filter((u) => u.birim === b).length}</Rozet></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${birim(b).renk} 6%, var(--panel2))` }}>
+                  {l.map(kart)}
+                  {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10 }}>Sonuç yok</div>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
       {sec && <UyeKarti u={sec} kapat={() => setSec(null)} />}
     </>
