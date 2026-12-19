@@ -1,11 +1,11 @@
 // Dosya Arşivi: sezon seçicisine bağlı değil, tek arşiv. Ağaç: Sezon > Birim (ve TTR) > Çalışma alanı.
 // Rapor ekleri yükleyenin birimine ve (etiketi varsa) çalışma alanına kendiliğinden düşer.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri, type Dosya } from '../data/demo'
 import { yeniId } from '../hesap'
-import { dosyaIndirRef, dosyaYukle } from '../depo'
+import { dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
 import { useS } from '../store'
-import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Sekme, Ust, useTarih } from '../ui'
+import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Pencere, Sekme, Ust, useTarih } from '../ui'
 
 const BIRIM_SIRA: BirimId[] = ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal']
 const KISA: Record<string, string> = { genel: 'Genel', elektronik: 'Elektronik', mekanik: 'Mekanik', kompozit: 'Kompozit', sosyal: 'Sosyal Medya', ttr: 'TTR ve resmi belgeler' }
@@ -32,6 +32,7 @@ export default function Arsiv() {
   const [acik, setAcik] = useState<string[]>([aktif.id])
   const [ara, setAra] = useState('')
   const [gorunum, setGorunum] = useState<'izgara' | 'liste'>('izgara')
+  const [onizle, setOnizle] = useState<Dosya | null>(null)
   const dosyaRef = useRef<HTMLInputElement>(null)
   const sezonlar = [...veri.sezonlar].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id))
   const yerler = useMemo(() => new Map(veri.dosyalar.map((d) => [d.id, dosyaYeri(veri, d)])), [veri])
@@ -70,10 +71,24 @@ export default function Arsiv() {
     s.kaydet('dosya', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(y.sezon!), KISA[y.birim!], y.alan].filter(Boolean).join(' › '))
     s.tost(`${l.length} dosya yüklendi`)
   }
-  const dosyaAc = async (d: Dosya) => {
+  const dosyaIndir_ = async (d: Dosya, hazirBlob?: Blob | null) => {
+    if (hazirBlob) {
+      const { dosyaIndir } = await import('../xlsx')
+      const yol = await dosyaIndir(d.ad, hazirBlob)
+      s.tost(yol ? `Kaydedildi: İndirilenler/${yol.split(/[\\/]/).pop()}` : `${d.ad} indirildi`)
+      return
+    }
     const r = await dosyaIndirRef(d.ref, d.ad)
     if (r === 'yok') s.tost(d.ref ? `${d.ad} bulunamadı` : `${d.ad} örnek kayıt, dosyası yok`)
     else s.tost(r === 'tamam' ? `${d.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
+  }
+  const dosyaAc = async (d: Dosya) => {
+    if (d.tur === 'pdf' || d.tur === 'gorsel') {
+      if (!d.ref) { s.tost(`${d.ad} örnek kayıt, dosyası yok`); return }
+      setOnizle(d)
+      return
+    }
+    await dosyaIndir_(d)
   }
   const ac = (k: string) => setAcik((a) => (a.includes(k) ? a : [...a, k]))
   const katla = (k: string) => setAcik((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]))
@@ -160,6 +175,76 @@ export default function Arsiv() {
           </div>
         </div>
       </div>
+      {onizle && <DosyaOnizleme d={onizle} kapat={() => setOnizle(null)} indir={(b) => void dosyaIndir_(onizle, b)} />}
     </>
+  )
+}
+
+function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir: (blob?: Blob | null) => void }) {
+  const s = useS()
+  const tr = useTarih()
+  const [url, setUrl] = useState<string | null>(null)
+  const [blob, setBlob] = useState<Blob | null>(null)
+  const [durum, setDurum] = useState<'yukleniyor' | 'hazir' | 'hata'>('yukleniyor')
+  const [ik, c] = DOSYA_IKON[d.tur]
+
+  useEffect(() => {
+    let iptal = false
+    let nesneUrl: string | null = null
+    setDurum('yukleniyor')
+    setUrl(null)
+    setBlob(null)
+    ;(async () => {
+      if (!d.ref) { if (!iptal) setDurum('hata'); return }
+      const b = await dosyaOku(d.ref)
+      if (iptal) return
+      if (!b) { setDurum('hata'); return }
+      const tipli = d.tur === 'pdf' ? new Blob([b], { type: 'application/pdf' }) : b
+      nesneUrl = URL.createObjectURL(tipli)
+      setBlob(b)
+      setUrl(nesneUrl)
+      setDurum('hazir')
+    })()
+    return () => { iptal = true; if (nesneUrl) URL.revokeObjectURL(nesneUrl) }
+  }, [d.ref, d.tur])
+
+  return (
+    <Pencere
+      kapat={kapat}
+      genislik={980}
+      style={{
+        width: 'min(980px, calc(100vw - 48px))',
+        height: 'min(86vh, 840px)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        padding: 18,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingRight: 36, flexShrink: 0 }}>
+        <span style={{ width: 34, height: 34, borderRadius: 9, display: 'grid', placeItems: 'center', flexShrink: 0, background: `color-mix(in srgb, ${c} 14%, var(--panel2))` }}>
+          <I n={ik} s={18} c={c} />
+        </span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <b style={{ display: 'block', fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
+          <div className="etk" style={{ fontSize: 12 }}>
+            {s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)} · {d.boyut}
+          </div>
+        </div>
+        <button type="button" className="btn kucuk" disabled={durum === 'yukleniyor'} onClick={() => indir(blob)}>
+          <I n="download" s={14} /> İndir
+        </button>
+      </div>
+      <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: 'var(--panel2)', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
+        {durum === 'yukleniyor' && <div className="etk">Önizleme yükleniyor…</div>}
+        {durum === 'hata' && <div className="etk">Dosya önizlenemedi. İstersen doğrudan indirebilirsin.</div>}
+        {durum === 'hazir' && url && d.tur === 'pdf' && (
+          <iframe src={url} title={d.ad} style={{ width: '100%', height: '100%', border: 0, background: '#1e1e20' }} />
+        )}
+        {durum === 'hazir' && url && d.tur === 'gorsel' && (
+          <img src={url} alt={d.ad} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+        )}
+      </div>
+    </Pencere>
   )
 }
