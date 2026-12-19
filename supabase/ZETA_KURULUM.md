@@ -22,11 +22,12 @@ supabase secrets set ZETA_API_KEY="ANAHTARIN"
 # İsteğe bağlı — yedek sağlayıcı (birincil 429/limit yerse otomatik devreye girer):
 # supabase secrets set ZETA_YEDEK_API_KEY="NVIDIA_VEYA_GROQ_ANAHTARI" ZETA_YEDEK_API_URL="https://integrate.api.nvidia.com/v1" ZETA_YEDEK_MODEL="meta/llama-3.3-70b-instruct"
 
-# İsteğe bağlı — takımın GitHub repolarını da canlı okusun:
-# supabase secrets set ZETA_GITHUB_REPOS="ALFA-ETA/alfaeta-app"
+# İsteğe bağlı — Elektronik Proje (GitHub) modu (ALFA-ETA/alfaeta-elektronik canlı okuma + korumalı DURUM.md PR):
+# Fine-Grained PAT yetkileri: yalnızca ALFA-ETA/alfaeta-elektronik reposu, Contents (Read & Write) + Pull Requests (Read & Write).
+# supabase secrets set ZETA_GITHUB_TOKEN="github_pat_..." ZETA_ELEKTRONIK_REPO="ALFA-ETA/alfaeta-elektronik"
 
-# Günlük kişi başı soru limiti (varsayılan 20):
-# supabase secrets set ZETA_GUNLUK_LIMIT="20"
+# Günlük ve dakikalık kişi başı soru limiti (varsayılan: 20/gün, 4/dk):
+# supabase secrets set ZETA_GUNLUK_LIMIT="20" ZETA_DAKIKA_LIMIT="4"
 
 supabase functions deploy zeta
 ```

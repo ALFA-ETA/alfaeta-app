@@ -2,14 +2,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { I } from './ui'
-import { zetaSor, type ZetaMesaj } from './zeta'
+import { zetaPrAc, zetaSor, type ZetaMesaj, type ZetaMod } from './zeta'
 
-const KOMUTLAR: { ik: string; ad: string; soru: string; mod: 'malzeme' | 'genel'; yeni?: boolean }[] = [
-  { ik: 'package', ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme', yeni: true },
-  { ik: 'calendar', ad: 'Bu haftaki çalışmalar ve görevlerim', soru: 'Yaklaşan takım çalışmalarını ve bekleyen görevlerimi özetle', mod: 'genel' },
-  { ik: 'flask', ad: 'Açık arızaları ve testleri özetle', soru: 'Açık arıza kayıtlarını ve son testleri özetle', mod: 'genel' },
-  { ik: 'bar-chart', ad: 'TTR ilerleyişini kontrol et', soru: 'TTR\'de geciken veya bekleyen bölümler hangileri?', mod: 'genel' },
-  { ik: 'file-text', ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
+const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
+  { ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme' },
+  { ad: 'Bu haftaki çalışmalar ve görevlerim', soru: 'Yaklaşan takım çalışmalarını ve bekleyen görevlerimi özetle', mod: 'genel' },
+  { ad: 'Açık arızaları ve testleri özetle', soru: 'Açık arıza kayıtlarını ve son testleri özetle', mod: 'genel' },
+  { ad: 'TTR ilerleyişini kontrol et', soru: 'TTR\'de geciken veya bekleyen bölümler hangileri?', mod: 'genel' },
+  { ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
+]
+
+const PROJE_KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
+  { ad: 'Aracı ve son gelişmeleri analiz et', soru: 'Hem alfaeta-elektronik reposundaki DURUM.md ve kuralları hem uygulamadaki son test, arıza, rapor ve eksik malzemeleri birlikte incele: araçtaki en kritik riskler ve iyileştirme önerileri neler?', mod: 'proje' },
+  { ad: 'Bölümümün DURUM.md\'sini özetle', soru: 'Bölümümün güncel DURUM.md kaydını, açık sorularını ve bekleyen işlerini özetle.', mod: 'proje' },
+  { ad: 'Yaptıklarımı DURUM.md\'ye işle', soru: 'Bugün yaptıklarımı ve kararlarımı bölümümün DURUM.md dosyasına işlemek istiyorum; neleri güncellememiz gerektiğini sor.', mod: 'proje' },
+  { ad: 'Yarışma kurallarına uygunluğu kontrol et', soru: 'Bölümümün DURUM.md kaydını aktif sezon elektrik kurallarıyla karşılaştır; eksik veya aykırı bir nokta var mı?', mod: 'proje' },
+  { ad: 'Haberleşme hatları ve diğer bölümler', soru: 'ortak/haberlesme/hatlar.yaml ve diğer elektronik bölümleriyle benim bölümüm arasındaki bağlantıları ve uyum risklerini özetle.', mod: 'proje' },
 ]
 
 const OTURUM_ONEK = 'alfaeta-zeta-sohbet'
@@ -21,9 +29,11 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const s = useS()
   const { veri, ben, ayar } = s
   const oturumAnahtar = `${OTURUM_ONEK}:${ben?.id ?? 'demo'}`
+  const projeYetki = ben?.birim === 'elektronik' || s.kaptan
   const [soru, setSoru] = useState('')
-  const [mod, setMod] = useState<'genel' | 'malzeme'>('genel')
+  const [mod, setMod] = useState<ZetaMod>('genel')
   const [yukleniyor, setYukleniyor] = useState(false)
+  const [prYukleniyor, setPrYukleniyor] = useState<number | null>(null)
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
@@ -93,7 +103,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [mesajlar.length, yukleniyor])
 
-  const gonder = async (metin?: string, ozelMod?: 'genel' | 'malzeme') => {
+  const gonder = async (metin?: string, ozelMod?: ZetaMod) => {
     const q = (metin ?? soru).trim()
     if (!q || yukleniyor) return
     const secMod = ozelMod ?? mod
@@ -106,11 +116,36 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
-      setMesajlar((once) => [...once, { rol: 'assistant', metin: r.cevap }])
+      setMesajlar((once) => [...once, { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }])
     } finally {
       setYukleniyor(false)
       setTimeout(() => girdiRef.current?.focus(), 40)
     }
+  }
+
+  const prGonder = async (index: number) => {
+    const m = mesajlar[index]
+    if (!m?.prOneri || prYukleniyor !== null) return
+    setPrYukleniyor(index)
+    try {
+      const r = await zetaPrAc(m.prOneri)
+      if (!r.ok) {
+        s.tost(r.hata)
+        return
+      }
+      setMesajlar((once) => once.map((x, j) => (j === index ? { ...x, prSonuc: r.pr } : x)))
+      s.tost(`PR #${r.pr.no} açıldı`)
+    } finally {
+      setPrYukleniyor(null)
+    }
+  }
+
+  const modDegis = () => {
+    setMod((m) => {
+      if (m === 'genel') return 'malzeme'
+      if (m === 'malzeme' && projeYetki) return 'proje'
+      return 'genel'
+    })
   }
 
   const yeniSohbet = () => {
@@ -157,7 +192,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad}!</div>}
             <h3>Sana nasıl yardımcı olabilirim?</h3>
             <div className="zeta-komutlar">
-              {KOMUTLAR.map((k) => (
+              {(mod === 'proje' ? PROJE_KOMUTLAR : KOMUTLAR).map((k) => (
                 <button key={k.ad} type="button" className="zeta-komut" onClick={() => void gonder(k.soru, k.mod)}>
                   <span>{k.ad}</span>
                 </button>
@@ -171,6 +206,35 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                 {m.rol === 'assistant' && <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>}
                 <div className="zeta-balon-ic">
                   {m.metin}
+                  {m.prOneri && (
+                    <div className="zeta-pr-kart">
+                      <div className="zeta-pr-ust">
+                        <I n="git-pull-request" s={14} c="var(--ton)" />
+                        <b>{m.prOneri.dosya}</b>
+                      </div>
+                      <div style={{ fontSize: 12.5, fontWeight: 600 }}>{m.prOneri.baslik}</div>
+                      {m.prOneri.ozet && <div className="etk" style={{ fontSize: 12 }}>{m.prOneri.ozet}</div>}
+                      <details className="zeta-pr-detay">
+                        <summary>Dosya içeriğini önizle</summary>
+                        <pre>{m.prOneri.icerik}</pre>
+                      </details>
+                      {m.prSonuc ? (
+                        <a className="btn kucuk" href={m.prSonuc.url} target="_blank" rel="noreferrer" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>
+                          <I n="external-link" s={12} /> PR #{m.prSonuc.no} açıldı · GitHub'da incele
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn kucuk"
+                          disabled={prYukleniyor === i}
+                          style={{ alignSelf: 'flex-start' }}
+                          onClick={() => void prGonder(i)}
+                        >
+                          <I n="git-pull-request" s={12} /> {prYukleniyor === i ? 'PR açılıyor…' : 'PR Oluştur'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {m.rol === 'assistant' && (
                     <div style={{ marginTop: 4 }}>
                       <button
@@ -207,7 +271,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             autoFocus
             rows={2}
             disabled={yukleniyor}
-            placeholder="ZETA'ya sor… (malzeme, rapor, test, TTR)"
+            placeholder={mod === 'proje' ? 'alfaeta-elektronik için sor veya DURUM.md güncelle…' : "ZETA'ya sor… (malzeme, rapor, test, TTR)"}
             value={soru}
             onChange={(e) => setSoru(e.target.value)}
             onKeyDown={(e) => {
@@ -217,12 +281,12 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
           <div className="zeta-kutu-alt">
             <button
               type="button"
-              className={`zeta-mod-btn ${mod === 'malzeme' ? 'aktif' : ''}`}
-              onClick={() => setMod((m) => (m === 'genel' ? 'malzeme' : 'genel'))}
+              className={`zeta-mod-btn ${mod !== 'genel' ? 'aktif' : ''}`}
+              onClick={modDegis}
               title="Odak modunu değiştir"
             >
-              <I n={mod === 'malzeme' ? 'package' : 'sparkles'} s={12} />
-              {mod === 'malzeme' ? 'Sadece Malzeme' : 'Otomatik'}
+              <I n={mod === 'proje' ? 'git-branch' : mod === 'malzeme' ? 'package' : 'sparkles'} s={12} />
+              {mod === 'proje' ? 'Proje (GitHub)' : mod === 'malzeme' ? 'Sadece Malzeme' : 'Otomatik'}
             </button>
             {kalan !== undefined ? (
               <span className="etk" style={{ fontSize: 11 }}>{kalan}{limit ? `/${limit}` : ''} hak</span>
