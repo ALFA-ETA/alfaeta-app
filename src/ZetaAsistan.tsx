@@ -6,10 +6,13 @@ import { zetaSor, type ZetaMesaj } from './zeta'
 
 const KOMUTLAR: { ik: string; ad: string; soru: string; mod: 'malzeme' | 'genel'; yeni?: boolean }[] = [
   { ik: 'package', ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme', yeni: true },
+  { ik: 'calendar', ad: 'Bu haftaki çalışmalar ve görevlerim', soru: 'Yaklaşan takım çalışmalarını ve bekleyen görevlerimi özetle', mod: 'genel' },
   { ik: 'flask', ad: 'Açık arızaları ve testleri özetle', soru: 'Açık arıza kayıtlarını ve son testleri özetle', mod: 'genel' },
   { ik: 'bar-chart', ad: 'TTR ilerleyişini kontrol et', soru: 'TTR\'de geciken veya bekleyen bölümler hangileri?', mod: 'genel' },
   { ik: 'file-text', ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
 ]
+
+const OTURUM_ANAHTAR = 'alfaeta-zeta-sohbet'
 
 export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
   const s = useS()
@@ -19,9 +22,16 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
   const [yukleniyor, setYukleniyor] = useState(false)
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
-  const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>([])
+  const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
+  const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>(() => {
+    try { return JSON.parse(sessionStorage.getItem(OTURUM_ANAHTAR) ?? '[]') as ZetaMesaj[] } catch { return [] }
+  })
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    try { sessionStorage.setItem(OTURUM_ANAHTAR, JSON.stringify(mesajlar.slice(-24))) } catch { /* */ }
+  }, [mesajlar])
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat() }
@@ -42,7 +52,8 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
     setSoru('')
     setYukleniyor(true)
     try {
-      const r = await zetaSor(q, secMod, veri, ben?.birim, mesajlar)
+      const r = await zetaSor(q, secMod, veri, ben?.birim, mesajlar, ben?.id)
+      setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
       setMesajlar((once) => [...once, { rol: 'assistant', metin: r.cevap }])
@@ -56,6 +67,7 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
     setMesajlar([])
     setSoru('')
     setMod('genel')
+    try { sessionStorage.removeItem(OTURUM_ANAHTAR) } catch { /* */ }
     girdiRef.current?.focus()
   }
 
@@ -96,7 +108,21 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
             {mesajlar.map((m, i) => (
               <div key={i} className={`zeta-balon ${m.rol}`}>
                 {m.rol === 'assistant' && <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>}
-                <div className="zeta-balon-ic">{m.metin}</div>
+                <div className="zeta-balon-ic">
+                  {m.metin}
+                  {m.rol === 'assistant' && (
+                    <div style={{ marginTop: 4 }}>
+                      <button
+                        type="button"
+                        className="etk"
+                        style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4, opacity: 0.7 }}
+                        onClick={() => { void navigator.clipboard?.writeText(m.metin); s.tost('Yanıt kopyalandı') }}
+                      >
+                        <I n="copy" s={11} /> Kopyala
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
             {yukleniyor && (
@@ -137,9 +163,11 @@ export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
               <I n={mod === 'malzeme' ? 'package' : 'sparkles'} s={12} />
               {mod === 'malzeme' ? 'Sadece Malzeme' : 'Otomatik'}
             </button>
-            {kalan !== undefined && (
+            {kalan !== undefined ? (
               <span className="etk" style={{ fontSize: 11 }}>{kalan}{limit ? `/${limit}` : ''} hak</span>
-            )}
+            ) : kaynak === 'yerel' ? (
+              <span className="etk" style={{ fontSize: 11 }}>Yerel arama</span>
+            ) : null}
             <button
               type="submit"
               className="zeta-gonder"

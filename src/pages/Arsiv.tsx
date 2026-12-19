@@ -61,7 +61,11 @@ export default function Arsiv() {
     for (const [i, x] of dosyalar.entries()) {
       try {
         const ref = await dosyaYukle(x, x.name, ['arsiv', y.sezon, y.birim, y.alan].filter(Boolean).join('/'))
-        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: y.sezon!, alan: y.alan ?? undefined })
+        let ozet: string | undefined
+        if (/\.(txt|md|csv|json|c|h|cpp|py|ts|tsx|js|ino)$/i.test(x.name) && x.size <= 512_000) {
+          try { ozet = (await x.text()).replace(/\s+/g, ' ').trim().slice(0, 1200) || undefined } catch { /* okunamadı */ }
+        }
+        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: y.sezon!, alan: y.alan ?? undefined, ...(ozet ? { ozet } : {}) })
       } catch (e) { s.tost(`${x.name}: ${e instanceof Error ? e.message : String(e)}`) }
       setYukleniyor(dosyalar.length - i - 1)
     }
