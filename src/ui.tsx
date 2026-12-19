@@ -72,7 +72,7 @@ export function Rozet({ c, children, style }: { c?: string; children: ReactNode;
 export const BirimRozet = ({ b }: { b: BirimId }) => <Rozet c={birim(b).renk}>{birim(b).kisa}</Rozet>
 /** Takvim kaydının türüne göre rozet: toplantı, etkinlik ya da birim çalışması */
 export const TurRozet = ({ e, ek = '' }: { e: { toplanti?: boolean; etkinlik?: boolean; birim: BirimId }; ek?: string }) =>
-  e.toplanti ? <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Toplantı</Rozet>
+  e.toplanti ? <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Canlı Toplantı</Rozet>
     : e.etkinlik ? <Rozet c={ETKINLIK_RENK}><I n="party-popper" s={11} /> Etkinlik</Rozet>
     : <Rozet c={birim(e.birim).renk}>{birim(e.birim).kisa}{ek}</Rozet>
 

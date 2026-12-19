@@ -49,7 +49,7 @@ export default function Takvim() {
       <div className="icerik">
         <div className="etiket-satir" style={{ marginBottom: 12 }}>
           {BIRIMLER.filter((x) => x.id !== 'sosyal').map((x) => <Rozet key={x.id} c={x.renk}><i style={{ width: 7, height: 7, borderRadius: 9, background: x.renk }} />{x.kisa}</Rozet>)}
-          <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Toplantı</Rozet>
+          <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Canlı Toplantı</Rozet>
           <Rozet c={ETKINLIK_RENK}><I n="party-popper" s={11} /> Etkinlik</Rozet>
         </div>
         <div className="izgara" style={{ gridTemplateColumns: '2.5fr 1fr' }}>
@@ -180,7 +180,7 @@ export function EtkinlikEkle({ kapat, tarih, tur: ilkTur = 'calisma' }: { kapat:
     <Pencere kapat={kapat} genislik={520}>
       <h2>{tur === 'toplanti' ? 'Online toplantı planla' : tur === 'etkinlik' ? 'Etkinlik ekle' : 'Çalışma ekle'}</h2>
       <div className="etk" style={{ marginBottom: 14 }}>Takvime eklenir ve katılımcılara bildirim gider.</div>
-      <div className="form-satir"><Sekme secenek={[['calisma', 'Çalışma'], ['toplanti', 'Toplantı'], ['etkinlik', 'Etkinlik']]} deger={tur} degis={setTur} /></div>
+      <div className="form-satir"><Sekme secenek={[['calisma', 'Çalışma'], ['toplanti', 'Canlı Toplantı'], ['etkinlik', 'Etkinlik']]} deger={tur} degis={setTur} /></div>
       <div className="form-satir"><label>Başlık</label><input className="alan" autoFocus value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder={tur === 'toplanti' ? 'Örn. TTR planlama toplantısı' : tur === 'etkinlik' ? 'Örn. Takım yemeği' : 'Örn. BMS hücre testi'} /></div>
       <div className="yan-yana">
         <div className="form-satir"><label>Tarih</label><TarihSecici deger={gun} degis={setGun} /></div>

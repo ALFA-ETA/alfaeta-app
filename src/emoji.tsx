@@ -1,41 +1,15 @@
 // Emoji: seçici (arama, kategoriler, son kullanılanlar, takım emojileri), metinde :takim_emojisi: gösterimi
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { TakimEmoji } from './data/demo'
+import EMOJI_VERI from './data/emojiListe.json'
 import { DepoImg, I } from './ui'
 
-type E = [string, string] // [emoji, türkçe anahtar kelimeler]
-export const KATEGORI: [string, string, E[]][] = [
-  ['yuz', 'Yüzler', [
-    ['😀', 'gulen sirit mutlu'], ['😃', 'gulen mutlu'], ['😄', 'gulen goz'], ['😁', 'sirit'], ['😆', 'kahkaha'], ['😅', 'ter gulen oh be'], ['🤣', 'yerlere yatma kahkaha'], ['😂', 'aglayarak gulme kahkaha'],
-    ['🙂', 'hafif gulumseme'], ['😉', 'goz kirpma'], ['😊', 'utangac mutlu'], ['😇', 'melek'], ['🥰', 'kalpli sevgi'], ['😍', 'kalp goz'], ['🤩', 'yildiz goz harika'], ['😘', 'opucuk'],
-    ['😋', 'lezzetli'], ['😛', 'dil'], ['😜', 'dil goz kirp'], ['🤪', 'cilgin'], ['🤔', 'dusunen'], ['🤨', 'kaş supheli'], ['😐', 'ifadesiz'], ['😑', 'bos'],
-    ['😶', 'agizsiz'], ['🙄', 'goz devirme'], ['😏', 'sinsi'], ['😬', 'gergin dis'], ['😮‍💨', 'oflama'], ['😌', 'rahat'], ['😔', 'uzgun dusunceli'], ['😪', 'uykulu'],
-    ['😴', 'uyuyan'], ['😷', 'maske'], ['🤒', 'hasta ates'], ['🥵', 'sicak'], ['🥶', 'soguk'], ['🤯', 'kafa patladi sok'], ['🥳', 'parti kutlama'], ['😎', 'havali gozluk'],
-    ['🤓', 'inek gozluk'], ['🧐', 'monokl inceleme'], ['😕', 'kafasi karisik'], ['😟', 'endiseli'], ['😮', 'sasirmis'], ['😲', 'saskin'], ['🥺', 'yalvaran'], ['😢', 'aglayan'],
-    ['😭', 'hungur aglama'], ['😱', 'korku ciglik'], ['😤', 'sinirli buhar'], ['😡', 'kizgin'], ['🤬', 'kufur'], ['💀', 'kuru kafa oldum'], ['🤡', 'palyaco'], ['👻', 'hayalet'],
-    ['🫡', 'selam asker'], ['🫠', 'eriyen'], ['🤗', 'sarilma'], ['🤫', 'sus'], ['🤭', 'kikirdama'], ['😈', 'seytan'], ['🤖', 'robot'], ['👀', 'gozler bakis'],
-  ]],
-  ['el', 'İnsanlar', [
-    ['👍', 'begen tamam evet'], ['👎', 'begenme hayir'], ['👏', 'alkis'], ['🙌', 'eller yukari yasasin'], ['🙏', 'lutfen tesekkur'], ['🤝', 'tokalasma anlasma'], ['💪', 'guc kas'], ['👋', 'el sallama merhaba'],
-    ['✌️', 'zafer baris'], ['🤞', 'sans dilek'], ['👌', 'tamam super'], ['🤌', 'italyan'], ['☝️', 'isaret bir'], ['👉', 'sag isaret'], ['👈', 'sol isaret'], ['✋', 'dur el'],
-    ['🫶', 'kalp eller'], ['🤙', 'ara beni'], ['🧠', 'beyin akil'], ['👷', 'insaat iscisi'], ['🧑‍🔧', 'tamirci teknisyen'], ['🧑‍💻', 'yazilimci bilgisayar'], ['🧑‍🔬', 'bilim insani'], ['🏃', 'kosan acele'],
-  ]],
-  ['is', 'Atölye', [
-    ['🔋', 'batarya pil'], ['🪫', 'bitmis pil'], ['⚡', 'elektrik yildirim enerji'], ['🔌', 'fis priz'], ['💡', 'ampul fikir'], ['🔧', 'anahtar tamir'], ['🔩', 'civata somun'], ['🛠️', 'aletler'],
-    ['⚙️', 'disli ayar'], ['🪛', 'tornavida'], ['🔨', 'cekic'], ['🧰', 'alet cantasi'], ['📐', 'gonye cizim'], ['📏', 'cetvel olcum'], ['🧪', 'test tupu deney'], ['🔬', 'mikroskop'],
-    ['💻', 'laptop bilgisayar'], ['🖥️', 'monitor'], ['📊', 'grafik'], ['📈', 'artis grafik'], ['📉', 'dusus'], ['📄', 'belge dosya'], ['📁', 'klasor'], ['📎', 'atac ek'],
-    ['📅', 'takvim'], ['⏰', 'alarm saat'], ['⏳', 'kum saati bekleme'], ['📣', 'megafon duyuru'], ['📌', 'raptiye sabit'], ['✏️', 'kalem'], ['📝', 'not rapor'], ['🧯', 'yangin sondurucu'],
-    ['🚗', 'araba'], ['🏎️', 'yaris arabasi'], ['🏁', 'damali bayrak yaris'], ['🛞', 'teker'], ['🪖', 'kask'], ['🏆', 'kupa odul'], ['🥇', 'altin madalya birinci'], ['🎯', 'hedef'],
-    ['📸', 'kamera fotograf'], ['🎥', 'video kamera'], ['🎨', 'palet tasarim'], ['🔥', 'ates yaniyor harika'], ['💥', 'patlama'], ['💨', 'hiz duman'], ['🧯', 'sondurucu'], ['☕', 'kahve'],
-  ]],
-  ['sembol', 'Semboller', [
-    ['❤️', 'kalp sevgi'], ['🧡', 'turuncu kalp'], ['💛', 'sari kalp'], ['💚', 'yesil kalp'], ['💙', 'mavi kalp'], ['💜', 'mor kalp'], ['🖤', 'siyah kalp'], ['💯', 'yuz tam'],
-    ['✅', 'tamam onay tik'], ['☑️', 'isaretli'], ['❌', 'carpi hayir'], ['⚠️', 'uyari dikkat'], ['❗', 'unlem'], ['❓', 'soru'], ['➕', 'arti'], ['🆗', 'ok'],
-    ['🎉', 'konfeti kutlama'], ['🎊', 'konfeti top'], ['🎂', 'pasta dogum gunu'], ['🎁', 'hediye'], ['✨', 'parilti'], ['⭐', 'yildiz'], ['🌟', 'parlayan yildiz'], ['🚀', 'roket'],
-    ['🟢', 'yesil daire'], ['🟡', 'sari daire'], ['🔴', 'kirmizi daire'], ['🔵', 'mavi daire'], ['⬆️', 'yukari'], ['⬇️', 'asagi'], ['🔁', 'tekrar'], ['🇹🇷', 'turkiye bayrak'],
-  ]],
-]
-export const TUM_EMOJI: E[] = KATEGORI.flatMap((k) => k[2])
+type E = [string, string, string] // [emoji, ad, arama anahtar kelimeleri]
+type Kat = [string, string, string, E[]] // [id, başlık, sekme ikonu, emojiler]
+const norm = (s: string) => s.toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+export const KATEGORI: Kat[] = EMOJI_VERI as Kat[]
+const INDEKS: [string, string, string][] = KATEGORI.flatMap((k) => k[3].map(([e, ad, kw]): [string, string, string] => [e, ad, norm(kw)]))
+const AD_HARITA = new Map<string, string>(INDEKS.map(([e, ad]) => [e, ad]))
 export const HIZLI = ['👍', '❤️', '😂', '🔥', '🎉', '✅']
 
 const SON_ANAHTAR = 'alfaeta-son-emoji'
@@ -66,13 +40,13 @@ export function emojiliMetin(metin: string, emojiler: TakimEmoji[], anahtar = 0)
   return out
 }
 /** ":" yazınca öneriler */
-export function emojiAra(q: string, emojiler: TakimEmoji[]) {
+export function emojiAra(q: string, emojiler: TakimEmoji[], limit = 8) {
   const k = q.toLocaleLowerCase('tr')
-  const ascii = k.replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+  const ascii = norm(q)
   return [
     ...emojiler.filter((e) => e.ad.includes(k)).map((e) => ({ ek: `:${e.ad}:`, ad: e.ad, takim: e })),
-    ...TUM_EMOJI.filter(([, a]) => a.split(' ').some((w) => w.startsWith(ascii))).map(([e, a]) => ({ ek: e, ad: a.split(' ')[0], takim: undefined as TakimEmoji | undefined })),
-  ].slice(0, 8)
+    ...INDEKS.filter(([, , kw]) => kw.includes(ascii)).map(([e, ad]) => ({ ek: e, ad, takim: undefined as TakimEmoji | undefined })),
+  ].slice(0, limit)
 }
 
 export function EmojiSecici({ sec, kapat, emojiler, stil }: { sec: (e: string) => void; kapat: () => void; emojiler: TakimEmoji[]; stil?: React.CSSProperties }) {
@@ -101,7 +75,7 @@ export function EmojiSecici({ sec, kapat, emojiler, stil }: { sec: (e: string) =
     setAktif(son)
   }
   const ara = q.trim()
-  const sonuc = ara ? emojiAra(ara, emojiler) : []
+  const sonuc = useMemo(() => (ara ? emojiAra(ara, emojiler, 64) : []), [ara, emojiler])
   const kutu = (e: string, ad: string, takim?: TakimEmoji) => (
     <button key={e} className="es-oge" onMouseEnter={() => setOnizle([e, ad])} onClick={() => sec2(e)}>
       {takim ? <DepoImg src={takim.resim} alt={e} /> : e}
@@ -115,7 +89,7 @@ export function EmojiSecici({ sec, kapat, emojiler, stil }: { sec: (e: string) =
           {!ara && <>
             {son.length > 0 && <button className={aktif === 'son' ? 'secili' : ''} title="Son kullanılanlar" onClick={() => git('son')}><I n="clock" s={17} /></button>}
             <button className={aktif === 'takim' ? 'secili' : ''} title="Alfa Eta" onClick={() => git('takim')}><img src="/logo-k.png" alt="" /></button>
-            {KATEGORI.map(([id, ad, l]) => <button key={id} className={aktif === id ? 'secili' : ''} title={ad} onClick={() => git(id)}>{l[0][0]}</button>)}
+            {KATEGORI.map(([id, ad, ik]) => <button key={id} className={aktif === id ? 'secili' : ''} title={ad} onClick={() => git(id)}>{ik}</button>)}
           </>}
         </div>
         <div ref={govde} className="es-govde" onScroll={kaydir}>
@@ -127,18 +101,18 @@ export function EmojiSecici({ sec, kapat, emojiler, stil }: { sec: (e: string) =
             </>
           ) : (
             <>
-              {son.length > 0 && <div data-kat="son"><div className="es-baslik">Son kullanılanlar</div><div className="es-izgara">{son.map((e) => { const t = emojiler.find((x) => `:${x.ad}:` === e); return kutu(e, t ? e : TUM_EMOJI.find((x) => x[0] === e)?.[1].split(' ')[0] ?? e, t) })}</div></div>}
+              {son.length > 0 && <div data-kat="son"><div className="es-baslik">Son kullanılanlar</div><div className="es-izgara">{son.map((e) => { const t = emojiler.find((x) => `:${x.ad}:` === e); return kutu(e, t ? e : AD_HARITA.get(e) ?? e, t) })}</div></div>}
               <div data-kat="takim"><div className="es-baslik"><img src="/logo-k.png" alt="" /> Alfa Eta</div>
               <div className="es-izgara">{emojiler.map((t) => kutu(`:${t.ad}:`, `:${t.ad}:`, t))}</div>
               {!emojiler.length && <div className="etk" style={{ padding: '0 10px 8px' }}>Henüz takım emojisi yok.</div>}</div>
-              {KATEGORI.map(([id, ad, l]) => (
-                <div key={id} data-kat={id}><div className="es-baslik">{ad}</div><div className="es-izgara">{l.map(([e, a]) => kutu(e, a.split(' ')[0]))}</div></div>
+              {KATEGORI.map(([id, ad, , l]) => (
+                <div key={id} data-kat={id}><div className="es-baslik">{ad}</div><div className="es-izgara">{l.map(([e, a]) => kutu(e, a))}</div></div>
               ))}
             </>
           )}
         </div>
       </div>
-      <div className="es-alt">{onizle ? <><span className="es-buyuk">{onizle[0].startsWith(':') ? <Emj e={onizle[0]} emojiler={emojiler} s={28} /> : onizle[0]}</span><b>{onizle[1].startsWith(':') ? onizle[1] : `:${onizle[1]}:`}</b></> : <span className="etk">Bir emojinin üstüne gel</span>}</div>
+      <div className="es-alt">{onizle ? <><span className="es-buyuk">{onizle[0].startsWith(':') ? <Emj e={onizle[0]} emojiler={emojiler} s={28} /> : onizle[0]}</span><b>{onizle[1]}</b></> : <span className="etk">Bir emojinin üstüne gel</span>}</div>
     </div>
   )
 }
