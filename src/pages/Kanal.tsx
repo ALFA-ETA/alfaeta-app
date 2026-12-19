@@ -3,7 +3,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, typ
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
-import { Av, basEmoji, birimSecenek, EkKart, I, Pencere, Rozet, Secici, useTarih, Ust } from '../ui'
+import { Av, basEmoji, birimSecenek, EkKart, I, Rozet, Secici, useTarih, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { UyeKarti } from './Ekip'
 import { beniEtiketliyor, EtiketGirdi, EtiketliMetin } from '../etiket'
@@ -148,7 +148,6 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [metin, setMetin] = useState('')
   const [ek, setEk] = useState<Ek | undefined>()
   const [kart, setKart] = useState<Uye | null>(null)
-  const [zetaKart, setZetaKart] = useState(false)
   const [menu, setMenu] = useState<{ m: Mesaj; x: number; y: number } | null>(null)
   const [secici, setSecici] = useState<{ id: string; x: number; y: number } | null>(null)
   const [kayit, setKayit] = useState(false)
@@ -240,10 +239,10 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                 <div key={m.id}>
                   {ayr && <div className="ayrac"><i />{tr.goreli(g) === 'bugün' || tr.goreli(g) === 'dün' ? tr.goreli(g) : tr.uzun(g)}<i /></div>}
                   <div id={`m-${m.id}`} className={`mesaj ${birlesik ? 'mesaj-devam' : ''} ${beniEtiketliyor(m.metin, ben!) ? 'sana' : ''} ${bekliyor ? 'zamanli' : ''} ${menu?.m.id === m.id || secici?.id === m.id ? 'aktif' : ''}`} onContextMenu={(e) => { if (bekliyor) return; e.preventDefault(); setMenu({ m, x: e.clientX, y: e.clientY }) }}>
-                    {birlesik ? <div className="mesaj-devam-bos"><span>{m.zaman.slice(11, 16)}</span></div> : botMu ? <button type="button" onClick={() => setZetaKart(true)}><BotAv /></button> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
+                    {birlesik ? <div className="mesaj-devam-bos"><span>{m.zaman.slice(11, 16)}</span></div> : botMu ? <BotAv /> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       {!birlesik && (botMu
-                        ? <div><button type="button" className="mesaj-yazar" style={{ color: '#E0313B' }} onClick={() => setZetaKart(true)}>ZETA</button><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
+                        ? <div><b style={{ color: '#E0313B' }}>ZETA</b><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
                         : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
                       {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
@@ -279,7 +278,6 @@ function Sohbet({ kanalId }: { kanalId: string }) {
         {pop && uyeAcik && <ProfilPopover u={pop.u} y={pop.y} kapat={() => setPop(null)} tamKart={setKart} />}
       </div>
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
-      {zetaKart && <ZetaKarti kapat={() => setZetaKart(false)} />}
       {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} />}
       {secici && <SeciciKatman x={secici.x} y={secici.y} emojiler={emojiler} kapat={() => setSecici(null)} sec={(e) => {
         if (secici.id === 'yaz') { const ek2 = e.startsWith(':') ? `${e} ` : e; setMetin((x) => x + (x && !x.endsWith(' ') && e.startsWith(':') ? ' ' : '') + ek2); setTimeout(() => girdi.current?.focus(), 0) } else tepki(secici.id, e)
@@ -290,33 +288,6 @@ function Sohbet({ kanalId }: { kanalId: string }) {
 
 function BotAv() {
   return <span className="av bot-av" style={{ width: 36, height: 36 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
-}
-
-// ZETA botu bilgi kartı (avatara veya isme tıklayınca açılır)
-function ZetaKarti({ kapat }: { kapat: () => void }) {
-  return (
-    <Pencere kapat={kapat} genislik={420} style={{ padding: 0, overflow: 'hidden' }}>
-      <div className="zeta-banner">
-        <img src="/zeta-logo.webp" alt="ZETA" className="zeta-banner-logo" />
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <b style={{ fontSize: 20, color: '#fff' }}>ZETA</b>
-            <span className="bot-rozet" style={{ margin: 0 }}><I n="check" s={10} /> BOT</span>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.72)', marginTop: 2 }}>GTÜ Alfa Eta Takım Asistanı</div>
-        </div>
-      </div>
-      <div style={{ padding: '16px 20px 20px', display: 'grid', gap: 10 }}>
-        <div style={{ fontSize: 13.5, lineHeight: 1.5 }}>Takım içi bildirimleri, yeni üye karşılamalarını, doğum günü kutlamalarını, envanter sorgularını ve araç telemetri izlemesini yürüten Alfa Eta yapay zekâ asistanı.</div>
-        <div style={{ display: 'grid', gap: 6, marginTop: 2 }}>
-          <div className="satir" style={{ padding: '6px 0' }}><span style={{ fontSize: 15 }}>🏎️</span><b>Atölye karşılaması</b><span className="sag etk">#genel</span></div>
-          <div className="satir" style={{ padding: '6px 0' }}><span style={{ fontSize: 15 }}>🎂</span><b>Doğum günü kutlamaları</b><span className="sag etk">#genel</span></div>
-          <div className="satir" style={{ padding: '6px 0' }}><span style={{ fontSize: 15 }}>🧰</span><b>Envanter ve malzeme sorgu</b><span className="sag etk">Malzeme Listesi</span></div>
-          <div className="satir" style={{ padding: '6px 0' }}><span style={{ fontSize: 15 }}>⚡</span><b>Araç telemetri ve arıza izleme</b><span className="sag etk">Araç Modu</span></div>
-        </div>
-      </div>
-    </Pencere>
-  )
 }
 
 // ZETA'nın yeni üye karşılama kartı (#genel kanalında)
