@@ -1,136 +1,156 @@
-// ZETA Takım AI Asistanı penceresi: yalnızca takım işleri (malzeme, rapor, test, TTR, dosya arşivi).
+// ZETA Takım AI Asistanı — Notion AI tarzı sağdan kayarak açılan çekmece.
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
-import { I, Pencere, Rozet } from './ui'
+import { I } from './ui'
 import { zetaSor, type ZetaMesaj } from './zeta'
 
-const ORNEKLER = [
-  'Eksik veya azalan malzemeler neler?',
-  'Açık arıza kayıtlarını özetle',
-  'TTR\'de bekleyen bölümler hangileri?',
-  'Son haftalık raporları özetle',
+const KOMUTLAR: { ik: string; ad: string; soru: string; mod: 'malzeme' | 'genel'; yeni?: boolean }[] = [
+  { ik: 'package', ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme', yeni: true },
+  { ik: 'flask', ad: 'Açık arızaları ve testleri özetle', soru: 'Açık arıza kayıtlarını ve son testleri özetle', mod: 'genel' },
+  { ik: 'bar-chart', ad: 'TTR ilerleyişini kontrol et', soru: 'TTR\'de geciken veya bekleyen bölümler hangileri?', mod: 'genel' },
+  { ik: 'file-text', ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
 ]
 
 export default function ZetaAsistan({ kapat }: { kapat: () => void }) {
   const s = useS()
   const { veri, ben } = s
   const [soru, setSoru] = useState('')
+  const [mod, setMod] = useState<'genel' | 'malzeme'>('genel')
   const [yukleniyor, setYukleniyor] = useState(false)
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
-  const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
-  const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>([
-    {
-      rol: 'assistant',
-      metin: 'Merhaba! Ben ZETA. Malzeme listesi (üstünkörü tarif ettiğin parçalar dahil), raporlar, test/arıza günlüğü, TTR ve dosya arşivi hakkında sorularını yanıtlayabilirim.',
-    },
-  ])
+  const [mesajlar, setMesajlar] = useState<ZetaMesaj[]>([])
   const altRef = useRef<HTMLDivElement>(null)
+  const girdiRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat() }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [kapat])
 
   useEffect(() => {
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [mesajlar.length, yukleniyor])
 
-  const gonder = async (metin?: string) => {
+  const gonder = async (metin?: string, ozelMod?: 'genel' | 'malzeme') => {
     const q = (metin ?? soru).trim()
     if (!q || yukleniyor) return
-    const yeniGecmis: ZetaMesaj[] = [...mesajlar, { rol: 'user', metin: q }]
-    setMesajlar(yeniGecmis)
+    const secMod = ozelMod ?? mod
+    if (ozelMod) setMod(ozelMod)
+    setMesajlar((once) => [...once, { rol: 'user', metin: q }])
     setSoru('')
     setYukleniyor(true)
     try {
-      const r = await zetaSor(q, 'genel', veri, ben?.birim, mesajlar.slice(1))
-      setKaynak(r.kaynak)
+      const r = await zetaSor(q, secMod, veri, ben?.birim, mesajlar)
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
       setMesajlar((once) => [...once, { rol: 'assistant', metin: r.cevap }])
     } finally {
       setYukleniyor(false)
+      setTimeout(() => girdiRef.current?.focus(), 40)
     }
   }
 
-  return (
-    <Pencere
-      kapat={kapat}
-      genislik={640}
-      style={{
-        width: 'min(640px, calc(100vw - 40px))',
-        height: 'min(78vh, 660px)',
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 48px 12px 18px', borderBottom: '1px solid var(--cizgi)', flexShrink: 0 }}>
-        <span className="av bot-av" style={{ width: 38, height: 38 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <b style={{ fontSize: 15 }}>ZETA</b>
-            <span className="bot-rozet" style={{ marginLeft: 0 }}><I n="check" s={10} /> BOT</span>
-            {kaynak === 'ai' && <Rozet c="#2E9E5B"><I n="sparkles" s={10} /> AI Aktif</Rozet>}
-            {kaynak === 'yerel' && <Rozet c="#8E8E93">Yerel arama</Rozet>}
-          </div>
-          <div className="etk" style={{ fontSize: 12 }}>Alfa Eta Elektrikli Araç Takımının AI Asistanı · Sadece takım işleri</div>
-        </div>
-        {kalan !== undefined && (
-          <span className="etk" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>Günlük hak: <b>{kalan}</b>{limit ? `/${limit}` : ''}</span>
-        )}
-      </div>
+  const yeniSohbet = () => {
+    setMesajlar([])
+    setSoru('')
+    setMod('genel')
+    girdiRef.current?.focus()
+  }
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {mesajlar.map((m, i) => (
-          <div
-            key={i}
-            style={{
-              alignSelf: m.rol === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '86%',
-              padding: '9px 13px',
-              borderRadius: m.rol === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-              background: m.rol === 'user' ? 'var(--ton)' : 'var(--dolgu)',
-              color: m.rol === 'user' ? '#fff' : 'var(--yazi)',
-              fontSize: 13.5,
-              lineHeight: 1.5,
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {m.metin}
-          </div>
-        ))}
-        {yukleniyor && (
-          <div style={{ alignSelf: 'flex-start', padding: '9px 13px', borderRadius: 12, background: 'var(--dolgu)', fontSize: 13, color: 'var(--soluk)' }}>
-            ZETA düşünüyor…
-          </div>
+  return (
+    <aside className="zeta-cekmece" aria-label="ZETA AI Asistanı">
+      <header className="zeta-ust">
+        <span className="av bot-av" style={{ width: 24, height: 24 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
+        <b style={{ fontSize: 13.5 }}>Yeni ZETA sohbeti</b>
+        <span className="bot-rozet" style={{ marginLeft: 0 }}><I n="check" s={9} /> BOT</span>
+        <span style={{ flex: 1 }} />
+        {mesajlar.length > 0 && (
+          <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Yeni sohbet" aria-label="Yeni sohbet" onClick={yeniSohbet}>
+            <I n="plus" s={16} />
+          </button>
         )}
-        {mesajlar.length === 1 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-            {ORNEKLER.map((o) => (
-              <button key={o} type="button" className="btn ince kucuk" style={{ fontSize: 12 }} onClick={() => void gonder(o)}>
-                <I n="sparkles" s={12} /> {o}
-              </button>
+        <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Kapat (Esc)" aria-label="Kapat" onClick={kapat}>
+          <I n="chevron-right" s={17} />
+        </button>
+      </header>
+
+      <div className="zeta-govde">
+        {mesajlar.length === 0 ? (
+          <div className="zeta-bos">
+            <span className="av bot-av" style={{ width: 46, height: 46, marginBottom: 10 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
+            <h3>Bugün nasıl yardımcı olabilirim?</h3>
+            <div className="zeta-komutlar">
+              {KOMUTLAR.map((k) => (
+                <button key={k.ad} type="button" className="zeta-komut" onClick={() => void gonder(k.soru, k.mod)}>
+                  <I n={k.ik} s={15} c="var(--soluk)" />
+                  <span>{k.ad}</span>
+                  {k.yeni && <em className="zeta-etiket">Öneri</em>}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="zeta-akis">
+            {mesajlar.map((m, i) => (
+              <div key={i} className={`zeta-balon ${m.rol}`}>
+                {m.rol === 'assistant' && <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>}
+                <div className="zeta-balon-ic">{m.metin}</div>
+              </div>
             ))}
+            {yukleniyor && (
+              <div className="zeta-balon assistant">
+                <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>
+                <div className="zeta-balon-ic etk">Düşünüyor…</div>
+              </div>
+            )}
+            <div ref={altRef} />
           </div>
         )}
-        <div ref={altRef} />
       </div>
 
       <form
+        className="zeta-alt"
         onSubmit={(e) => { e.preventDefault(); void gonder() }}
-        style={{ display: 'flex', gap: 8, padding: '12px 16px', borderTop: '1px solid var(--cizgi)', background: 'var(--panel)', flexShrink: 0 }}
       >
-        <input
-          className="alan"
-          style={{ flex: 1 }}
-          autoFocus
-          disabled={yukleniyor}
-          placeholder='Malzeme, rapor, test veya TTR hakkında sor…'
-          value={soru}
-          onChange={(e) => setSoru(e.target.value)}
-        />
-        <button className="btn" type="submit" disabled={yukleniyor || !soru.trim()}>
-          <I n="send" s={14} /> Sor
-        </button>
+        <div className="zeta-kutu">
+          <textarea
+            ref={girdiRef}
+            autoFocus
+            rows={2}
+            disabled={yukleniyor}
+            placeholder="ZETA'ya sor… (malzeme, rapor, test, TTR)"
+            value={soru}
+            onChange={(e) => setSoru(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void gonder() }
+            }}
+          />
+          <div className="zeta-kutu-alt">
+            <button
+              type="button"
+              className={`zeta-mod-btn ${mod === 'malzeme' ? 'aktif' : ''}`}
+              onClick={() => setMod((m) => (m === 'genel' ? 'malzeme' : 'genel'))}
+              title="Odak modunu değiştir"
+            >
+              <I n={mod === 'malzeme' ? 'package' : 'sparkles'} s={12} />
+              {mod === 'malzeme' ? 'Sadece Malzeme' : 'Otomatik'}
+            </button>
+            {kalan !== undefined && (
+              <span className="etk" style={{ fontSize: 11 }}>{kalan}{limit ? `/${limit}` : ''} hak</span>
+            )}
+            <button
+              type="submit"
+              className="zeta-gonder"
+              disabled={yukleniyor || !soru.trim()}
+              aria-label="Gönder"
+            >
+              <I n="send" s={13} />
+            </button>
+          </div>
+        </div>
       </form>
-    </Pencere>
+    </aside>
   )
 }
