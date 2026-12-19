@@ -1424,8 +1424,17 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .ml-kutu:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--cizgi)); }
 .ml-kutu.secili { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
 .ml-tablo tbody tr { cursor: pointer; } .ml-tablo tbody tr:hover td { background: var(--dolgu); }
-.ml-tablo td:first-child { max-width: 360px; } .ml-tablo td b { font-weight: 600; }
-.ml-tablo tr.bitti td:first-child b { color: #D93838; }
+.ml-tablo tbody tr.secili td { background: color-mix(in srgb, #D93838 7%, transparent); }
+.ml-tablo tbody tr.secili:hover td { background: color-mix(in srgb, #D93838 11%, transparent); }
+.ml-tablo td.ml-ad-h { max-width: 360px; } .ml-tablo td b { font-weight: 600; }
+.ml-tablo tr.bitti td.ml-ad-h b { color: #D93838; }
+.ml-tablo th.ml-tik-h, .ml-tablo td.ml-tik-h { width: 34px; padding-right: 0; text-align: center; }
+.ml-tik { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--cizgi); background: var(--panel); display: inline-grid; place-items: center; color: #fff; vertical-align: middle; transition: background .12s, border-color .12s; }
+.ml-tik.secili { background: #D93838; border-color: #D93838; }
+.ml-sec-aktif { border-color: var(--ton); color: var(--ton); }
+.ml-secim-cubuk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 11px; border: 1px solid color-mix(in srgb, #D93838 30%, var(--cizgi)); background: color-mix(in srgb, #D93838 6%, var(--panel)); }
+.ml-secim-say { font-size: 13px; color: var(--soluk); } .ml-secim-say b { color: var(--yazi); }
+.ml-sil-liste { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--dolgu); font-size: 13px; max-height: 180px; overflow-y: auto; }
 .ml-miktar { display: inline-flex; align-items: center; gap: 4px; }
 .ml-miktar button { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--cizgi); display: grid; place-items: center; color: var(--soluk); background: var(--panel); }
 .ml-miktar button:hover:not(:disabled) { color: var(--yazi); border-color: var(--soluk); } .ml-miktar button:disabled { opacity: .4; }
