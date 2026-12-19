@@ -829,6 +829,9 @@ textarea, textarea.alan { resize: none !important; }
 .sezon-ekle-kart { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border-style: dashed !important; color: var(--soluk); }
 .sezon-ekle-kart b { color: var(--yazi); }
 .kadro-bos { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--dolgu); color: var(--soluk); flex-shrink: 0; }
+.kadro-duzen-btn { width: 24px; height: 24px; flex-shrink: 0; opacity: .5; transition: opacity .12s; }
+.kadro-kart:hover .kadro-duzen-btn, .kadro-duzen-btn:focus-visible { opacity: 1; }
+.kadro-alan-aktif { border-color: var(--ton) !important; background: color-mix(in srgb, var(--ton) 12%, var(--panel)) !important; color: var(--ton) !important; }
 .sk-liste { margin: 10px 0 14px; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; }
 .sk-onay { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; cursor: pointer; }
 .sk-onay input { margin-top: 2px; }
