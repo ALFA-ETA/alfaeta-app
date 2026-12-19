@@ -483,6 +483,9 @@ function KanalAraclari({ kanalId, kanalAd, mesajlar, uyeAcik, uyeDegis }: { kana
   ]
   return (
     <div ref={kutu} className="kanal-arac">
+      <button className="ikon-btn" data-ipucu="ZETA'ya sor" aria-label="ZETA AI Asistanı" onClick={() => s.katmanAc('zeta')}>
+        <img src="/zeta-logo.webp" alt="ZETA" style={{ width: 20, height: 20, borderRadius: '50%', display: 'block' }} />
+      </button>
       <div style={{ position: 'relative' }}>
         <button className={`ikon-btn ${acik === 'bildirim' ? 'secili' : ''}`} data-ipucu={acik ? undefined : 'Bildirim ayarları'} onClick={() => setAcik(acik === 'bildirim' ? '' : 'bildirim')}>
           <I n={sessiz || ayar.secim === 'hic' ? 'bell-off' : 'bell'} s={19} />
