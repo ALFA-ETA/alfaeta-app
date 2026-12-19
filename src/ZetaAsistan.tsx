@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { I } from './ui'
-import { zetaPrAc, zetaSor, type ZetaMesaj, type ZetaMod } from './zeta'
-import { otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
+import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod } from './zeta'
+import { dosyaMetinCikar, otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme' },
@@ -11,14 +11,6 @@ const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Açık arızaları ve testleri özetle', soru: 'Açık arıza kayıtlarını ve son testleri özetle', mod: 'genel' },
   { ad: 'TTR ilerleyişini kontrol et', soru: 'TTR\'de geciken veya bekleyen bölümler hangileri?', mod: 'genel' },
   { ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
-]
-
-const PROJE_KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
-  { ad: 'Aracı ve son gelişmeleri analiz et', soru: 'Hem alfaeta-elektronik reposundaki DURUM.md ve kuralları hem uygulamadaki son test, arıza, rapor ve eksik malzemeleri birlikte incele: araçtaki en kritik riskler ve iyileştirme önerileri neler?', mod: 'proje' },
-  { ad: 'Bölümümün DURUM.md\'sini özetle', soru: 'Bölümümün güncel DURUM.md kaydını, açık sorularını ve bekleyen işlerini özetle.', mod: 'proje' },
-  { ad: 'Yaptıklarımı DURUM.md\'ye işle', soru: 'Bugün yaptıklarımı ve kararlarımı bölümümün DURUM.md dosyasına işlemek istiyorum; neleri güncellememiz gerektiğini sor.', mod: 'proje' },
-  { ad: 'Yarışma kurallarına uygunluğu kontrol et', soru: 'Bölümümün DURUM.md kaydını aktif sezon elektrik kurallarıyla karşılaştır; eksik veya aykırı bir nokta var mı?', mod: 'proje' },
-  { ad: 'Haberleşme hatları ve diğer bölümler', soru: 'ortak/haberlesme/hatlar.yaml ve diğer elektronik bölümleriyle benim bölümüm arasındaki bağlantıları ve uyum risklerini özetle.', mod: 'proje' },
 ]
 
 const OTURUM_ONEK = 'alfaeta-zeta-gecmis'
@@ -41,9 +33,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const s = useS()
   const { veri, ben, ayar } = s
   const oturumAnahtar = `${OTURUM_ONEK}:${ben?.id ?? 'demo'}`
-  const projeYetki = ben?.birim === 'elektronik' || s.kaptan
   const [soru, setSoru] = useState('')
-  const [mod, setMod] = useState<ZetaMod>('genel')
   const [yukleniyor, setYukleniyor] = useState(false)
   const [prYukleniyor, setPrYukleniyor] = useState<number | null>(null)
   const [kalan, setKalan] = useState<number | undefined>(undefined)
@@ -51,6 +41,8 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
   const [surukle, setSurukle] = useState(false)
   const [gecmisAcik, setGecmisAcik] = useState(false)
+  const [atacAcik, setAtacAcik] = useState(false)
+  const [ekler, setEkler] = useState<{ id: string; ad: string; metin: string; okunuyor: boolean }[]>([])
   const [genislik, setGenislik] = useState<number>(() => {
     const kayitli = Number(localStorage.getItem(GENISLIK_ANAHTAR))
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
@@ -63,6 +55,16 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const govdeRef = useRef<HTMLDivElement>(null)
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
+  const dosyaRef = useRef<HTMLInputElement>(null)
+  const klasorRef = useRef<HTMLInputElement>(null)
+  const atacRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!atacAcik) return
+    const f = (e: MouseEvent) => { if (atacRef.current && !atacRef.current.contains(e.target as Node)) setAtacAcik(false) }
+    addEventListener('mousedown', f)
+    return () => removeEventListener('mousedown', f)
+  }, [atacAcik])
 
   const maksGenislik = () => Math.max(MIN_GENISLIK, Math.min(720, Math.floor((window.innerWidth / zoom) * 0.58)))
 
@@ -125,18 +127,35 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     setYukleniyor(false)
   }
 
+  const dosyaSecildi = async (fl: FileList | null) => {
+    const secilen = [...(fl ?? [])].slice(0, 3 - ekler.length)
+    if (!secilen.length) return
+    const taslak = secilen.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.name, metin: '', okunuyor: true }))
+    setEkler((once) => [...once, ...taslak])
+    for (let i = 0; i < secilen.length; i++) {
+      const metin = await dosyaMetinCikar(secilen[i])
+      const id = taslak[i].id
+      setEkler((once) => once.map((x) => (x.id === id ? { ...x, metin, okunuyor: false } : x)))
+    }
+  }
+
   const gonder = async (metin?: string, ozelMod?: ZetaMod) => {
     const q = (metin ?? soru).trim()
-    if (!q || yukleniyor) return
-    const secMod = ozelMod ?? mod
-    if (ozelMod) setMod(ozelMod)
+    if ((!q && !ekler.length) || yukleniyor || ekler.some((e) => e.okunuyor)) return
+    const sorMetin = q || `Eklediğim ${ekler.map((e) => e.ad).join(', ')} dosyasını incele ve özetle.`
+    const secMod = ozelMod ?? 'genel'
     const simdi = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
-    const kullaniciM: ZetaMesaj = { rol: 'user', metin: q }
+    const gonderEkler: ZetaEk[] = ekler.map((e) => ({ ad: e.ad, icerik: e.metin }))
+    const kullaniciM: ZetaMesaj = {
+      rol: 'user',
+      metin: sorMetin,
+      ...(gonderEkler.length ? { ekAdlar: gonderEkler.map((e) => e.ad) } : {}),
+    }
     let hedefId = aktifId
     let guncel = sohbetler
     if (!hedefId || !sohbetler.some((x) => x.id === hedefId)) {
       hedefId = `zs-${Date.now().toString(36)}`
-      guncel = [{ id: hedefId, baslik: q.slice(0, 40) + (q.length > 40 ? '…' : ''), tarih: simdi, mesajlar: [kullaniciM] }, ...sohbetler]
+      guncel = [{ id: hedefId, baslik: sorMetin.slice(0, 40) + (sorMetin.length > 40 ? '…' : ''), tarih: simdi, mesajlar: [kullaniciM] }, ...sohbetler]
       setAktifId(hedefId)
     } else {
       guncel = sohbetler.map((x) => (x.id === hedefId ? { ...x, tarih: simdi, mesajlar: [...x.mesajlar, kullaniciM] } : x))
@@ -144,11 +163,12 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     sohbetKaydet(guncel)
     const onceki = (guncel.find((x) => x.id === hedefId)?.mesajlar ?? []).slice(0, -1)
     setSoru('')
+    setEkler([])
     if (girdiRef.current) girdiRef.current.style.height = 'auto'
     const no = ++istekNo.current
     setYukleniyor(true)
     try {
-      const r = await zetaSor(q, secMod, veri, ben?.birim, onceki, ben?.id)
+      const r = await zetaSor(sorMetin, secMod, veri, ben?.birim, onceki, ben?.id, gonderEkler)
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
@@ -173,7 +193,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const no = ++istekNo.current
     setYukleniyor(true)
     try {
-      const r = await zetaSor(sonKullanici.metin, mod, veri, ben?.birim, kesilmis.slice(0, -1), ben?.id)
+      const r = await zetaSor(sonKullanici.metin, 'genel', veri, ben?.birim, kesilmis.slice(0, -1), ben?.id)
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
@@ -202,19 +222,11 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     }
   }
 
-  const modDegis = () => {
-    setMod((m) => {
-      if (m === 'genel') return 'malzeme'
-      if (m === 'malzeme' && projeYetki) return 'proje'
-      return 'genel'
-    })
-  }
-
   const yeniSohbet = () => {
     setAktifId(null)
     setGecmisAcik(false)
     setSoru('')
-    setMod('genel')
+    setEkler([])
     girdiRef.current?.focus()
   }
 
@@ -304,7 +316,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad.trim().split(/\s+/).length > 1 ? ben.ad.trim().split(/\s+/).slice(0, -1).join(' ') : ben.ad}!</div>}
             <h3>Sana nasıl yardımcı olabilirim?</h3>
             <div className="zeta-komutlar">
-              {(mod === 'proje' ? PROJE_KOMUTLAR : KOMUTLAR).map((k) => (
+              {KOMUTLAR.map((k) => (
                 <button key={k.ad} type="button" className="zeta-komut" onClick={() => void gonder(k.soru, k.mod)}>
                   <span>{k.ad}</span>
                 </button>
@@ -317,6 +329,13 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               <div key={i} className={`zeta-balon ${m.rol}`}>
                 {m.rol === 'assistant' && <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>}
                 <div className="zeta-balon-ic">
+                  {m.ekAdlar && m.ekAdlar.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
+                      {m.ekAdlar.map((ad) => (
+                        <span key={ad} className="zeta-ek-rozet"><I n="paperclip" s={11} /> {ad}</span>
+                      ))}
+                    </div>
+                  )}
                   {m.rol === 'assistant' ? <ZetaMetin metin={m.metin} /> : m.metin}
                   {m.prOneri && (
                     <div className="zeta-pr-kart">
@@ -381,13 +400,30 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             <I n="chevron-down" s={16} />
           </button>
         )}
+        {ekler.length > 0 && (
+          <div className="zeta-ekler">
+            {ekler.map((ek) => (
+              <div key={ek.id} className="zeta-ek-kart">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <I n="file-text" s={13} c="var(--ton)" />
+                  <b style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ek.ad}</b>
+                  {ek.okunuyor && <span className="etk" style={{ fontSize: 11 }}>Okunuyor…</span>}
+                  <button type="button" className="ikon-btn" style={{ width: 20, height: 20, marginLeft: 'auto' }} aria-label="Kaldır" onClick={() => setEkler((o) => o.filter((x) => x.id !== ek.id))}>
+                    <I n="x" s={11} />
+                  </button>
+                </div>
+                <div className="etk" style={{ fontSize: 11 }}>Yalnızca bu sohbet için okunur, Dosya Arşivine kaydedilmez.</div>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="zeta-kutu">
           <textarea
             ref={girdiRef}
             autoFocus
             rows={1}
             disabled={yukleniyor}
-            placeholder={mod === 'proje' ? 'alfaeta-elektronik için sor veya DURUM.md güncelle…' : "ZETA'ya sor… (malzeme, rapor, test, TTR)"}
+            placeholder="ZETA'ya sor… (malzeme, rapor, test, TTR)"
             value={soru}
             onChange={(e) => { setSoru(e.target.value); otoBoyut(e.currentTarget) }}
             onKeyDown={(e) => {
@@ -395,15 +431,44 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             }}
           />
           <div className="zeta-kutu-alt">
-            <button
-              type="button"
-              className={`zeta-mod-btn ${mod !== 'genel' ? 'aktif' : ''}`}
-              onClick={modDegis}
-              title="Odak modunu değiştir"
-            >
-              <I n={mod === 'proje' ? 'git-branch' : mod === 'malzeme' ? 'package' : 'sparkles'} s={12} />
-              {mod === 'proje' ? 'Proje (GitHub)' : mod === 'malzeme' ? 'Sadece Malzeme' : 'Otomatik'}
-            </button>
+            <div ref={atacRef} className="zeta-atac-sar">
+              <button
+                type="button"
+                className="ikon-btn zeta-atac-btn"
+                disabled={ekler.length >= 3 || yukleniyor}
+                title="Dosya veya klasör ekle (arşive kaydedilmez)"
+                aria-label="Dosya veya klasör ekle"
+                onClick={() => setAtacAcik((v) => !v)}
+              >
+                <I n="paperclip" s={16} />
+              </button>
+              {atacAcik && (
+                <div className="zeta-atac-menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => { setAtacAcik(false); dosyaRef.current?.click() }}>
+                    <I n="file-text" s={14} /> Dosya…
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setAtacAcik(false); klasorRef.current?.click() }}>
+                    <I n="folder" s={14} /> Klasör…
+                  </button>
+                </div>
+              )}
+            </div>
+            <input
+              ref={dosyaRef}
+              type="file"
+              multiple
+              hidden
+              accept=".pdf,.kicad_sch,.kicad_pcb,.kicad_pro,.kicad_sym,.md,.txt,.csv,.yaml,.yml,.json,.c,.h,.cpp,.hpp,.py,.ino,.ts,.tsx,.js,image/*"
+              onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
+            />
+            <input
+              ref={klasorRef}
+              type="file"
+              multiple
+              hidden
+              {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+              onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
+            />
             {kalan !== undefined ? (
               <span className="etk" style={{ fontSize: 11 }}>{kalan}{limit ? `/${limit}` : ''} hak</span>
             ) : kaynak === 'yerel' ? (
@@ -417,7 +482,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               <button
                 type="submit"
                 className="zeta-gonder"
-                disabled={!soru.trim()}
+                disabled={ekler.some((e) => e.okunuyor) || (!soru.trim() && !ekler.length)}
                 aria-label="Gönder"
               >
                 <I n="send" s={13} />
