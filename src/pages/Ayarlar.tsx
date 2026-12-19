@@ -448,7 +448,28 @@ function Etkinlik() {
 
 function Hakkinda() {
   const s = useS()
-  const [bakiyor, setBakiyor] = useState(false)
+  const [durum, setDurum] = useState<'bosta' | 'denetle' | 'indir'>('bosta')
+  const denetle = async () => {
+    if (durum !== 'bosta') return
+    setDurum('denetle')
+    if (ONLINE && '__TAURI_INTERNALS__' in window) {
+      try {
+        const { check } = await import('@tauri-apps/plugin-updater')
+        const g = await check({ timeout: 8000 })
+        if (!g) { setDurum('bosta'); s.tost('En güncel sürümü kullanıyorsun'); return }
+        setDurum('indir')
+        s.tost(`Sürüm ${g.version} indiriliyor…`)
+        await g.downloadAndInstall()
+        const { relaunch } = await import('@tauri-apps/plugin-process')
+        await relaunch()
+      } catch (e) {
+        setDurum('bosta')
+        s.tost(`Güncelleme denetlenemedi${e instanceof Error ? `: ${e.message}` : ''}`)
+      }
+      return
+    }
+    setTimeout(() => { setDurum('bosta'); s.tost('En güncel sürümü kullanıyorsun') }, 900)
+  }
   return (
     <>
       <div style={{ textAlign: 'center', paddingTop: 20 }}>
@@ -456,7 +477,7 @@ function Hakkinda() {
         <h2 style={{ marginTop: 12 }}>Alfa Eta</h2>
         <div className="etk">Elektrikli Araç Takımı · Takım uygulaması</div>
         <div className="etk" style={{ marginTop: 4 }}>Sürüm {__SURUM__}{s.online ? '' : ' (demo)'} · {aktifSezon(s.veri).ad} sezonu</div>
-        <button className="btn kucuk" style={{ marginTop: 12 }} disabled={bakiyor} onClick={() => { setBakiyor(true); setTimeout(() => { setBakiyor(false); s.tost('En güncel sürümü kullanıyorsun') }, 1200) }}><I n="rotate" s={14} /> {bakiyor ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
+        <button className="btn kucuk" style={{ marginTop: 12 }} disabled={durum !== 'bosta'} onClick={() => void denetle()}><I n="rotate" s={14} /> {durum === 'indir' ? 'İndiriliyor…' : durum === 'denetle' ? 'Denetleniyor…' : 'Güncellemeleri denetle'}</button>
       </div>
       <div className="blok" style={{ marginTop: 22 }}>
         <div className="satir"><span className="etk" style={{ width: 110 }}>Geliştiren</span><span><b>Cevdet Enes Araz</b><div className="etk" style={{ fontSize: 12.5, marginTop: 2 }}>Elektronik Mühendisliği</div></span></div>
