@@ -23,3 +23,15 @@ npx tauri build        # kurulum dosyası
 
 - Anahtar, şifre, token repoya konmaz. `.env` dosyaları git'e girmez.
 - Supabase `service_role` ve Claude API anahtarı asla uygulamada olmaz (sadece Edge Function secret).
+
+## Code Signing Policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Maintainers & Approvers:** Repository administrators of `ALFA-ETA/alfaeta-app` (GTÜ Alfa Eta Electric Vehicle Racing Team).
+- **Build & Signing:** All release binaries are built exclusively on GitHub-hosted runners via `.github/workflows/derleme.yml` from tagged commits on `main`.
+- **Privacy & Security:** This application does not collect third-party telemetry or transfer user data to any external service outside the team's own Supabase project.
+
+## Lisans / License
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
