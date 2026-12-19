@@ -356,7 +356,7 @@ function ZetaKarti({ kapat }: { kapat: () => void }) {
             <h2 style={{ margin: 0 }}>ZETA</h2>
             <span className="bot-rozet" style={{ marginLeft: 0 }}><I n="check" s={10} /> BOT</span>
           </div>
-          <div className="etk" style={{ fontSize: 13 }}>Alfa Eta Elektrikli Araç Takımının AI Asistanı</div>
+          <div className="etk" style={{ fontSize: 13 }}>Alfa Eta Elektrikli Araç Takımı AI Asistanı</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0 12px' }}>
             <Rozet c="#E0313B"><I n="sparkles" s={11} /> Yapay Zeka Asistanı</Rozet>
             <Rozet c="#7C5CE0">GTÜ Alfa Eta</Rozet>
