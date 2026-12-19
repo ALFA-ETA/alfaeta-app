@@ -241,7 +241,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                     <div style={{ minWidth: 0, flex: 1 }}>
                       {!birlesik && (m.yazar === 'alfaeta'
                         ? <div><b>AlfaEta</b><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
-                        : <div><b style={{ color: u ? yazarRenk(u) : undefined }}>{u?.ad}</b><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
+                        : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
                       {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
                       {m.metin && <div className="metin" translate="no"><EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} /></div>}

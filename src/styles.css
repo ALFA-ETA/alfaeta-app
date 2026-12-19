@@ -181,6 +181,8 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .mesaj-devam-bos { display: flex; flex: 0 0 36px; width: 36px; justify-content: center; padding-top: 3px; color: var(--soluk); font-size: 9px; opacity: 0; }
 .mesaj-devam:hover .mesaj-devam-bos { opacity: 1; }
 .mesaj b { margin-right: 6px; }
+.mesaj-yazar { font-weight: 700; margin-right: 6px; padding: 0; background: none; border: 0; cursor: pointer; text-underline-offset: 2px; }
+.mesaj-yazar:hover { text-decoration: underline; text-decoration-thickness: 1.5px; }
 .mesaj .metin { line-height: 1.5; white-space: pre-wrap; user-select: text; }
 .ayrac { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; color: var(--soluk); font-size: 12px; }
 .ayrac i { flex: 1; height: 1px; background: var(--cizgi); }
