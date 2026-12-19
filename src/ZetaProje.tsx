@@ -6,6 +6,7 @@ import { yeniId } from './hesap'
 import { useS } from './store'
 import { boyutYaz, dosyaTuru, I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj } from './zeta'
+import { otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 
 interface ProjeThread {
   id: string
@@ -103,6 +104,8 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
   const [ekler, setEkler] = useState<BekleyenEk[]>([])
+  const [enAltta, setEnAltta] = useState(true)
+  const istekNo = useRef(0)
   const dosyaRef = useRef<HTMLInputElement>(null)
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
@@ -239,19 +242,48 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
     const oncekiGecmis = (guncelListe.find((t) => t.id === hedefId)?.mesajlar ?? []).slice(0, -1)
 
     setSoru('')
+    if (girdiRef.current) girdiRef.current.style.height = 'auto'
     setEkler([])
+    const no = ++istekNo.current
     setYukleniyor(true)
     try {
       const mod = seciliBirim === 'elektronik' ? 'proje' : 'genel'
       const r = await zetaSor(sorMetin, mod, veri, seciliBirim, oncekiGecmis, ben?.id, gonderilenEkler)
+      if (istekNo.current !== no) return
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
       const asistanMesaj: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
       const sonListe = guncelListe.map((t) => (t.id === hedefId ? { ...t, mesajlar: [...t.mesajlar, asistanMesaj] } : t))
       threadKaydet(sonListe)
     } finally {
-      setYukleniyor(false)
-      setTimeout(() => girdiRef.current?.focus(), 40)
+      if (istekNo.current === no) {
+        setYukleniyor(false)
+        setTimeout(() => girdiRef.current?.focus(), 40)
+      }
+    }
+  }
+
+  const durdur = () => { istekNo.current += 1; setYukleniyor(false) }
+
+  const yenidenUret = async () => {
+    if (!seciliBirim || !aktifThreadId || yukleniyor || mesajlar.length < 2) return
+    const sonKullanici = [...mesajlar].reverse().find((m) => m.rol === 'user')
+    if (!sonKullanici) return
+    const kesilmis = mesajlar[mesajlar.length - 1]?.rol === 'assistant' ? mesajlar.slice(0, -1) : mesajlar
+    const guncel = threadler.map((t) => (t.id === aktifThreadId ? { ...t, mesajlar: kesilmis } : t))
+    threadKaydet(guncel)
+    const no = ++istekNo.current
+    setYukleniyor(true)
+    try {
+      const mod = seciliBirim === 'elektronik' ? 'proje' : 'genel'
+      const r = await zetaSor(sonKullanici.metin, mod, veri, seciliBirim, kesilmis.slice(0, -1), ben?.id)
+      if (istekNo.current !== no) return
+      if (r.kalan !== undefined) setKalan(r.kalan)
+      if (r.limit !== undefined) setLimit(r.limit)
+      const asistanMesaj: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
+      threadKaydet(guncel.map((t) => (t.id === aktifThreadId ? { ...t, mesajlar: [...t.mesajlar, asistanMesaj] } : t)))
+    } finally {
+      if (istekNo.current === no) setYukleniyor(false)
     }
   }
 
@@ -399,7 +431,13 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
               )}
             </div>
 
-            <div className="zeta-proje-akis">
+            <div
+              className="zeta-proje-akis"
+              onScroll={(e) => {
+                const el = e.currentTarget
+                setEnAltta(el.scrollHeight - el.scrollTop - el.clientHeight < 60)
+              }}
+            >
               {mesajlar.length === 0 ? (
                 <div className="zeta-bos" style={{ maxWidth: 560, margin: 'auto' }}>
                   <div className="zeta-selam">Merhaba {soyadsizAd(ben?.ad)}!</div>
@@ -425,7 +463,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                             ))}
                           </div>
                         )}
-                        {m.metin}
+                        {m.rol === 'assistant' ? <ZetaMetin metin={m.metin} /> : m.metin}
                         {m.prOneri && (
                           <div className="zeta-pr-kart">
                             <div className="zeta-pr-ust">
@@ -450,32 +488,35 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                           </div>
                         )}
                         {m.rol === 'assistant' && (
-                          <div style={{ marginTop: 5 }}>
-                            <button
-                              type="button"
-                              className="etk"
-                              style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4, opacity: 0.7 }}
-                              onClick={() => { void navigator.clipboard?.writeText(m.metin); s.tost('Yanıt kopyalandı') }}
-                            >
-                              <I n="copy" s={11} /> Kopyala
-                            </button>
+                          <div className="zeta-aksiyonlar">
+                            <ZetaKopyalaBtn metin={m.metin} />
+                            {i === mesajlar.length - 1 && !yukleniyor && (
+                              <button type="button" className="zeta-aksiyon-btn" onClick={() => void yenidenUret()}>
+                                <I n="rotate" s={12} /> Yeniden üret
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
                     </div>
                   ))}
-                  {yukleniyor && (
-                    <div className="zeta-balon assistant">
-                      <span className="av bot-av" style={{ width: 24, height: 24, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>
-                      <div className="zeta-balon-ic etk">Kaynaklar inceleniyor…</div>
-                    </div>
-                  )}
+                  {yukleniyor && <ZetaDusunuyor etiket="Kaynaklar inceleniyor" />}
                   <div ref={altRef} />
                 </div>
               )}
             </div>
 
-            <form className="zeta-proje-alt" onSubmit={(e) => { e.preventDefault(); void gonder() }}>
+            <form className="zeta-proje-alt" style={{ position: 'relative' }} onSubmit={(e) => { e.preventDefault(); void gonder() }}>
+              {!enAltta && mesajlar.length > 0 && (
+                <button
+                  type="button"
+                  className="zeta-alta-in"
+                  aria-label="En alta in"
+                  onClick={() => altRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  <I n="chevron-down" s={16} />
+                </button>
+              )}
               <div style={{ maxWidth: 820, width: '100%', margin: '0 auto' }}>
                 {ekler.length > 0 && (
                   <div className="zeta-ekler">
@@ -524,13 +565,13 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                   <textarea
                     ref={girdiRef}
                     autoFocus
-                    rows={2}
+                    rows={1}
                     disabled={yukleniyor}
                     placeholder={seciliBirim === 'elektronik'
                       ? 'BMS veya tüm elektronik sistemi hakkında sor, PDF/KiCad ekle ya da DURUM.md güncelle…'
                       : `${seciliBirimObj?.kisa} birimi hakkında sor veya geçmiş tasarım dosyası ekle…`}
                     value={soru}
-                    onChange={(e) => setSoru(e.target.value)}
+                    onChange={(e) => { setSoru(e.target.value); otoBoyut(e.currentTarget) }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void gonder() }
                     }}
@@ -554,14 +595,20 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                       onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
                     />
                     <span className="etk" style={{ fontSize: 11 }}>Sohbetlerin yalnızca bu cihazda tutulur</span>
-                    <button
-                      type="submit"
-                      className="zeta-gonder"
-                      disabled={yukleniyor || ekler.some((e) => e.okunuyor) || (!soru.trim() && !ekler.length)}
-                      aria-label="Gönder"
-                    >
-                      <I n="send" s={13} />
-                    </button>
+                    {yukleniyor ? (
+                      <button type="button" className="zeta-gonder durdur" onClick={durdur} title="Yanıtı durdur" aria-label="Durdur">
+                        <I n="square" s={11} />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="zeta-gonder"
+                        disabled={ekler.some((e) => e.okunuyor) || (!soru.trim() && !ekler.length)}
+                        aria-label="Gönder"
+                      >
+                        <I n="send" s={13} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

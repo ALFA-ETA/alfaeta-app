@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaMesaj, type ZetaMod } from './zeta'
+import { otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme' },
@@ -57,6 +58,9 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const [sohbetler, setSohbetler] = useState<YanSohbet[]>(() => sohbetleriOku(oturumAnahtar))
   const [aktifId, setAktifId] = useState<string | null>(() => sohbetleriOku(oturumAnahtar)[0]?.id ?? null)
   const mesajlar = sohbetler.find((x) => x.id === aktifId)?.mesajlar ?? []
+  const [enAltta, setEnAltta] = useState(true)
+  const istekNo = useRef(0)
+  const govdeRef = useRef<HTMLDivElement>(null)
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
 
@@ -116,6 +120,11 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [mesajlar.length, yukleniyor])
 
+  const durdur = () => {
+    istekNo.current += 1
+    setYukleniyor(false)
+  }
+
   const gonder = async (metin?: string, ozelMod?: ZetaMod) => {
     const q = (metin ?? soru).trim()
     if (!q || yukleniyor) return
@@ -135,17 +144,44 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     sohbetKaydet(guncel)
     const onceki = (guncel.find((x) => x.id === hedefId)?.mesajlar ?? []).slice(0, -1)
     setSoru('')
+    if (girdiRef.current) girdiRef.current.style.height = 'auto'
+    const no = ++istekNo.current
     setYukleniyor(true)
     try {
       const r = await zetaSor(q, secMod, veri, ben?.birim, onceki, ben?.id)
+      if (istekNo.current !== no) return
       setKaynak(r.kaynak)
       if (r.kalan !== undefined) setKalan(r.kalan)
       if (r.limit !== undefined) setLimit(r.limit)
       const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
       sohbetKaydet(guncel.map((x) => (x.id === hedefId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
     } finally {
-      setYukleniyor(false)
-      setTimeout(() => girdiRef.current?.focus(), 40)
+      if (istekNo.current === no) {
+        setYukleniyor(false)
+        setTimeout(() => girdiRef.current?.focus(), 40)
+      }
+    }
+  }
+
+  const yenidenUret = async () => {
+    if (!aktifId || yukleniyor || mesajlar.length < 2) return
+    const sonKullanici = [...mesajlar].reverse().find((m) => m.rol === 'user')
+    if (!sonKullanici) return
+    const kesilmis = mesajlar[mesajlar.length - 1]?.rol === 'assistant' ? mesajlar.slice(0, -1) : mesajlar
+    const guncel = sohbetler.map((x) => (x.id === aktifId ? { ...x, mesajlar: kesilmis } : x))
+    sohbetKaydet(guncel)
+    const no = ++istekNo.current
+    setYukleniyor(true)
+    try {
+      const r = await zetaSor(sonKullanici.metin, mod, veri, ben?.birim, kesilmis.slice(0, -1), ben?.id)
+      if (istekNo.current !== no) return
+      setKaynak(r.kaynak)
+      if (r.kalan !== undefined) setKalan(r.kalan)
+      if (r.limit !== undefined) setLimit(r.limit)
+      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
+      sohbetKaydet(guncel.map((x) => (x.id === aktifId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
+    } finally {
+      if (istekNo.current === no) setYukleniyor(false)
     }
   }
 
@@ -230,7 +266,15 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         </button>
       </header>
 
-      <div className="zeta-govde" style={{ position: 'relative' }}>
+      <div
+        ref={govdeRef}
+        className="zeta-govde"
+        style={{ position: 'relative' }}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          setEnAltta(el.scrollHeight - el.scrollTop - el.clientHeight < 60)
+        }}
+      >
         {gecmisAcik && (
           <div className="zeta-gecmis-katman">
             <div className="zeta-gecmis-bas">
@@ -273,7 +317,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               <div key={i} className={`zeta-balon ${m.rol}`}>
                 {m.rol === 'assistant' && <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>}
                 <div className="zeta-balon-ic">
-                  {m.metin}
+                  {m.rol === 'assistant' ? <ZetaMetin metin={m.metin} /> : m.metin}
                   {m.prOneri && (
                     <div className="zeta-pr-kart">
                       <div className="zeta-pr-ust">
@@ -304,26 +348,19 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                     </div>
                   )}
                   {m.rol === 'assistant' && (
-                    <div style={{ marginTop: 4 }}>
-                      <button
-                        type="button"
-                        className="etk"
-                        style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4, opacity: 0.7 }}
-                        onClick={() => { void navigator.clipboard?.writeText(m.metin); s.tost('Yanıt kopyalandı') }}
-                      >
-                        <I n="copy" s={11} /> Kopyala
-                      </button>
+                    <div className="zeta-aksiyonlar">
+                      <ZetaKopyalaBtn metin={m.metin} />
+                      {i === mesajlar.length - 1 && !yukleniyor && (
+                        <button type="button" className="zeta-aksiyon-btn" onClick={() => void yenidenUret()}>
+                          <I n="rotate" s={12} /> Yeniden üret
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
             ))}
-            {yukleniyor && (
-              <div className="zeta-balon assistant">
-                <span className="av bot-av" style={{ width: 22, height: 22, marginTop: 2 }}><img src="/zeta-logo.webp" alt="" /></span>
-                <div className="zeta-balon-ic etk">Düşünüyor…</div>
-              </div>
-            )}
+            {yukleniyor && <ZetaDusunuyor />}
             <div ref={altRef} />
           </div>
         )}
@@ -331,17 +368,28 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
 
       <form
         className="zeta-alt"
+        style={{ position: 'relative' }}
         onSubmit={(e) => { e.preventDefault(); void gonder() }}
       >
+        {!enAltta && mesajlar.length > 0 && (
+          <button
+            type="button"
+            className="zeta-alta-in"
+            aria-label="En alta in"
+            onClick={() => altRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            <I n="chevron-down" s={16} />
+          </button>
+        )}
         <div className="zeta-kutu">
           <textarea
             ref={girdiRef}
             autoFocus
-            rows={2}
+            rows={1}
             disabled={yukleniyor}
             placeholder={mod === 'proje' ? 'alfaeta-elektronik için sor veya DURUM.md güncelle…' : "ZETA'ya sor… (malzeme, rapor, test, TTR)"}
             value={soru}
-            onChange={(e) => setSoru(e.target.value)}
+            onChange={(e) => { setSoru(e.target.value); otoBoyut(e.currentTarget) }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void gonder() }
             }}
@@ -361,14 +409,20 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             ) : kaynak === 'yerel' ? (
               <span className="etk" style={{ fontSize: 11 }}>Yerel arama</span>
             ) : null}
-            <button
-              type="submit"
-              className="zeta-gonder"
-              disabled={yukleniyor || !soru.trim()}
-              aria-label="Gönder"
-            >
-              <I n="send" s={13} />
-            </button>
+            {yukleniyor ? (
+              <button type="button" className="zeta-gonder durdur" onClick={durdur} title="Yanıtı durdur" aria-label="Durdur">
+                <I n="square" s={11} />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="zeta-gonder"
+                disabled={!soru.trim()}
+                aria-label="Gönder"
+              >
+                <I n="send" s={13} />
+              </button>
+            )}
           </div>
         </div>
         <div className="zeta-dipnot">ZETA hata yapabilir · Sohbetin yalnızca sana özeldir.</div>
