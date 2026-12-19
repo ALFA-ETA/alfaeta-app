@@ -11,6 +11,7 @@ import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
 import { UyeKarti } from './Ekip'
 import { SezonFormu } from './Sezonlar'
+import { aktifSezonRozetleri } from '../rozet'
 
 type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon'
 
@@ -811,8 +812,10 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
       uyeler: v.uyeler.map((u) => {
         const birimKaptani = u.rol === 'kaptan'
         const gecmis = birimKaptani || u.rol === 'ana' ? [...(u.gecmis ?? []), { sezon: z.ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'ana' ? 'Takım Kaptanı' : 'Birim Kaptanı' }] : u.gecmis
-        if (!devam.includes(u.id)) return { ...u, gecmis, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
-        return { ...u, gecmis, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
+        const kazanilanSezon = aktifSezonRozetleri(v, u)
+        const sezonRozetler = kazanilanSezon.length ? { ...(u.sezonRozetler ?? {}), [z.ad]: [...new Set([...(u.sezonRozetler?.[z.ad] ?? []), ...kazanilanSezon])] } : u.sezonRozetler
+        if (!devam.includes(u.id)) return { ...u, gecmis, sezonRozetler, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
+        return { ...u, gecmis, sezonRozetler, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
       }),
       raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {},
       etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),
