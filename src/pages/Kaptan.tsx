@@ -1,6 +1,6 @@
 import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, birim, bugunStr, ETKINLIK_RENK, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, birim, bugunStr, ETKINLIK_RENK, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
@@ -495,26 +495,54 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
   const s = useS()
   const tr = useTarih()
   const [ekle, setEkle] = useState<'calisma' | 'toplanti' | 'etkinlik' | null>(null)
+  const [duzenle, setDuzenle] = useState<Etkinlik | null>(null)
+  const [silOnay, setSilOnay] = useState<Etkinlik | null>(null)
   const b = bugunStr()
+  const takvimYetki = izinVar(s.ben, 'takvim')
+  const yetkili = (e: Etkinlik) => takvimYetki && (s.ana || e.duzenleyen === s.ben!.id || e.birim === s.ben!.birim)
+  const sil = (e: Etkinlik) => {
+    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id) }))
+    s.kaydet('takvim', `Takvimden sildi: ${e.baslik}`, `${e.tarih} ${e.saat}`)
+    s.tost('Takvim kaydı silindi')
+    setSilOnay(null)
+  }
   const l = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(21) && (kap === 'hepsi' || e.birim === kap || e.katilimci === kap || e.katilimci === 'genel' || e.katilimci === 'kaptanlar' || (!e.toplanti && e.birim === 'genel'))))
   return (
     <div className="izgara" style={{ gridTemplateColumns: '1fr 300px' }}>
       <div className="blok">
         <h3>Önümüzdeki 3 hafta <button className="a" onClick={() => s.git({ sayfa: 'takvim' })}>Takvimde aç</button></h3>
+        {l.length === 0 && <div className="bos">Önümüzdeki 3 haftada planlı kayıt yok.</div>}
         {l.map((e) => (
           <div key={e.id} className="gun">
             <div className="tarih">{tr.kisaGun(e.tarih)}<b>{tr.gunNo(e.tarih)}</b></div>
             <div style={{ flex: 1, minWidth: 0 }}><b>{e.baslik}</b><div className="etk">{e.saat}–{e.bitis} · {yerYazi(e)} · {s.uye(e.duzenleyen)?.ad.split(' ')[0]}</div></div>
             <TurRozet e={e} />
+            {yetkili(e) && (
+              <span style={{ display: 'inline-flex', gap: 4, marginLeft: 4 }}>
+                <button className="ikon-btn" style={{ width: 28, height: 28 }} title="Düzenle" aria-label="Düzenle" onClick={() => setDuzenle(e)}><I n="pencil" s={13} /></button>
+                <button className="ikon-btn" style={{ width: 28, height: 28, color: '#D93838' }} title="Sil" aria-label="Sil" onClick={() => setSilOnay(e)}><I n="trash" s={13} /></button>
+              </span>
+            )}
           </div>
         ))}
       </div>
-      {izinVar(s.ben, 'takvim') && <div className="izgara" style={{ gap: 10 }}>
+      {takvimYetki && <div className="izgara" style={{ gap: 10 }}>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Online toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Canlı toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('etkinlik')}><h3><I n="party-popper" s={17} c={ETKINLIK_RENK} /> Etkinlik ekle</h3><div className="etk">Takım yemeği, gezi, kutlama gibi etkinlikler. Yoklamaya girmez.</div></button>
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
+      {duzenle && <EtkinlikEkle duzenle={duzenle} kapat={() => setDuzenle(null)} />}
+      {silOnay && (
+        <Pencere kapat={() => setSilOnay(null)} genislik={400}>
+          <h2>Kaydı sil</h2>
+          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{silOnay.baslik}</b> ({tr.kisa(silOnay.tarih)} {silOnay.saat}) kaydını takvimden kaldırmak istediğine emin misin?</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
+            <button className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
+          </div>
+        </Pencere>
+      )}
     </div>
   )
 }
