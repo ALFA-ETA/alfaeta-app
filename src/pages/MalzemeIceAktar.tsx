@@ -167,7 +167,7 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
         <input ref={input} type="file" accept=".xlsx,.csv,.tsv,.txt,.xls" hidden onChange={(e) => ac(e.target.files?.[0])} />
       </div>
       {hata && <div className="ml-hata"><I n="alert" s={14} /> {hata}</div>}
-      <div className="ml-bot-not"><span className="am-bot-av"><img src="/logo-k.png" alt="" /></span><span><b>AlfaEta bot</b> kodla ya da takma adla yazdığınız malzemeleri (ör. "krokodil", "M6x20", "XT90") tanıyıp tam ad ve kategori önerir. Bir kez adlandırdığınız kodları sonraki aktarmalarda hatırlar.</span></div>
+      <div className="ml-bot-not"><span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span><span><b>ZETA</b> kodla ya da takma adla yazdığınız malzemeleri (ör. "krokodil", "M6x20", "XT90") tanıyıp tam ad ve kategori önerir. Bir kez adlandırdığınız kodları sonraki aktarmalarda hatırlar.</span></div>
     </Pencere>
   )
 
@@ -187,7 +187,7 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
           <div key={a}><span>{ad}{a === 'ad' ? ' *' : ''}</span><Secici<number> kucuk genislik="100%" deger={es[a] ?? -1} degis={(c) => setEs((x) => ({ ...x, [a]: c < 0 ? undefined : c }))} secenekler={[{ id: -1, ad: '(yok)' }, ...kolonlar]} /></div>
         ))}
       </div>
-      {botSay > 0 && <div className="ml-bot-not"><span className="am-bot-av"><img src="/logo-k.png" alt="" /></span><span><b>AlfaEta bot</b> {botSay} satırdaki kodu ya da takma adı tanıdı ve tam adını yazdı. Yanlış olanın yanındaki ✕ ile öneriyi geri al ya da adın üstüne tıklayıp düzelt; kısa ad takma ad olarak saklanır.</span>
+      {botSay > 0 && <div className="ml-bot-not"><span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span><span><b>ZETA</b> {botSay} satırdaki kodu ya da takma adı tanıdı ve tam adını yazdı. Yanlış olanın yanındaki ✕ ile öneriyi geri al ya da adın üstüne tıklayıp düzelt; kısa ad takma ad olarak saklanır.</span>
         <button className="btn ince" onClick={() => setBotRed(new Set(satirlar.filter((x) => x.bot).map((x) => x.i)))}>Hiçbirini kullanma</button></div>}
       <div className="ml-onizleme">
         <table className="tablo">
