@@ -1637,6 +1637,24 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-pr-ust { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .zeta-pr-detay summary { cursor: pointer; font-size: 11.5px; color: var(--soluk); user-select: none; }
 .zeta-pr-detay pre { margin: 6px 0 2px; max-height: 180px; overflow: auto; padding: 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--cizgi); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+
+/* Adobe Acrobat tarzı PDF görüntüleyici */
+.pdf-kapsayici { width: 100%; height: 100%; display: flex; min-height: 0; background: #1c1c20; color: #e8e8ec; }
+.pdf-alan { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pdf-sayfa-sar { display: grid; place-items: center; flex-shrink: 0; }
+.pdf-canvas { background: #fff; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: block; }
+.pdf-arac { width: 52px; flex-shrink: 0; background: #26262b; border-left: 1px solid rgba(255,255,255,.1); padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none; }
+.pdf-sayfa-kutu { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.pdf-sayfa-kutu input { width: 36px; height: 30px; text-align: center; border-radius: 7px; border: 1px solid rgba(255,255,255,.22); background: #1a1a1e; color: #fff; font: inherit; font-size: 13px; font-weight: 600; outline: none; }
+.pdf-sayfa-kutu input:focus { border-color: var(--ton); }
+.pdf-sayfa-kutu span { font-size: 12px; font-weight: 600; color: #b6b6c0; }
+.pdf-btn { width: 34px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #dcdce2; transition: background .12s, color .12s; }
+.pdf-btn:hover:not(:disabled) { background: rgba(255,255,255,.12); color: #fff; }
+.pdf-btn:disabled { opacity: .3; cursor: default; }
+.pdf-btn.aktif { background: color-mix(in srgb, var(--ton) 28%, transparent); color: #fff; }
+.pdf-oran { font-size: 10.5px; font-weight: 700; letter-spacing: -.02em; }
+.pdf-yuzde { font-size: 10px; color: #9c9ca6; font-variant-numeric: tabular-nums; }
+.pdf-ayrac { width: 26px; height: 1px; background: rgba(255,255,255,.12); margin: 4px 0; display: block; }
 .zeta-etiket { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, #3E7BE0 16%, transparent); color: #3E7BE0; }
 .zeta-akis { display: flex; flex-direction: column; gap: 12px; }
 .zeta-balon { display: flex; gap: 8px; align-items: flex-start; }
