@@ -14,7 +14,10 @@ export interface Uye {
   gecmis?: { sezon: string; birim: string; rol: string }[]
   /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
   sezonRozetler?: Record<string, string[]>
+  /** Mezun / eski üye hesabı: yalnızca arşiv, sezonlar, ekip ve kendi profilini görür */
+  mezun?: boolean
 }
+export const mezunMu = (u?: Pick<Uye, 'mezun' | 'etiketler'> | null): boolean => Boolean(u && (u.mezun || u.etiketler?.includes('Mezun')))
 export interface Gorev {
   id: string; baslik: string; aciklama?: string; atayan: string; atanan: string; son: string; durum: 'bekliyor' | 'bitti'; bitis?: string
   /** Ortak görevlerde aynı gruba ait satırları bağlar */
@@ -361,7 +364,7 @@ export function malzemeOrnek(): Malzeme[] {
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
-  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string }[]; ttr?: TTRBolum[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
   /** Birimlerin çalışma alanları (kaptan düzenler) */

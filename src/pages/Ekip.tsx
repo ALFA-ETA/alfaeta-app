@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, birim, KADRO_ROL, type BirimId, type Uye } from '../data/demo'
+import { aktifSezon, birim, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, DepoImg, DURUM, I, Pencere, Rozet, Ust } from '../ui'
 import { rolAdi } from '../Shell'
@@ -12,8 +12,9 @@ export default function Ekip() {
   const { veri, t } = s
   const [ara, setAra] = useState('')
   const [sec, setSec] = useState<Uye | null>(null)
+  const aktifUyeler = veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u))
   const uygun = (u: Uye) => !ara || (u.ad + u.etiketler.join(' ')).toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr'))
-  const ana = veri.uyeler.find((u) => u.rol === 'ana')!
+  const ana = aktifUyeler.find((u) => u.rol === 'ana') ?? veri.uyeler.find((u) => u.rol === 'ana')!
   const birimler: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
   const kart = (u: Uye) => (
     <button key={u.id} className="agac-kart" style={{ ['--c' as string]: birim(u.birim).renk }} onClick={() => setSec(u)}>
@@ -24,7 +25,7 @@ export default function Ekip() {
   )
   return (
     <>
-      <Ust baslik={t('Ekip')} alt={`${veri.uyeler.length} üye · ${aktifSezon(veri).ad}`}>
+      <Ust baslik={t('Ekip')} alt={`${aktifUyeler.length} üye · ${aktifSezon(veri).ad}`}>
         <div className="sag" style={{ display: 'flex', gap: 10 }}>
           <div className="yazma" style={{ padding: '3px 10px', width: 200 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="İsim ya da alan ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
         </div>
@@ -41,11 +42,11 @@ export default function Ekip() {
         <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
           {birimler.map((b) => {
-            const l = veri.uyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0) || x.ad.localeCompare(y.ad, 'tr'))
+            const l = aktifUyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0) || x.ad.localeCompare(y.ad, 'tr'))
             return (
               <div key={b}>
                 <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
-                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {veri.uyeler.filter((u) => u.birim === b).length}</Rozet></div>
+                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {aktifUyeler.filter((u) => u.birim === b).length}</Rozet></div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${birim(b).renk} 6%, var(--panel2))` }}>
                   {l.map(kart)}
                   {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10 }}>Sonuç yok</div>}
