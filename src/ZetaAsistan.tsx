@@ -139,8 +139,8 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       <aside className={`zeta-cekmece ${surukle ? 'surukleniyor' : ''}`} style={{ width: genislik }} aria-label="ZETA AI Asistanı">
       <header className="zeta-ust">
         <span className="av bot-av" style={{ width: 24, height: 24 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
-        <b style={{ fontSize: 13.5 }}>Yeni ZETA sohbeti</b>
-        <span className="bot-rozet" style={{ marginLeft: 0 }}><I n="check" s={9} /> BOT</span>
+        <b style={{ fontSize: 13.5 }}>ZETA</b>
+        <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
         <span style={{ flex: 1 }} />
         {mesajlar.length > 0 && (
           <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Yeni sohbet" aria-label="Yeni sohbet" onClick={yeniSohbet}>

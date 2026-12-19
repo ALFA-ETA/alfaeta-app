@@ -255,7 +255,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                     {birlesik ? <div className="mesaj-devam-bos"><span>{m.zaman.slice(11, 16)}</span></div> : botMu ? <button type="button" onClick={() => setZetaAcik(true)} aria-label="ZETA profilini aç"><BotAv /></button> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       {!birlesik && (botMu
-                        ? <div><button type="button" className="mesaj-yazar" style={{ color: '#E0313B' }} onClick={() => setZetaAcik(true)}>ZETA</button><span className="bot-rozet"><I n="check" s={10} /> BOT</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
+                        ? <div><button type="button" className="mesaj-yazar" style={{ color: '#E0313B' }} onClick={() => setZetaAcik(true)}>ZETA</button><span className="bot-rozet">AI</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
                         : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
                       {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
@@ -355,14 +355,10 @@ function ZetaKarti({ kapat }: { kapat: () => void }) {
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 2px' }}>
             <h2 style={{ margin: 0 }}>ZETA</h2>
-            <span className="bot-rozet" style={{ marginLeft: 0 }}><I n="check" s={10} /> BOT</span>
+            <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
           </div>
-          <div className="etk" style={{ fontSize: 13 }}>Alfa Eta Elektrikli Araç Takımı AI Asistanı</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0 12px' }}>
-            <Rozet c="#E0313B"><I n="sparkles" s={11} /> Yapay Zeka Asistanı</Rozet>
-            <Rozet c="#7C5CE0">GTÜ Alfa Eta</Rozet>
-          </div>
-          <div style={{ marginBottom: 12, fontSize: 13.5, lineHeight: 1.5 }}>
+          <div className="etk" style={{ fontSize: 13, marginBottom: 12 }}>Alfa Eta Elektrikli Araç Takımı AI Asistanı</div>
+          <div style={{ marginBottom: 14, fontSize: 13.5, lineHeight: 1.5 }}>
             Gebze Teknik Üniversitesi Alfa Eta Elektrikli Araç Takımı'nın yapay zeka asistanı. Yeni üyeleri karşılar, hatırlatmalar ve takım içi otomasyonlarda ekibe destek olur.
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
