@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
-import { Av, BirimRozet, birimSecenek, DURUM, I, KidemRozet, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, DURUM, I, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
@@ -89,7 +89,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}</div>
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
         <div className="etiket-satir" style={{ margin: '10px 0' }}>
-          {u.birim !== 'genel' && <BirimRozet b={u.birim} />}<KidemRozet u={u} />{u.etiketler.map((e) => <Rozet key={e} c="#6B7280">{e}</Rozet>)}
+          {u.birim !== 'genel' && <BirimRozet b={u.birim} />}{u.etiketler.map((e) => <Rozet key={e} c="#6B7280">{e}</Rozet>)}
         </div>
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>
