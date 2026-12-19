@@ -134,7 +134,7 @@ function RenkKadrani() {
     const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
     ayarla({ ton: hslHex(px * 359.9, Math.max(sa, 70), 72 - py * 40) })
   }
-  const temalar: [Ayarlar['tema'], string, string][] = [['sistem', 'sparkles', t('Sistem')], ['acik', 'sun', t('Açık')], ['koyu', 'moon', t('Koyu')]]
+  const temalar: [Ayarlar['tema'], string, string][] = [['sistem', 'monitor', t('Sistem')], ['acik', 'sun', t('Açık')], ['koyu', 'moon', t('Koyu')]]
   return (
     <div className="kadran">
       <div ref={pad} className="kadran-pad" onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); sec(e) }} onPointerMove={(e) => { if (e.buttons) sec(e) }}>
@@ -165,7 +165,7 @@ function Bildirim() {
   return (
     <>
       <h2>{t('Bildirimler')}</h2>
-      <div className="etk" style={{ marginBottom: 12 }}>Bildirimler Mac'in bildirim merkezine düşer.</div>
+      <div className="etk" style={{ marginBottom: 12 }}>Bildirimler sistem bildirim merkezine düşer.</div>
       {l.map(([k, a, alt]) => <div key={k} className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{a}</b><div className="etk">{alt}</div></div><Anahtar acik={b[k]} degis={(v) => ayarla({ bildirim: { ...b, [k]: v } })} /></div>)}
     </>
   )
@@ -283,7 +283,7 @@ function Hesap() {
       </div>
 
       {!ONLINE && <div className="blok" style={{ marginTop: 26, background: 'color-mix(in srgb, #E5A11B 9%, var(--panel))' }}>
-        <h3><I n="sparkles" s={15} c="#E5A11B" /> Demo araçları</h3>
+        <h3><I n="wrench" s={15} c="#E5A11B" /> Demo araçları</h3>
         <div className="etk" style={{ marginBottom: 10 }}>Farklı kişilerin gözünden bakmak için hızlıca geç.</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
           {kisiler.map((x) => (

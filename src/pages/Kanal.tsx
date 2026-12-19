@@ -364,7 +364,7 @@ function ZetaKarti({ kapat }: { kapat: () => void }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
             <i style={{ width: 9, height: 9, borderRadius: 9, background: '#2E9E5B' }} />Çevrimiçi<span className="etk">· 7/24 atölyede</span>
             <button type="button" className="btn kucuk" style={{ marginLeft: 'auto' }} onClick={() => { kapat(); s.katmanAc('zeta') }}>
-              <I n="sparkles" s={13} /> ZETA'ya sor
+              <I n="message-square" s={13} /> ZETA'ya sor
             </button>
           </div>
         </div>
@@ -424,8 +424,8 @@ function DogumKarti({ id, tepki, kisiTik }: { id: string; tepki: number; kisiTik
           <div className="dogum-baslik">İyi ki doğdun, {ilk}! 🎉</div>
           <div className="etk">{alt}</div>
         </div>
-        <button className={`btn ${kutladim ? '' : 'ince'}`} onClick={() => { setKutladim(!kutladim); if (!kutladim) s.tost(`${ilk}'ın doğum gününü kutladın 🎂`) }}>
-          🎉 Kutla <span style={{ opacity: 0.75 }}>{tepki + (kutladim ? 1 : 0)}</span>
+        <button className={`btn ${kutladim ? '' : 'ince'}`} onClick={() => { setKutladim(!kutladim); if (!kutladim) s.tost(`${ilk} için doğum günü kutlaması gönderildi`) }}>
+          <I n="party-popper" s={14} /> Kutla <span style={{ opacity: 0.75 }}>{tepki + (kutladim ? 1 : 0)}</span>
         </button>
       </div>
     </div>
@@ -470,7 +470,7 @@ function KanalAraclari({ kanalId, kanalAd, mesajlar, uyeAcik, uyeDegis }: { kana
         {m.yazar === 'alfaeta' || m.hosGeldin ? <BotAv /> : <Av u={u} s={30} />}
         <div style={{ minWidth: 0, flex: 1 }}>
           <div><b style={{ color: m.yazar === 'alfaeta' || m.hosGeldin ? '#E0313B' : yazarRenk(u), fontSize: 13 }}>{m.yazar === 'alfaeta' || m.hosGeldin ? 'ZETA' : u?.ad}</b><span className="etk" style={{ marginLeft: 6, fontSize: 11.5 }}>{m.zaman.slice(8, 10)}.{m.zaman.slice(5, 7)} {m.zaman.slice(11, 16)}</span></div>
-          <div className="arac-metin">{vurgula(m.metin || (m.ek ? `📎 ${m.ek.ad}` : ''))}</div>
+          <div className="arac-metin">{m.metin ? vurgula(m.metin) : m.ek ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><I n="paperclip" s={12} /> {m.ek.ad}</span> : ''}</div>
         </div>
         {sag}
       </div>

@@ -74,27 +74,29 @@ async function tumunuOku(tablo: string, sirali: boolean) {
 
 /** Sunucudaki tüm (görmeye yetkili olunan) veriyi DemoVeri biçiminde okur */
 export async function veriYukle(): Promise<DemoVeri> {
-  bilinen.clear()
+  const yeniBilinen = new Set<string>()
   const v: Nesne = { yoklama: {}, yoklamaDetay: {} }
   await Promise.all([
     ...LISTELER.map(async (l) => {
       const satir = await tumunuOku(l.tablo, l.dizi === 'sira')
-      satir.forEach((r) => bilinen.add(im(l.tablo, r.id)))
+      satir.forEach((r) => yeniBilinen.add(im(l.tablo, r.id)))
       const liste = satir.map((r) => (l.tablo === 'galeri' && !r.veri.tarih && r.olusturma ? { ...r.veri, tarih: r.olusturma } : r.veri))
       if (l.dizi === 'basa') liste.reverse()
       v[l.anahtar] = liste.length || !ISTEGE_BAGLI.has(l.anahtar) ? liste : undefined
     }),
     (async () => {
       const satir = await tumunuOku('tekil', false)
-      satir.forEach((r) => { bilinen.add(im('tekil', r.id)); v[r.id] = r.veri })
+      satir.forEach((r) => { yeniBilinen.add(im('tekil', r.id)); v[r.id] = r.veri })
     })(),
     (async () => {
       const satir = await tumunuOku('yoklamalar', false)
       const y: Record<string, string[]> = {}, d: Record<string, unknown> = {}
-      satir.forEach((r) => { bilinen.add(im('yoklamalar', r.id)); y[r.id] = (r.veri.liste as string[]) ?? []; if (r.veri.detay) d[r.id] = r.veri.detay })
+      satir.forEach((r) => { yeniBilinen.add(im('yoklamalar', r.id)); y[r.id] = (r.veri.liste as string[]) ?? []; if (r.veri.detay) d[r.id] = r.veri.detay })
       v.yoklama = y; v.yoklamaDetay = d
     })(),
   ])
+  bilinen.clear()
+  yeniBilinen.forEach((k) => bilinen.add(k))
   if (v.kurallarOkuyan === undefined) v.kurallarOkuyan = []
   return v as unknown as DemoVeri
 }
@@ -121,7 +123,7 @@ class AgHatasi extends Error {}
 function agMi(e: { message?: string; code?: string; status?: number } | null | undefined) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
   const m = e?.message ?? ''
-  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|abort/i.test(m) || (e?.status ?? 0) >= 500
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|abort|jwt expired/i.test(m) || (e?.status ?? 0) >= 500 || e?.status === 401
 }
 async function calistir(is: Is) {
   if (is.t === 'ekle') {

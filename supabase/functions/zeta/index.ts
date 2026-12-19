@@ -16,7 +16,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-alfaeta-surum',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -274,7 +274,7 @@ async function aiCagir(url: string, key: string, model: string, messages: { role
   const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, temperature: 0.25, max_tokens: 900, messages }),
+    body: JSON.stringify({ model, temperature: 0.25, max_tokens: 2500, messages }),
   })
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
@@ -296,7 +296,8 @@ Deno.serve(async (req) => {
 
   const sbUrl = Deno.env.get('SUPABASE_URL')!
   const sbAnon = Deno.env.get('SUPABASE_ANON_KEY')!
-  const sb = createClient(sbUrl, sbAnon, { global: { headers: { Authorization: authHeader } } })
+  const surumHeader = req.headers.get('x-alfaeta-surum') || '99.0.0'
+  const sb = createClient(sbUrl, sbAnon, { global: { headers: { Authorization: authHeader, 'x-alfaeta-surum': surumHeader } } })
 
   const { data: userData, error: userErr } = await sb.auth.getUser()
   if (userErr || !userData.user) return json({ hata: 'Geçersiz oturum' }, 401)
@@ -344,7 +345,8 @@ Deno.serve(async (req) => {
     const ekipReadme = await ghOku(ELEKTRONIK_REPO, 'ekip/README.md', ghToken)
     const sezonYaml = (await ghOku(ELEKTRONIK_REPO, aktifSezonDosyasi(ekipReadme), ghToken)) ?? ''
     const kadro = elektronikKadroCoz(sezonYaml, uye.ad ?? '')
-    const izin = dosyaIzniKontrol(dosya, kadro.bolumler, kaptanMi || kadro.ekipKaptani, kadro.tumBolumler)
+    // Kaptan yetkisi yalnızca RLS korumalı uye.rol üzerinden verilir (değiştirilebilir ad ile aşılmasın)
+    const izin = dosyaIzniKontrol(dosya, kadro.bolumler, kaptanMi, kadro.tumBolumler)
     if (!izin.ok) return json({ hata: izin.hata }, 403)
 
     const pr = await korumaliPrAc(ghToken, uye.ad ?? 'Üye', dosya, baslik, ozet, icerik)
@@ -356,6 +358,16 @@ Deno.serve(async (req) => {
   if (!soru) return json({ hata: 'Soru boş olamaz' }, 400)
   if (soru.length > 1000) return json({ hata: 'Soru en fazla 1000 karakter olabilir' }, 400)
 
+  const mod = body.mod === 'malzeme' ? 'malzeme' : body.mod === 'proje' ? 'proje' : 'genel'
+  const bugun = bugunTr()
+
+  if (mod === 'proje') {
+    if (!elektronikYetki) return json({ hata: 'Proje (GitHub) modu yalnızca Elektronik birimi ve kaptanlar için açıktır.' }, 403)
+    if (!Deno.env.get('ZETA_GITHUB_TOKEN')?.trim()) {
+      return json({ hata: 'Proje modu için Supabase Secrets içinde ZETA_GITHUB_TOKEN tanımlanmalıdır.', yapilandirilmadi: true }, 503)
+    }
+  }
+
   const hiz = hizKontrol(uid)
   if (!hiz.ok) {
     return json({ hata: `Çok hızlı soru gönderdin. ${hiz.bekleSn} saniye sonra tekrar deneyebilirsin.` }, 429)
@@ -366,14 +378,9 @@ Deno.serve(async (req) => {
     return json({ hata: `Günlük ZETA soru limitine (${GUNLUK_LIMIT}) ulaştın. Yarın tekrar sorabilirsin.`, kalan: 0 }, 429)
   }
 
-  const mod = body.mod === 'malzeme' ? 'malzeme' : body.mod === 'proje' ? 'proje' : 'genel'
-  const bugun = bugunTr()
-
   // Elektronik Proje (GitHub) modu: ALFA-ETA/alfaeta-elektronik canlı okuma + korumalı PR önerisi
   if (mod === 'proje') {
-    if (!elektronikYetki) return json({ hata: 'Proje (GitHub) modu yalnızca Elektronik birimi ve kaptanlar için açıktır.' }, 403)
-    const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim()
-    if (!ghToken) return json({ hata: 'Proje modu için Supabase Secrets içinde ZETA_GITHUB_TOKEN tanımlanmalıdır.', yapilandirilmadi: true }, 503)
+    const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')!.trim()
 
     const [agents, ekipReadme, kurallar, hatlar, testRes, raporRes, ttrRes, malzemeRes] = await Promise.all([
       ghOku(ELEKTRONIK_REPO, 'AGENTS.md', ghToken),
@@ -388,7 +395,7 @@ Deno.serve(async (req) => {
     const sezonYol = aktifSezonDosyasi(ekipReadme)
     const sezonYaml = (await ghOku(ELEKTRONIK_REPO, sezonYol, ghToken)) ?? ''
     const kadro = elektronikKadroCoz(sezonYaml, uye.ad ?? '')
-    const tamKaptan = kaptanMi || kadro.ekipKaptani
+    const tamKaptan = kaptanMi
 
     // Kendi bölümü + soruda adı geçen diğer bölümlerin DURUM.md dosyalarını çek
     const qNorm = normTr(soru)
@@ -410,7 +417,7 @@ Deno.serve(async (req) => {
 
     const ekBlok = (body.ekler ?? []).slice(0, 3)
       .filter((e) => e?.ad && e?.icerik)
-      .map((e) => `=== KULLANICININ EKLEDİĞİ DOSYA: ${e.ad}${e.etiket ? ` [${e.etiket}]` : ''} ===\n${String(e.icerik).slice(0, 10000)}`)
+      .map((e) => `=== EKLENEN DOSYA: ${e.ad}${e.etiket ? ` [${e.etiket}]` : ''} ===\n${String(e.icerik).slice(0, 10000)}`)
 
     const baglam = [
       `BUGÜN: ${bugun} | ÜYE: ${uye.ad ?? 'Üye'} | YETKİLİ BÖLÜMLER: ${tamKaptan ? 'TÜM BÖLÜMLER (Kaptan)' : (kadro.bolumler.join(', ') || 'Atanmamış')}`,
@@ -419,7 +426,6 @@ Deno.serve(async (req) => {
       hatlar ? `=== ortak/haberlesme/hatlar.yaml ===\n${hatlar.slice(0, 2800)}` : '',
       kurallar ? `=== kurallar/2026/elektrik-kurallari.md (özet) ===\n${kurallar.slice(0, 3200)}` : '',
       ...durumlar,
-      ...ekBlok,
       appTestler.length ? '=== UYGULAMA: TEST VE ARIZA GÜNLÜĞÜ ===\n' + appTestler.map((t) => `- [${t.tur}/${t.sonuc}] ${t.tarih} ${t.baslik} (${t.birim}/${t.altSistem}): ${t.amac ?? ''}${t.sorun ? ` | Sorun: ${t.sorun}` : ''}${t.cozum ? ` | Çözüm: ${t.cozum}` : ''}`).join('\n') : '',
       appRaporlar.length ? '=== UYGULAMA: SON HAFTALIK RAPORLAR ===\n' + appRaporlar.map((r) => `- ${r.tarih}: ${String(r.metin ?? '').slice(0, 200)}`).join('\n') : '',
       appTtr.length ? '=== UYGULAMA: DEVAM EDEN TTR BÖLÜMLERİ ===\n' + appTtr.map((b) => `- ${b.ad} (${b.birim}) | ${b.durum} | Son: ${b.son ?? '—'}`).join('\n') : '',
@@ -432,10 +438,11 @@ Deno.serve(async (req) => {
       role: m.rol === 'assistant' ? 'assistant' : 'user',
       content: String(m.metin ?? '').slice(0, 1200),
     }))
+    const kullaniciIcerik = ekBlok.length ? `${soru}\n\n${ekBlok.join('\n\n')}` : soru
     const messages = [
       { role: 'system', content: `${PROJE_TALIMATI}\n\n--- CANLI REPO BAĞLAMI (${ELEKTRONIK_REPO}) ---\n${baglam}` },
       ...gecmis,
-      { role: 'user', content: soru },
+      { role: 'user', content: kullaniciIcerik },
     ]
     try {
       let sonuc = await aiCagir(baseUrl, apiKey, model, messages)
@@ -516,12 +523,11 @@ Deno.serve(async (req) => {
       ).join('\n'))
     }
     if (ghOzet) bolumler.push(ghOzet)
-    const yanEkler = (body.ekler ?? []).slice(0, 3)
-      .filter((e) => e?.ad && e?.icerik)
-      .map((e) => `=== KULLANICININ EKLEDİĞİ DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 10000)}`)
-    if (yanEkler.length) bolumler.push(...yanEkler)
   }
 
+  const yanEkler = (body.ekler ?? []).slice(0, 3)
+    .filter((e) => e?.ad && e?.icerik)
+    .map((e) => `=== EKLENEN DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 10000)}`)
   const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
   const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash'
   const gecmis = (body.gecmis ?? []).slice(-6).map((m) => ({
@@ -531,7 +537,7 @@ Deno.serve(async (req) => {
   const messages = [
     { role: 'system', content: `${SISTEM_TALIMATI}\n\n--- GÜNCEL TAKIM VERİLERİ ---\n${bolumler.join('\n\n')}` },
     ...gecmis,
-    { role: 'user', content: soru },
+    { role: 'user', content: yanEkler.length ? `${soru}\n\n${yanEkler.join('\n\n')}` : soru },
   ]
 
   try {
