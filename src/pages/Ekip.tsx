@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, birim, type BirimId, type Uye } from '../data/demo'
+import { aktifSezon, birim, KADRO_ROL, type BirimId, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, DepoImg, DURUM, I, Pencere, Rozet, Ust } from '../ui'
 import { rolAdi } from '../Shell'
@@ -90,14 +90,22 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           {u.uygulama && u.durum === 'on' && <span className="etk">· {u.uygulama} kullanıyor</span>}
         </div>
         <RozetBolum v={veri} u={u} />
-        {u.gecmis && u.gecmis.length > 0 && (
-          <>
-            <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
-            {[{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...u.gecmis].map((g, i) => (
-              <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
-            ))}
-          </>
-        )}
+        {(() => {
+          const arsivGecmis = veri.sezonlar
+            .filter((z) => !z.aktif)
+            .flatMap((z) => (z.kadro ?? []).filter((k) => k.uye === u.id).map((k) => ({ sezon: z.ad, birim: birim(k.birim).kisa, rol: k.gorev ? `${KADRO_ROL[k.rol]} · ${k.gorev}` : KADRO_ROL[k.rol] })))
+          const ekGecmis = (u.gecmis ?? []).filter((g) => !arsivGecmis.some((a) => a.sezon === g.sezon))
+          const tumGecmis = [...arsivGecmis, ...ekGecmis]
+          if (!tumGecmis.length) return null
+          return (
+            <>
+              <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
+              {[{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...tumGecmis].map((g, i) => (
+                <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
+              ))}
+            </>
+          )
+        })()}
         {u.id === s.ben?.id && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => { kapat(); s.katmanAc('ayarlar') }}><I n="pencil" s={13} /> Profili düzenle</button>}
         </div>
       </Pencere>
