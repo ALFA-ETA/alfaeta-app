@@ -516,6 +516,10 @@ Deno.serve(async (req) => {
       ).join('\n'))
     }
     if (ghOzet) bolumler.push(ghOzet)
+    const yanEkler = (body.ekler ?? []).slice(0, 3)
+      .filter((e) => e?.ad && e?.icerik)
+      .map((e) => `=== KULLANICININ EKLEDİĞİ DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 10000)}`)
+    if (yanEkler.length) bolumler.push(...yanEkler)
   }
 
   const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'

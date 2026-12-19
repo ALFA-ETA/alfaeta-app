@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -115,7 +115,9 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
   const tr = useTarih()
   const b = bugunStr()
   const calismalar = veri.etkinlikler.filter((e) => e.tarih <= b && e.tarih >= gun(-14) && !e.toplanti && !e.etkinlik && (e.birim === 'genel' || e.birim === ben!.birim)).sort((a, c) => c.tarih.localeCompare(a.tarih))
+  const alanlar = ben!.birim === 'genel' ? [] : ((veri.alanlar ?? ALT_SISTEMLER)[ben!.birim] ?? [])
   const [calisma, setCalisma] = useState(calismalar[0]?.id ?? '')
+  const [alan, setAlan] = useState(() => ben!.etiketler.find((x) => alanlar.includes(x)) ?? '')
   const [metin, setMetin] = useState('')
   const [ekler, setEkler] = useState<Ek[]>([])
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -128,19 +130,34 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     s.guncelle((v) => ({
       ...v,
       raporlar: [{ id, uye: ben!.id, tarih: b, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id })), ...v.dosyalar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)
-    s.tost(ekler.length ? `Rapor gönderildi, ${ekler.length} dosya Dosya Arşivi'ne eklendi` : 'Rapor gönderildi')
+    s.tost(ekler.length ? `Rapor gönderildi, ${ekler.length} dosya Dosya Arşivi'ne${alan ? ` (${alan})` : ''} eklendi` : 'Rapor gönderildi')
     void e
     kapat?.()
   }
   return (
     <div className="blok" data-tur="rapor">
       <h3>{t('Haftalık rapor')}</h3>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-        <Secici<string> genislik="100%" deger={calisma} degis={setCalisma} secenekler={[...calismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1.4, minWidth: 180 }}>
+          <Secici<string> genislik="100%" deger={calisma} degis={setCalisma} secenekler={[...calismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
+        </div>
+        {alanlar.length > 0 && (
+          <div style={{ flex: 1, minWidth: 150 }}>
+            <Secici<string>
+              genislik="100%"
+              deger={alan}
+              degis={setAlan}
+              secenekler={[
+                { id: '', ad: 'Alt sistem seç…', alt: 'Genel birim klasörü' },
+                ...alanlar.map((a) => ({ id: a, ad: a, alt: `${birim(ben!.birim).kisa} › ${a}`, ikon: <I n="folder" s={13} /> })),
+              ]}
+            />
+          </div>
+        )}
       </div>
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
       {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}

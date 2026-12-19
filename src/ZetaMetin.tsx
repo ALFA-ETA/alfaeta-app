@@ -218,3 +218,41 @@ export function otoBoyut(el: HTMLTextAreaElement | null) {
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, 160)}px`
 }
+
+/** PDF, KiCad, kod veya metin dosyalarının içeriğini ZETA'nın okuyabilmesi için tarayıcıda çıkarır */
+export async function dosyaMetinCikar(file: File): Promise<string> {
+  const ad = file.name.toLowerCase()
+  if (ad.endsWith('.pdf')) {
+    try {
+      const [pdfjsLib, workerMod] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+      ])
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default
+      const buf = await file.arrayBuffer()
+      const task = pdfjsLib.getDocument({ data: new Uint8Array(buf) })
+      const doc = await task.promise
+      const sayfalar: string[] = []
+      const maks = Math.min(doc.numPages, 12)
+      for (let i = 1; i <= maks; i++) {
+        const page = await doc.getPage(i)
+        const tc = await page.getTextContent()
+        const metin = tc.items.map((it) => ('str' in it ? it.str : '')).join(' ').replace(/\s+/g, ' ').trim()
+        if (metin) sayfalar.push(`[Sayfa ${i}] ${metin}`)
+      }
+      void task.destroy()
+      return sayfalar.join('\n').slice(0, 12000) || `(PDF metin katmanı boş: ${file.name})`
+    } catch {
+      return `(PDF okunamadı: ${file.name})`
+    }
+  }
+  if (/\.(kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log)$/i.test(ad) && file.size <= 3_000_000) {
+    try {
+      const txt = await file.text()
+      return txt.slice(0, 12000)
+    } catch {
+      return `(Dosya okunamadı: ${file.name})`
+    }
+  }
+  return `(İkili/görsel dosya: ${file.name}, ${Math.round(file.size / 1024)} KB)`
+}
