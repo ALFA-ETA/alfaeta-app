@@ -99,7 +99,7 @@ export function MesajMenu({ m, x, y, kapat, secici, duzenle }: { m: Mesaj; x: nu
 export function SeciciKatman({ x, y, kapat, sec, emojiler }: { x: number; y: number; kapat: () => void; sec: (e: string) => void; emojiler: TakimEmoji[] }) {
   const W = 360, H = 420
   const left = Math.max(8, Math.min(x - W, innerWidth - W - 8))
-  const top = y + H + 8 > innerHeight ? Math.max(8, y - H - 44) : y + 4
+  const top = y + H + 12 > innerHeight ? Math.max(8, y - H - 10) : y + 6
   return <EmojiSecici emojiler={emojiler} kapat={kapat} sec={(e) => { sec(e); kapat() }} stil={{ position: 'fixed', left, top, zIndex: 150 }} />
 }
 

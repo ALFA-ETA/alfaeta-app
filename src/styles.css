@@ -260,7 +260,7 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .radyo.secili::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ton); }
 [data-ipucu] { position: relative; }
 [data-ipucu]:hover::after { content: attr(data-ipucu); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: #111214; color: #f2f3f5; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 95; pointer-events: none; animation: yuksel .1s; }
-.ben [data-ipucu]:hover::after { top: auto; bottom: calc(100% + 8px); } /* en alttaki düğmelerde ipucu yukarıda açılır */
+.ben [data-ipucu]:hover::after, .yazma [data-ipucu]:hover::after { top: auto; bottom: calc(100% + 8px); } /* en alttaki düğmelerde ipucu yukarıda açılır */
 .mesaj.parla { animation: parla 1.6s ease-out; }
 @keyframes parla { 0%, 30% { background-color: color-mix(in srgb, var(--ton) 16%, transparent); } 100% { background-color: transparent; } }
 .arac-mark { background: color-mix(in srgb, #E5A11B 40%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }

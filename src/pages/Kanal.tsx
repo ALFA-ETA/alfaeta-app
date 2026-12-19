@@ -303,7 +303,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
               {kayit ? <SesKayit iptal={() => setKayit(false)} bitti={(sure, sesVeri, sesDalga) => { ekle({ ses: sure, sesVeri, sesDalga }); setKayit(false) }} /> : <>
                 <ArtiMenu kanalId={kanalId} metin={metin} setMetin={setMetin} setEk={setEk} sesBasla={() => setKayit(true)} />
                 <EtiketGirdi deger={metin} degis={setMetin} gonder={gonder} uyeler={uyeler} emojiler={emojiler} girdiRef={girdi} yer={`#${k.ad} kanalına yaz · @ ile etiketle`} />
-                <button className="ikon-btn" data-ipucu="Emoji" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSecici({ id: 'yaz', x: r.right, y: r.top - 430 }) }}><I n="smile-plus" s={18} /></button>
+                <button className="ikon-btn" data-ipucu="Emoji" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSecici({ id: 'yaz', x: r.right, y: r.top }) }}><I n="smile-plus" s={18} /></button>
                 <button className="ikon-btn" data-ipucu="Gönder" onClick={gonder} style={{ color: metin.trim() || ek ? 'var(--ton-yazi)' : undefined }}><I n="send" s={17} /></button>
               </>}
             </div>}
