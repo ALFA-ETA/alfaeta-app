@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, birim, bugunStr, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { useS } from '../store'
-import { Av, ekleriYukle, EkKart, I, Secici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
+import { Av, ekleriYukle, EkKart, I, Pencere, Secici, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
@@ -153,7 +153,10 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
 }
 
 function PitDuvari() {
-  const { veri, ana, katmanAc } = useS()
+  const s = useS()
+  const { veri, ana, katmanAc } = s
+  const [yarisAcik, setYarisAcik] = useState(false)
+  const [yarisTarih, setYarisTarih] = useState('')
   const kalan = (t: string) => Math.ceil((new Date(t + 'T00:00').getTime() - new Date(bugunStr() + 'T00:00').getTime()) / 864e5)
   const sezon = aktifSezon(veri)
   const teslimler = [...sezonTeslimleri(sezon)].sort((x, y) => x.tarih.localeCompare(y.tarih))
@@ -161,10 +164,27 @@ function PitDuvari() {
   const yaris = yarisT ? Math.max(0, kalan(yarisT.tarih)) : 0
   const sonraki = teslimler.filter((x) => kalan(x.tarih) >= 0).slice(0, 4)
   const ay = yarisT ? new Date(yarisT.tarih + 'T00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : ''
+  const ac = () => { setYarisTarih(yarisT?.tarih ?? bugunStr()); setYarisAcik(true) }
+  const kaydet = () => {
+    if (!yarisTarih) return
+    const liste = sezonTeslimleri(sezon).map((x) => ({ ...x }))
+    const mevcut = liste.find((x) => x.yaris)
+    const yeniListe = (mevcut
+      ? liste.map((x) => (x.yaris ? { ...x, tarih: yarisTarih } : x))
+      : [...liste, { id: 'yaris', ad: 'Yarış haftası', tarih: yarisTarih, renk: '#2E9E5B', yaris: true }]
+    ).sort((a, b) => a.tarih.localeCompare(b.tarih))
+    s.guncelle((v) => ({ ...v, sezonlar: aktifSezonGuncelle(v.sezonlar, (x) => ({ ...x, teslimler: yeniListe })) }))
+    s.kaydet('sezon', `Yarış haftası tarihini güncelledi: ${yarisTarih}`)
+    s.tost('Yarış haftası tarihi güncellendi')
+    setYarisAcik(false)
+  }
   return (
     <div className="pit">
       <div className="blok pit-yaris">
-        <div className="pit-etiket"><I n="flag" s={15} /> Yarış haftasına</div>
+        <div className="pit-etiket">
+          <I n="flag" s={15} /> Yarış haftasına
+          {ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Yarış tarihini düzenle" aria-label="Yarış tarihini düzenle" onClick={ac}><I n="pencil" s={13} /></button>}
+        </div>
         <div><span className="pit-sayi">{yaris}</span> <span style={{ fontWeight: 650 }}>gün</span></div>
         <div className="etk" style={{ fontSize: 12 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
       </div>
@@ -173,6 +193,21 @@ function PitDuvari() {
         <div>{sonraki.map((x) => <div key={x.id} className="teslim"><i style={{ background: x.renk }} />{x.ad}<b>{kalan(x.tarih)} gün</b></div>)}</div>
         <div className="etk" style={{ fontSize: 11.5 }}>{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>
       </div>
+      {yarisAcik && (
+        <Pencere kapat={() => setYarisAcik(false)} genislik={380}>
+          <h2>Yarış haftası tarihi</h2>
+          <div className="etk" style={{ margin: '4px 0 14px' }}>Seçtiğin tarihe göre kalan gün sayısı otomatik hesaplanır.</div>
+          <div className="form-satir">
+            <label>Tarih</label>
+            <TarihSecici deger={yarisTarih} degis={setYarisTarih} genislik="100%" />
+          </div>
+          {yarisTarih && <div className="etk" style={{ fontSize: 13, marginBottom: 14 }}>Kalan süre: <b>{Math.max(0, kalan(yarisTarih))} gün</b></div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn ince" onClick={() => setYarisAcik(false)}>Vazgeç</button>
+            <button className="btn" onClick={kaydet}><I n="check" s={14} /> Kaydet</button>
+          </div>
+        </Pencere>
+      )}
     </div>
   )
 }
