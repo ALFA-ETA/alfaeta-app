@@ -41,7 +41,7 @@ export default function Ekip() {
         <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
           {birimler.map((b) => {
-            const l = veri.uyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0))
+            const l = veri.uyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0) || x.ad.localeCompare(y.ad, 'tr'))
             return (
               <div key={b}>
                 <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
