@@ -1611,6 +1611,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 /* ZETA AI — Notion tarzı yüzen buton ve sağdan kayan çekmece */
 .zeta-fab { position: fixed; right: 22px; bottom: 22px; z-index: 65; width: 46px; height: 46px; border-radius: 50%; padding: 0; border: 1.5px solid var(--cizgi); background: #141418; box-shadow: 0 8px 24px rgba(0,0,0,.22); display: grid; place-items: center; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .zeta-fab:hover { transform: translateY(-2px) scale(1.05); border-color: #E0313B; box-shadow: 0 12px 28px rgba(224,49,59,.28); }
+.zeta-fab[data-ipucu]:hover::after { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; transform: none; }
 .zeta-fab img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .zeta-cekmece { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); z-index: 120; background: var(--panel); border-left: 1px solid var(--cizgi); box-shadow: -14px 0 42px rgba(0,0,0,.22); display: flex; flex-direction: column; animation: zeta-kay .18s cubic-bezier(.2,.8,.2,1); }
 @keyframes zeta-kay { from { transform: translateX(100%); } to { transform: translateX(0); } }
