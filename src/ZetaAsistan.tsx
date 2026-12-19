@@ -4,6 +4,7 @@ import { useS } from './store'
 import { I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod } from './zeta'
 import { dosyaMetinCikar, otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
+import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme' },
@@ -18,13 +19,11 @@ const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
 const VARSAYILAN_GENISLIK = 400
 const MIN_GENISLIK = 310
 
-interface YanSohbet { id: string; baslik: string; tarih: string; mesajlar: ZetaMesaj[] }
-
-function sohbetleriOku(anahtar: string): YanSohbet[] {
+function sohbetleriOku(anahtar: string): ZetaSohbetKayit[] {
   try {
     const ham = localStorage.getItem(anahtar)
     if (!ham) return []
-    const d = JSON.parse(ham) as YanSohbet[]
+    const d = JSON.parse(ham) as ZetaSohbetKayit[]
     return Array.isArray(d) ? d : []
   } catch { return [] }
 }
@@ -47,7 +46,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const kayitli = Number(localStorage.getItem(GENISLIK_ANAHTAR))
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
   })
-  const [sohbetler, setSohbetler] = useState<YanSohbet[]>(() => sohbetleriOku(oturumAnahtar))
+  const [sohbetler, setSohbetler] = useState<ZetaSohbetKayit[]>(() => sohbetleriOku(oturumAnahtar))
   const [aktifId, setAktifId] = useState<string | null>(() => sohbetleriOku(oturumAnahtar)[0]?.id ?? null)
   const mesajlar = sohbetler.find((x) => x.id === aktifId)?.mesajlar ?? []
   const [enAltta, setEnAltta] = useState(true)
@@ -75,7 +74,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     return () => removeEventListener('resize', pencereDegisti)
   }, [zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sohbetKaydet = (yeni: YanSohbet[]) => {
+  const sohbetKaydet = (yeni: ZetaSohbetKayit[]) => {
     setSohbetler(yeni)
     try { localStorage.setItem(oturumAnahtar, JSON.stringify(yeni.slice(0, 20))) } catch { /* */ }
   }
@@ -293,22 +292,14 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               <b>Sohbet geçmişin</b>
               <span className="etk" style={{ fontSize: 11 }}>Yalnızca bu cihazda</span>
             </div>
-            <div className="zeta-thread-liste">
-              {sohbetler.length === 0 && (
-                <div className="etk" style={{ fontSize: 12.5, padding: '12px 6px' }}>Henüz kaydedilmiş sohbet yok.</div>
-              )}
-              {sohbetler.map((x) => (
-                <div key={x.id} className={`zeta-thread ${x.id === aktifId ? 'aktif' : ''}`}>
-                  <button type="button" className="zeta-thread-btn" onClick={() => { setAktifId(x.id); setGecmisAcik(false) }}>
-                    <b>{x.baslik}</b>
-                    <span>{x.tarih} · {x.mesajlar.length} mesaj</span>
-                  </button>
-                  <button type="button" className="zeta-thread-sil" title="Sil" aria-label="Sohbeti sil" onClick={() => sohbetSil(x.id)}>
-                    <I n="x" s={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
+            <ZetaSohbetListe
+              liste={sohbetler}
+              aktifId={aktifId}
+              sec={(id) => { setAktifId(id); setGecmisAcik(false) }}
+              guncelle={sohbetKaydet}
+              sil={sohbetSil}
+              bosMetin="Henüz kaydedilmiş sohbet yok."
+            />
           </div>
         )}
         {mesajlar.length === 0 ? (

@@ -7,13 +7,7 @@ import { useS } from './store'
 import { boyutYaz, dosyaTuru, I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj } from './zeta'
 import { otoBoyut, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
-
-interface ProjeThread {
-  id: string
-  baslik: string
-  guncelleme: string
-  mesajlar: ZetaMesaj[]
-}
+import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 interface BekleyenEk {
   id: string
@@ -83,12 +77,12 @@ async function dosyaMetinCikar(file: File): Promise<string> {
   return `(İkili/görsel dosya: ${file.name}, ${boyutYaz(file.size)})`
 }
 
-function threadOku(anahtar: string): ProjeThread[] {
+function threadOku(anahtar: string): ZetaSohbetKayit[] {
   try {
     const ham = localStorage.getItem(anahtar)
     if (!ham) return []
-    const liste = JSON.parse(ham) as ProjeThread[]
-    return Array.isArray(liste) ? liste : []
+    const liste = JSON.parse(ham) as (ZetaSohbetKayit & { guncelleme?: string })[]
+    return Array.isArray(liste) ? liste.map((t) => ({ ...t, tarih: t.tarih ?? t.guncelleme ?? '' })) : []
   } catch { return [] }
 }
 
@@ -96,7 +90,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
   const s = useS()
   const { veri, ben, ana } = s
   const [seciliBirim, setSeciliBirim] = useState<BirimId | null>(null)
-  const [threadler, setThreadler] = useState<ProjeThread[]>([])
+  const [threadler, setThreadler] = useState<ZetaSohbetKayit[]>([])
   const [aktifThreadId, setAktifThreadId] = useState<string | null>(null)
   const [soru, setSoru] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -135,7 +129,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
     setEkler([])
   }, [anahtar])
 
-  const threadKaydet = (yeniListe: ProjeThread[]) => {
+  const threadKaydet = (yeniListe: ZetaSohbetKayit[]) => {
     setThreadler(yeniListe)
     if (!anahtar) return
     try { localStorage.setItem(anahtar, JSON.stringify(yeniListe.slice(0, 20))) } catch { /* */ }
@@ -237,16 +231,16 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
     const simdi = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
     if (!hedefId || !threadler.some((t) => t.id === hedefId)) {
       hedefId = yeniId('zt')
-      const yeniT: ProjeThread = {
+      const yeniT: ZetaSohbetKayit = {
         id: hedefId,
         baslik: sorMetin.slice(0, 44) + (sorMetin.length > 44 ? '…' : ''),
-        guncelleme: simdi,
+        tarih: simdi,
         mesajlar: [kullaniciMesaj],
       }
       guncelListe = [yeniT, ...threadler]
       setAktifThreadId(hedefId)
     } else {
-      guncelListe = threadler.map((t) => (t.id === hedefId ? { ...t, guncelleme: simdi, mesajlar: [...t.mesajlar, kullaniciMesaj] } : t))
+      guncelListe = threadler.map((t) => (t.id === hedefId ? { ...t, tarih: simdi, mesajlar: [...t.mesajlar, kullaniciMesaj] } : t))
     }
     threadKaydet(guncelListe)
     const oncekiGecmis = (guncelListe.find((t) => t.id === hedefId)?.mesajlar ?? []).slice(0, -1)
@@ -402,22 +396,14 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
               <I n="plus" s={14} /> Yeni sohbet
             </button>
             <div className="zeta-thread-bas">Sohbetlerin (yalnızca sende)</div>
-            <div className="zeta-thread-liste">
-              {threadler.length === 0 && (
-                <div className="etk" style={{ fontSize: 12, padding: '8px 6px' }}>Henüz sohbet yok. Yeni bir konu açabilirsin.</div>
-              )}
-              {threadler.map((t) => (
-                <div key={t.id} className={`zeta-thread ${t.id === aktifThreadId ? 'aktif' : ''}`}>
-                  <button type="button" className="zeta-thread-btn" onClick={() => setAktifThreadId(t.id)}>
-                    <b>{t.baslik}</b>
-                    <span>{t.guncelleme} · {t.mesajlar.length} mesaj</span>
-                  </button>
-                  <button type="button" className="zeta-thread-sil" title="Sohbeti sil" aria-label="Sohbeti sil" onClick={() => threadSil(t.id)}>
-                    <I n="x" s={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
+            <ZetaSohbetListe
+              liste={threadler}
+              aktifId={aktifThreadId}
+              sec={setAktifThreadId}
+              guncelle={threadKaydet}
+              sil={threadSil}
+              bosMetin="Henüz sohbet yok. Yeni bir konu açabilirsin."
+            />
             <div className="zeta-proje-hafiza">
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 650, fontSize: 12.5 }}>
                 <i style={{ width: 8, height: 8, borderRadius: 8, background: seciliBirimObj?.renk }} />
