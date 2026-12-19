@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { aktifSezon, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon } from '../data/demo'
+import { aktifSezon, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -120,6 +120,15 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
   )
 }
 
+function sezonUyeSayisi(uyeler: Uye[], z: Sezon): number {
+  if (z.aktif) return uyeler.filter((u) => !u.ayrildi).length
+  const kadro = z.kadro ?? []
+  const bagli = new Set(kadro.map((k) => k.uye).filter(Boolean))
+  const gecmis = uyeler.filter((u) => !bagli.has(u.id) && (u.gecmis ?? []).some((g) => g.sezon === z.ad)).length
+  const eski = ESKI_UYELER.filter((u) => u.sezon === z.id).length
+  return Math.max(z.uyeSayisi ?? 0, kadro.length + gecmis + eski)
+}
+
 export default function Sezonlar() {
   const s = useS()
   const { veri, t, sezonSec, ben, ana } = s
@@ -142,7 +151,7 @@ export default function Sezonlar() {
       <div className="icerik">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10, marginBottom: 22 }}>
           {veri.sezonlar.map((z) => {
-            const uyeSayisi = z.aktif ? veri.uyeler.filter((u) => !u.ayrildi).length : z.uyeSayisi
+            const uyeSayisi = sezonUyeSayisi(veri.uyeler, z)
             return (
               <button key={z.id} className="blok" style={{ textAlign: 'left', borderColor: z.aktif ? 'var(--ton)' : undefined, background: z.aktif ? 'color-mix(in srgb, var(--ton) 6%, var(--panel))' : undefined }} onClick={() => sezonSec(z.id)}>
                 <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16 }}>{z.ad}</b>{z.aktif && <Rozet style={{ marginLeft: 'auto' }}>Aktif</Rozet>}</div>
@@ -187,7 +196,7 @@ export function SezonSayfasi() {
     const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri') })))
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
-  const uyeSayisi = z.aktif ? veri.uyeler.filter((u) => !u.ayrildi).length : z.uyeSayisi
+  const uyeSayisi = sezonUyeSayisi(veri.uyeler, z)
   const gecmis = veri.uyeler.flatMap((u) => (u.gecmis ?? []).filter((g) => g.sezon === z.ad).map((g) => ({ ad: u.ad, ...g })))
   return (
     <>
