@@ -143,13 +143,11 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         <b style={{ fontSize: 13.5 }}>ZETA</b>
         <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
         <span style={{ flex: 1 }} />
-        {mesajlar.length > 0 && (
-          <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Yeni sohbet" aria-label="Yeni sohbet" onClick={yeniSohbet}>
-            <I n="plus" s={16} />
-          </button>
-        )}
-        <button type="button" className="ikon-btn" style={{ width: 28, height: 28 }} title="Kapat (Esc)" aria-label="Kapat" onClick={kapat}>
-          <I n="x" s={16} />
+        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni görüşme" aria-label="Yeni görüşme" onClick={yeniSohbet}>
+          <I n="square-pen" s={16} />
+        </button>
+        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Kapat" aria-label="Kapat" onClick={kapat}>
+          <I n="x" s={17} />
         </button>
       </header>
 

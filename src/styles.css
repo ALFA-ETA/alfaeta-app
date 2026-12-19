@@ -1622,7 +1622,9 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .uyg.sag-yan .zeta-cekmece { margin: 10px 0 10px 10px; }
 .zeta-cekmece.surukleniyor { animation: none; }
 @keyframes zeta-ac { from { opacity: .6; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
-.zeta-ust { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
+.zeta-ust { display: flex; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
+.zeta-ust-btn { width: 32px; height: 32px; border-radius: 50%; }
+.zeta-ust [data-ipucu]:hover::after { left: auto; right: 0; transform: none; }
 .zeta-govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 16px; }
 .zeta-bos { margin: auto 0; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .zeta-selam { font-size: 15px; font-weight: 500; color: var(--soluk); margin-bottom: 4px; }
