@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -14,7 +14,7 @@ export default function Bugun() {
   const [bildirimAcik, setBildirimAcik] = useState(s.konum.sekme === 'bildirim')
   useEffect(() => { if (s.konum.sekme === 'bildirim') setBildirimAcik(true) }, [s.konum.sekme])
   const bildirimKapat = () => { setBildirimAcik(false); if (s.konum.sekme === 'bildirim') s.git({ sayfa: 'bugun' }) }
-  const gorevler = veri.gorevler.filter((g) => g.atanan === ben!.id && g.durum === 'bekliyor').sort((a, b) => a.son.localeCompare(b.son))
+  const gorevler = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).sort((a, b) => a.son.localeCompare(b.son))
   const b = bugunStr()
   const hafta = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(7) && etkinlikGorur(e, ben!))).slice(0, 5)
   const sonDuyuru = veri.duyurular.filter((d) => duyuruGorur(d, ben!)).sort((a, c) => c.zaman.localeCompare(a.zaman))[0]
@@ -76,7 +76,9 @@ export default function Bugun() {
                 return (
                   <div className="satir" key={g.id}>
                     <div style={{ minWidth: 0 }}><b>{g.baslik}</b><div className="etk" style={gec ? { color: '#D93838' } : undefined}>{s.uye(g.atayan)?.ad.split(' ')[0]} verdi · {gec ? 'süresi geçti' : tr.goreli(g.son)} ({tr.kisa(g.son)})</div></div>
-                    <button className="sag btn ince" onClick={() => bitir(g.id)}><I n="check" s={14} /> {t('Bitti')}</button>
+                    {g.test
+                      ? <button className="sag btn ince" onClick={() => s.git({ sayfa: 'gorevler', sekme: g.id })}><I n="flask" s={14} /> Test kaydı gir</button>
+                      : <button className="sag btn ince" onClick={() => bitir(g.id)}><I n="check" s={14} /> {t('Bitti')}</button>}
                   </div>
                 )
               })}

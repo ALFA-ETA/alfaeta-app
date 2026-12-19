@@ -2,7 +2,7 @@
 // Kademeli rozetler bronz → gümüş → altın → elmas (sezon rozetinde 5. kademe efsane); tek seferlik rozetlerin tek kademesi var.
 // Görseller public/rozetler/ (kademeli: <id>-1..4.webp, tek: <id>.webp).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { type DemoVeri, type Uye } from './data/demo'
+import { gorevBittiMi, type DemoVeri, type Uye } from './data/demo'
 import { useS } from './store'
 import { kidem, Pencere } from './ui'
 import { sesRozet } from './ses'
@@ -19,7 +19,7 @@ const sezonSayisi = (v: DemoVeri, u: Uye) => {
 }
 
 export const ROZETLER: Tanim[] = [
-  { id: 'gorev', ad: 'Anahtar Teslim', olcu: 'biten görev', esik: [3, 10, 25, 50], hesap: (v, u) => v.gorevler.filter((g) => g.atanan === u.id && g.durum === 'bitti').length },
+  { id: 'gorev', ad: 'Anahtar Teslim', olcu: 'biten görev', esik: [3, 10, 25, 50], hesap: (v, u) => v.gorevler.filter((g) => g.atanan === u.id && gorevBittiMi(v, g)).length },
   { id: 'rapor', ad: 'Kayıt Defteri', olcu: 'yazılan rapor', esik: [3, 10, 25, 50], hesap: (v, u) => v.raporlar.filter((r) => r.uye === u.id).length },
   { id: 'katilim', ad: 'Tam Vaktinde', olcu: 'katıldığı çalışma', esik: [5, 15, 40, 80], hesap: (v, u) => Object.values(v.yoklama).filter((l) => l.includes(u.id)).length },
   { id: 'test', ad: 'Test Pilotu', olcu: 'katıldığı test ve arıza kaydı', esik: [2, 5, 12, 25], hesap: (v, u) => v.testler.filter((t) => t.yapanlar.includes(u.id)).length },

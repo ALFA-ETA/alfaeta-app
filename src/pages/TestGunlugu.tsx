@@ -150,7 +150,7 @@ export default function TestGunlugu() {
           )}
         </div>
       </div>
-      {yeni && <YeniKayit ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
+      {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
           <h2>Kaydı sil</h2>
@@ -165,7 +165,7 @@ export default function TestGunlugu() {
   )
 }
 
-function YeniKayit({ ilk, duzenle, kapat, sec }: { ilk: Partial<Test>; duzenle?: Test; kapat: () => void; sec: (id: string) => void }) {
+export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: Partial<Test>; duzenle?: Test; kapat: () => void; sec: (id: string) => void; gorevKilit?: boolean }) {
   const s = useS()
   const { ben, veri } = s
   const ALAN = veri.alanlar ?? ALT_SISTEMLER
@@ -189,6 +189,7 @@ function YeniKayit({ ilk, duzenle, kapat, sec }: { ilk: Partial<Test>; duzenle?:
       sorun: f.sorun?.trim() || undefined, cozum: f.cozum?.trim() || undefined, cihazlar: f.cihazlar?.trim() || undefined, kosullar: f.kosullar?.trim() || undefined, adimlar: adimlar.map((a) => a.trim()).filter(Boolean),
       sonrakiAdim: f.sonrakiAdim?.trim() || undefined, iliskili: f.iliskili, nerede: ariza ? f.nerede ?? 'test' : undefined, onem: ariza ? f.onem ?? 'orta' : undefined,
       belirtiler: f.belirtiler?.trim() || undefined, olasiNeden: f.olasiNeden?.trim() || undefined, geciciOnlem: f.geciciOnlem?.trim() || undefined, sorumlu: f.sorumlu,
+      gorevGrup: f.gorevGrup ?? duzenle?.gorevGrup,
       gecmis: duzenle
         ? [...(duzenle.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin: 'kaydı düzenledi' }]
         : [{ zaman: simdi(), kisi: ben!.id, metin: ariza ? 'arızayı bildirdi' : 'testi kaydetti', durum: sonuc }],
@@ -211,7 +212,7 @@ function YeniKayit({ ilk, duzenle, kapat, sec }: { ilk: Partial<Test>; duzenle?:
     <Pencere kapat={kapat} genislik={640}>
       <h2>{duzenle ? (ariza ? 'Arıza kaydını düzenle' : 'Test kaydını düzenle') : (ariza ? 'Arıza kaydı' : 'Test kaydı')}</h2>
       <div className="etk" style={{ marginBottom: 12 }}>Sadece başlık ve birim zorunlu, gerisini bildiğin kadar doldur. Kayıt herkese açık, ekip aynı hatayı tekrar yaşamasın.</div>
-      <div className="form-satir"><Sekme secenek={[['test', 'Test'], ['ariza', 'Arıza']]} deger={f.tur ?? 'test'} degis={(v) => set({ tur: v })} /></div>
+      {!gorevKilit && <div className="form-satir"><Sekme secenek={[['test', 'Test'], ['ariza', 'Arıza']]} deger={f.tur ?? 'test'} degis={(v) => set({ tur: v })} /></div>}
       <div className="tg-form-bas">Genel</div>
       <div className="form-satir"><label>Başlık *</label><input className="alan" value={f.baslik ?? ''} onChange={(e) => set({ baslik: e.target.value })} placeholder={ariza ? 'Ör. Ön şarj direnci ısınıyor' : 'Ör. BMS hücre dengeleme testi'} autoFocus /></div>
       <div className="yan-yana">

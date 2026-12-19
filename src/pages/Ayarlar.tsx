@@ -189,7 +189,6 @@ const adGecerli = (ad: string) => {
   if (!p.every((x) => /^[\p{L}]{2,}$/u.test(x))) return 'Sadece harf kullan, her kelime en az 2 harf olsun.'
   return ''
 }
-const buyukHarf = (ad: string) => ad.trim().split(/\s+/).map((x) => x.charAt(0).toLocaleUpperCase('tr') + x.slice(1).toLocaleLowerCase('tr')).join(' ')
 const sifreDogru = async (mail: string, sifre: string) => {
   // Online: şifre Supabase'de doğrulanır (oturum aynı kişiyle yenilenir); demo: cihazdaki kayıt
   if (ONLINE && sb) return !(await sb.auth.signInWithPassword({ email: mail.trim().toLowerCase(), password: sifre })).error
@@ -311,7 +310,7 @@ function AdPenceresi({ kapat }: { kapat: () => void }) {
   const [hata, setHata] = useState('')
   const kaydet = () => {
     const h = adGecerli(ad); if (h) return setHata(h)
-    const yeni = buyukHarf(ad)
+    const yeni = ad.trim().replace(/\s+/g, ' ')
     if (yeni !== u.ad) {
       s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ad: yeni } : x)) }))
       s.kaydet('hesap', 'adını değiştirdi', `${u.ad} → ${yeni}`)

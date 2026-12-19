@@ -3,7 +3,7 @@
 // Paneller başlığından sürüklenip yer değiştirir, genişliği değişir, eklenip kaldırılır.
 // Düzen kişi + mod başına tarayıcıda saklanır; her birimin kendi hazır düzeni var.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, aracParcalari, birim, bugunStr, sezonTeslimleri, type AracParca, type BirimId, type Test } from '../data/demo'
+import { aktifSezon, aracParcalari, birim, bugunStr, gorevBittiMi, sezonTeslimleri, type AracParca, type BirimId, type Test } from '../data/demo'
 import { TTR_DURUM, ttrIlerleme, ttrListesi } from '../data/ttr'
 import { kanalListesi, yeniId } from '../hesap'
 import { useS } from '../store'
@@ -129,12 +129,23 @@ function GorevPanel() {
   const tr = useTarih()
   const b = bugunStr()
   const kapsam = s.kaptan ? s.veri.gorevler.filter((g) => s.ana || s.kapsam.includes(s.uye(g.atanan)?.birim ?? 'genel')) : s.veri.gorevler.filter((g) => g.atanan === s.ben!.id)
-  const l = kapsam.filter((g) => g.durum === 'bekliyor').sort((a, c) => a.son.localeCompare(c.son)).slice(0, 7)
+  const gor = new Set<string>()
+  const l = kapsam.filter((g) => {
+    if (gorevBittiMi(s.veri, g)) return false
+    const k = g.grup ?? g.id
+    if (gor.has(k)) return false
+    gor.add(k)
+    return true
+  }).sort((a, c) => a.son.localeCompare(c.son)).slice(0, 7)
   const bitir = (id: string) => { s.guncelle((v) => ({ ...v, gorevler: v.gorevler.map((g) => (g.id === id ? { ...g, durum: 'bitti', bitis: b } : g)) })); s.tost('Görev tamamlandı') }
   if (!l.length) return <div className="bos">Bekleyen görev yok</div>
   return <>{l.map((g) => (
-    <div key={g.id} className="pit-satir">
-      {g.atanan === s.ben!.id ? <button className="pit-kutu" onClick={() => bitir(g.id)} data-ipucu="Bitti olarak işaretle" /> : <Av u={s.uye(g.atanan)} s={20} />}
+    <div key={g.grup ?? g.id} className="pit-satir">
+      {g.atanan === s.ben!.id
+        ? (g.test
+            ? <button className="pit-kutu" onClick={() => s.git({ sayfa: 'gorevler', sekme: g.id })} data-ipucu="Test kaydı gir" />
+            : <button className="pit-kutu" onClick={() => bitir(g.id)} data-ipucu="Bitti olarak işaretle" />)
+        : <Av u={s.uye(g.atanan)} s={20} />}
       <span className="pit-ad">{g.baslik}</span>
       <span className="etk" style={g.son < b ? { color: '#d93838' } : undefined}>{g.son < b ? 'gecikti' : tr.kisa(g.son)}</span>
     </div>

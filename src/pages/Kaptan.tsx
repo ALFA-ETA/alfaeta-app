@@ -1,6 +1,6 @@
 import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, birim, bugunStr, ETKINLIK_RENK, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevBitisTarihi, gorevBittiMi, gorevTesti, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Gorev, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
@@ -388,42 +388,144 @@ export function TakimDuzenle() {
   )
 }
 
+const TEST_BIRIMLERI: BirimId[] = ['elektronik', 'mekanik', 'kompozit']
+
 function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri, ben } = s
   const tr = useTarih()
-  const kisiler = veri.uyeler.filter((u) => birimde(u) && u.id !== ben!.id)
-  const [atanan, setAtanan] = useState(kisiler[0]?.id ?? '')
+  const ALAN = veri.alanlar ?? ALT_SISTEMLER
+  const kisiler = veri.uyeler.filter((u) => birimde(u) && !u.ayrildi)
+  const varsayilanKisi = kisiler.find((u) => u.id !== ben!.id)?.id ?? kisiler[0]?.id
+  const [atananlar, setAtananlar] = useState<string[]>(() => (varsayilanKisi ? [varsayilanKisi] : []))
   const [baslik, setBaslik] = useState('')
   const [son, setSon] = useState(gun(7))
   const [aciklama, setAciklama] = useState('')
-  const liste = veri.gorevler.filter((g) => { const u = s.uye(g.atanan); return u && birimde(u) }).sort((a, b) => (a.durum === b.durum ? a.son.localeCompare(b.son) : a.durum === 'bekliyor' ? -1 : 1))
+  const [testMi, setTestMi] = useState(false)
+  const ilkTBirim: BirimId = TEST_BIRIMLERI.includes(ben!.birim) ? ben!.birim : 'elektronik'
+  const [tBirim, setTBirim] = useState<BirimId>(ilkTBirim)
+  const [tAlt, setTAlt] = useState<string>(ALAN[ilkTBirim]?.[0] ?? '')
+  // Ortak görevler aynı grup anahtarıyla tek satırda gösterilir
+  const hamListe = veri.gorevler.filter((g) => {
+    const ekip = g.ekip?.length ? g.ekip : [g.atanan]
+    return ekip.some((id) => { const u = s.uye(id); return u && birimde(u) })
+  })
+  const gorulen = new Set<string>()
+  const liste = hamListe.filter((g) => {
+    const k = g.grup ?? g.id
+    if (gorulen.has(k)) return false
+    gorulen.add(k)
+    return true
+  }).sort((a, b) => {
+    const ab = gorevBittiMi(veri, a), bb = gorevBittiMi(veri, b)
+    return ab === bb ? a.son.localeCompare(b.son) : ab ? 1 : -1
+  })
+  const alanKisiEkle = (alanAd: string) => {
+    const eslesen = kisiler.filter((u) => u.etiketler.includes(alanAd)).map((u) => u.id)
+    if (!eslesen.length) return s.tost(`${alanAd} alanında üye yok`)
+    setAtananlar((once) => [...new Set([...once, ...eslesen])])
+  }
+  const birimAlanlari = [...new Set(kisiler.flatMap((u) => u.etiketler))]
   const ver = () => {
-    if (!baslik.trim() || !atanan) return s.tost('Kişi ve görev başlığı seç')
-    s.guncelle((v) => ({ ...v, gorevler: [{ id: yeniId('gr'), baslik: baslik.trim(), aciklama: aciklama.trim() || undefined, atayan: ben!.id, atanan, son, durum: 'bekliyor' }, ...v.gorevler] }))
-    s.kaydet('gorev', `${s.uye(atanan)?.ad} kişisine görev verdi`, baslik.trim())
-    s.tost(`Görev ${s.uye(atanan)?.ad.split(' ')[0]}'e verildi, bildirim gitti`); setBaslik(''); setAciklama('')
+    if (!baslik.trim() || atananlar.length === 0) return s.tost('En az bir kişi ve görev başlığı seç')
+    const grup = atananlar.length > 1 ? yeniId('gg') : undefined
+    const test = testMi ? { birim: tBirim, altSistem: tAlt } : undefined
+    const yeniGorevler: Gorev[] = atananlar.map((atanan) => ({
+      id: yeniId('gr'),
+      baslik: baslik.trim(),
+      aciklama: aciklama.trim() || undefined,
+      atayan: ben!.id,
+      atanan,
+      son,
+      durum: 'bekliyor',
+      ...(grup ? { grup, ekip: atananlar } : {}),
+      ...(test ? { test } : {}),
+    }))
+    s.guncelle((v) => ({ ...v, gorevler: [...yeniGorevler, ...v.gorevler] }))
+    const adlar = atananlar.map((id) => s.uye(id)?.ad.split(' ')[0] ?? 'Üye')
+    const kisiOzet = adlar.length === 1 ? s.uye(atananlar[0])?.ad : `${adlar.slice(0, 3).join(', ')}${adlar.length > 3 ? ` +${adlar.length - 3}` : ''}`
+    s.kaydet('gorev', `${kisiOzet} ${atananlar.length > 1 ? 'ekibine' : 'kişisine'}${testMi ? ' test' : ''} görev verdi`, baslik.trim())
+    s.tost(atananlar.length > 1 ? `Ortak görev ${atananlar.length} kişiye verildi` : `Görev ${adlar[0]}'e verildi, bildirim gitti`)
+    setBaslik(''); setAciklama('')
   }
   const b = bugunStr()
+  const bekleyenSay = liste.filter((g) => !gorevBittiMi(veri, g)).length
+  const bitenSay = liste.length - bekleyenSay
   return (
-    <div className="izgara" style={{ gridTemplateColumns: '340px 1fr' }}>
+    <div className="izgara" style={{ gridTemplateColumns: '360px 1fr' }}>
       <div className="blok">
         <h3>Görev ver</h3>
-        <div className="form-satir"><label>Kime</label><Secici<string> ara deger={atanan} degis={setAtanan} secenekler={kisiSecenek(kisiler)} /></div>
-        <div className="form-satir"><label>Görev</label><input className="alan" value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder="Örn. Hücre kapasite testi" /></div>
+        <div className="form-satir">
+          <label>Kime <span className="etk">({atananlar.length} kişi)</span></label>
+          <div className="etiket-satir" style={{ alignItems: 'center', marginBottom: 6 }}>
+            {atananlar.map((id) => (
+              <span key={id} className="ttr-kisi">
+                <Av u={s.uye(id)} s={18} />
+                {s.uye(id)?.ad}
+                <button type="button" aria-label="Çıkar" onClick={() => setAtananlar((l) => l.filter((x) => x !== id))}><I n="x" s={11} /></button>
+              </span>
+            ))}
+            <Secici kucuk ara genislik={210} yer="+ Kişi ekle" deger={undefined} degis={(id: string) => setAtananlar((l) => (l.includes(id) ? l : [...l, id]))} secenekler={kisiSecenek(kisiler.filter((u) => !atananlar.includes(u.id)))} />
+          </div>
+          {birimAlanlari.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {birimAlanlari.map((a) => (
+                <button key={a} type="button" className="btn ince kucuk" style={{ fontSize: 11, padding: '2px 7px' }} onClick={() => alanKisiEkle(a)} title={`${a} alanındaki üyeleri ekle`}>
+                  + {a}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="form-satir"><label>Görev</label><input className="alan" value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder={testMi ? 'Örn. İzolasyon izleme testi' : 'Örn. Hücre kapasite testi'} /></div>
         <div className="form-satir"><label>Son gün</label><TarihSecici deger={son} degis={setSon} /></div>
-        <div className="form-satir"><label>Açıklama</label><textarea className="alan" style={{ minHeight: 60 }} value={aciklama} onChange={(e) => setAciklama(e.target.value)} /></div>
+        <div className="form-satir" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)' }}>
+          <div>
+            <b style={{ fontSize: 13 }}><I n="flask" s={13} /> Test görevi</b>
+            <div className="etk" style={{ fontSize: 11.5 }}>Test Günlüğü'ne kayıt girilmeden tamamlanamaz</div>
+          </div>
+          <Anahtar acik={testMi} degis={setTestMi} />
+        </div>
+        {testMi && (
+          <div className="yan-yana">
+            <div className="form-satir"><label>Test birimi</label><Secici<BirimId> genislik="100%" deger={tBirim} degis={(x) => { setTBirim(x); setTAlt(ALAN[x]?.[0] ?? '') }} secenekler={birimSecenek(TEST_BIRIMLERI)} /></div>
+            <div className="form-satir"><label>Alt sistem</label><Secici<string> ara genislik="100%" deger={tAlt} degis={setTAlt} secenekler={(ALAN[tBirim] ?? []).map((x) => ({ id: x, ad: x }))} /></div>
+          </div>
+        )}
+        <div className="form-satir"><label>Açıklama</label><textarea className="alan" style={{ minHeight: 56 }} value={aciklama} onChange={(e) => setAciklama(e.target.value)} placeholder={testMi ? 'Test amacı, beklenen değerler veya notlar' : ''} /></div>
         <button className="btn" style={{ width: '100%' }} onClick={ver}><I n="send" s={14} /> Görevi ver</button>
       </div>
       <div className="blok">
-        <h3>Birimin görevleri <span className="a">{liste.filter((g) => g.durum === 'bekliyor').length} bekleyen · {liste.filter((g) => g.durum === 'bitti').length} biten</span></h3>
+        <h3>Birimin görevleri <span className="a">{bekleyenSay} bekleyen · {bitenSay} biten</span></h3>
+        {liste.length === 0 && <div className="bos">Henüz görev verilmemiş.</div>}
         {liste.map((g) => {
-          const gec = g.durum === 'bekliyor' && g.son < b
+          const bitti = gorevBittiMi(veri, g)
+          const bitis = gorevBitisTarihi(veri, g)
+          const gec = !bitti && g.son < b
+          const ekip = g.ekip?.length ? g.ekip : [g.atanan]
+          const bagliTest = gorevTesti(veri, g)
           return (
-            <div key={g.id} className="satir">
-              <Av u={s.uye(g.atanan)} s={28} />
-              <div style={{ minWidth: 0, flex: 1 }}><b style={g.durum === 'bitti' ? { opacity: 0.6 } : undefined}>{g.baslik}</b><div className="etk">{s.uye(g.atanan)?.ad} · {s.uye(g.atayan)?.ad.split(' ')[0]} verdi</div></div>
-              {g.durum === 'bitti' ? <Rozet c="#2E9E5B"><I n="check" s={11} /> {tr.kisa(g.bitis!)} bitti</Rozet> : <Rozet c={gec ? '#D93838' : '#6B7280'}>{gec ? 'Gecikti' : tr.kisa(g.son)}</Rozet>}
+            <div key={g.grup ?? g.id} className="satir">
+              <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                {ekip.slice(0, 3).map((id, i) => (
+                  <span key={id} style={{ marginLeft: i ? -8 : 0 }}><Av u={s.uye(id)} s={28} /></span>
+                ))}
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <b style={bitti ? { opacity: 0.6 } : undefined}>{g.baslik}</b>
+                  {g.test && <Rozet c="#3E7BE0"><I n="flask" s={10} /> Test</Rozet>}
+                </div>
+                <div className="etk">
+                  {ekip.map((id) => s.uye(id)?.ad.split(' ')[0]).filter(Boolean).join(', ')} · {s.uye(g.atayan)?.ad.split(' ')[0]} verdi
+                </div>
+              </div>
+              {bagliTest && (
+                <button className="btn ince kucuk" onClick={() => s.git({ sayfa: 'test', sekme: bagliTest.id })} title="Girilen test kaydını aç">
+                  <I n="flask" s={12} /> Test kaydı
+                </button>
+              )}
+              {bitti ? <Rozet c="#2E9E5B"><I n="check" s={11} /> {bitis ? tr.kisa(bitis) : ''} bitti</Rozet> : <Rozet c={gec ? '#D93838' : '#6B7280'}>{gec ? 'Gecikti' : tr.kisa(g.son)}</Rozet>}
             </div>
           )
         })}
@@ -469,7 +571,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
 function Aktiflik({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri } = s
-  const satirlar = veri.uyeler.filter(birimde).map((u) => ({ u, k: katilim(veri, u), rapor: veri.raporlar.filter((r) => r.uye === u.id).length, gorev: veri.gorevler.filter((g) => g.atanan === u.id && g.durum === 'bekliyor').length, biten: veri.gorevler.filter((g) => g.atanan === u.id && g.durum === 'bitti').length }))
+  const satirlar = veri.uyeler.filter(birimde).map((u) => ({ u, k: katilim(veri, u), rapor: veri.raporlar.filter((r) => r.uye === u.id).length, gorev: veri.gorevler.filter((g) => g.atanan === u.id && !gorevBittiMi(veri, g)).length, biten: veri.gorevler.filter((g) => g.atanan === u.id && gorevBittiMi(veri, g)).length }))
     .sort((a, b) => b.k.genel.yuzde + b.k.birim.yuzde - (a.k.genel.yuzde + a.k.birim.yuzde))
   const renk = (y: number) => (y >= 75 ? '#2E9E5B' : y >= 50 ? '#E5A11B' : '#D93838')
   return (
