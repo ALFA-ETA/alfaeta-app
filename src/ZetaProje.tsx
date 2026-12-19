@@ -104,9 +104,12 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
   const [kalan, setKalan] = useState<number | undefined>(undefined)
   const [limit, setLimit] = useState<number | undefined>(undefined)
   const [ekler, setEkler] = useState<BekleyenEk[]>([])
+  const [atacAcik, setAtacAcik] = useState(false)
   const [enAltta, setEnAltta] = useState(true)
   const istekNo = useRef(0)
   const dosyaRef = useRef<HTMLInputElement>(null)
+  const klasorRef = useRef<HTMLInputElement>(null)
+  const atacRef = useRef<HTMLDivElement>(null)
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
 
@@ -137,6 +140,13 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
     if (!anahtar) return
     try { localStorage.setItem(anahtar, JSON.stringify(yeniListe.slice(0, 20))) } catch { /* */ }
   }
+
+  useEffect(() => {
+    if (!atacAcik) return
+    const f = (e: MouseEvent) => { if (atacRef.current && !atacRef.current.contains(e.target as Node)) setAtacAcik(false) }
+    addEventListener('mousedown', f)
+    return () => removeEventListener('mousedown', f)
+  }, [atacAcik])
 
   useEffect(() => {
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -577,21 +587,42 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
                     }}
                   />
                   <div className="zeta-kutu-alt">
-                    <button
-                      type="button"
-                      className="zeta-mod-btn"
-                      disabled={ekler.length >= 3 || yukleniyor}
-                      title="PDF, KiCad (.kicad_sch, .kicad_pcb), kod veya metin dosyası ekle"
-                      onClick={() => dosyaRef.current?.click()}
-                    >
-                      <I n="paperclip" s={13} /> Dosya ekle (PDF / KiCad)
-                    </button>
+                    <div ref={atacRef} className="zeta-atac-sar">
+                      <button
+                        type="button"
+                        className="ikon-btn zeta-atac-btn"
+                        disabled={ekler.length >= 3 || yukleniyor}
+                        title="Dosya veya klasör ekle"
+                        aria-label="Dosya veya klasör ekle"
+                        onClick={() => setAtacAcik((v) => !v)}
+                      >
+                        <I n="paperclip" s={16} />
+                      </button>
+                      {atacAcik && (
+                        <div className="zeta-atac-menu" role="menu">
+                          <button type="button" role="menuitem" onClick={() => { setAtacAcik(false); dosyaRef.current?.click() }}>
+                            <I n="file-text" s={14} /> Dosya…
+                          </button>
+                          <button type="button" role="menuitem" onClick={() => { setAtacAcik(false); klasorRef.current?.click() }}>
+                            <I n="folder" s={14} /> Klasör…
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <input
                       ref={dosyaRef}
                       type="file"
                       multiple
                       hidden
                       accept=".pdf,.kicad_sch,.kicad_pcb,.kicad_pro,.kicad_sym,.md,.txt,.csv,.yaml,.yml,.json,.c,.h,.cpp,.hpp,.py,.ino,.ts,.tsx,.js,image/*"
+                      onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
+                    />
+                    <input
+                      ref={klasorRef}
+                      type="file"
+                      multiple
+                      hidden
+                      {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
                       onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
                     />
                     <span className="etk" style={{ fontSize: 11 }}>Sohbetlerin yalnızca bu cihazda tutulur</span>

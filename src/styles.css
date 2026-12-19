@@ -1746,6 +1746,11 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 @keyframes zeta-nabiz { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1.1); } }
 .zeta-alta-in { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--cizgi); background: var(--panel); color: var(--yazi); box-shadow: 0 4px 12px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; z-index: 5; }
 .zeta-alta-in:hover { background: var(--dolgu); }
+.zeta-atac-sar { position: relative; }
+.zeta-atac-btn { width: 30px; height: 30px; border-radius: 50%; }
+.zeta-atac-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 150px; padding: 5px; border-radius: 11px; border: 1px solid var(--cizgi); background: var(--panel); box-shadow: 0 10px 28px rgba(0,0,0,.22); display: flex; flex-direction: column; gap: 2px; z-index: 25; }
+.zeta-atac-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--yazi); text-align: left; cursor: pointer; }
+.zeta-atac-menu button:hover { background: var(--dolgu); }
 .zeta-etiket { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, #3E7BE0 16%, transparent); color: #3E7BE0; }
 .zeta-akis { display: flex; flex-direction: column; gap: 12px; }
 .zeta-balon { display: flex; gap: 8px; align-items: flex-start; }
