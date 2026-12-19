@@ -254,20 +254,72 @@ function fotoTarih(t?: string, kisa?: boolean): string {
     : { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+function isoToYerel(t?: string): string {
+  if (!t) return ''
+  const d = new Date(t)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const s = useS()
-  const [buyuk, setBuyuk] = useState<GaleriFoto | null>(null)
+  const [buyukId, setBuyukId] = useState<string | null>(null)
+  const [duzenle, setDuzenle] = useState(false)
+  const [aciklama, setAciklama] = useState('')
+  const [tarihVal, setTarihVal] = useState('')
+  const [sezonVal, setSezonVal] = useState('')
+  const buyuk = buyukId ? s.veri.galeri.find((x) => x.id === buyukId) ?? liste.find((x) => x.id === buyukId) ?? null : null
   const src = (g: GaleriFoto) => (/^(data:|sb:|idb:|https?:|\/)/.test(g.resim ?? '') ? g.resim : `/${g.resim}`)
-  const yukleyenAd = buyuk?.yukleyen ? s.uye(buyuk.yukleyen)?.ad : undefined
+  const buyukYukleyen = buyuk?.yukleyen ? s.uye(buyuk.yukleyen) : undefined
   const buyukTarih = fotoTarih(buyuk?.tarih)
+  const duzenleyebilir = !!buyuk && !!s.ben && (buyuk.yukleyen === s.ben.id || s.kaptan)
+
+  const ac = (g: GaleriFoto) => {
+    setBuyukId(g.id)
+    setDuzenle(false)
+  }
+  const duzenleAc = () => {
+    if (!buyuk) return
+    setAciklama(buyuk.aciklama)
+    setTarihVal(isoToYerel(buyuk.tarih))
+    setSezonVal(buyuk.sezon)
+    setDuzenle(true)
+  }
+  const kaydet = () => {
+    if (!buyuk) return
+    const temizAciklama = aciklama.trim() || buyuk.aciklama
+    let yeniTarih: string | undefined = buyuk.tarih
+    if (!tarihVal.trim()) {
+      yeniTarih = undefined
+    } else {
+      const d = new Date(tarihVal)
+      if (!Number.isNaN(d.getTime())) yeniTarih = d.toISOString()
+    }
+    const yeniSezon = sezonVal || buyuk.sezon
+    s.guncelle((v) => ({
+      ...v,
+      galeri: v.galeri.map((x) => (x.id === buyuk.id ? { ...x, aciklama: temizAciklama, tarih: yeniTarih, sezon: yeniSezon } : x)),
+    }))
+    s.tost('Fotoğraf bilgileri güncellendi')
+    setDuzenle(false)
+  }
+
   return (
     <>
       <div className="galeri">
         {liste.map((g) => {
           const t = fotoTarih(g.tarih, true)
+          const yukleyen = g.yukleyen ? s.uye(g.yukleyen) : undefined
           return (
-            <button key={g.id} className="galeri-kare" style={{ background: `linear-gradient(140deg, ${g.renk}, color-mix(in srgb, ${g.renk} 45%, #111))` }} onClick={() => setBuyuk(g)}>
+            <button key={g.id} className="galeri-kare" style={{ background: `linear-gradient(140deg, ${g.renk}, color-mix(in srgb, ${g.renk} 45%, #111))` }} onClick={() => ac(g)}>
               {g.resim ? <DepoImg src={src(g)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <I n="image" s={30} c="rgba(255,255,255,.7)" w={1.5} />}
+              {yukleyen && (
+                <span className="galeri-yukleyen" title={`Yükleyen: ${yukleyen.ad}`}>
+                  <Av u={yukleyen} s={15} />
+                  <span className="galeri-yukleyen-ad">{yukleyen.ad.split(' ')[0]}</span>
+                </span>
+              )}
               {t && <span className="galeri-tarih">{t}</span>}
               <span>{g.aciklama}</span>
             </button>
@@ -276,16 +328,48 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
       </div>
       {liste.length === 0 && <div className="bos">Bu sezonda fotoğraf yok.</div>}
       {buyuk && (
-        <Pencere kapat={() => setBuyuk(null)} genislik={760}>
+        <Pencere kapat={() => { setBuyukId(null); setDuzenle(false) }} genislik={760}>
           <div style={{ borderRadius: 12, overflow: 'hidden', background: buyuk.renk, aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
             {buyuk.resim ? <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
           </div>
-          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
-            <b>{buyuk.aciklama}</b>
-            <span className="etk">· {buyuk.sezon.replace('-', '–')} sezonu</span>
-            {buyukTarih && <span className="etk">· {buyukTarih}</span>}
-            {yukleyenAd && <span className="etk">· {yukleyenAd}</span>}
-          </div>
+          {!duzenle ? (
+            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
+              <b>{buyuk.aciklama}</b>
+              <span className="etk">· {buyuk.sezon.replace('-', '–')} sezonu</span>
+              {buyukTarih && <span className="etk">· {buyukTarih}</span>}
+              {buyukYukleyen && (
+                <span className="etk" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  · <Av u={buyukYukleyen} s={18} /> {buyukYukleyen.ad}
+                </span>
+              )}
+              {duzenleyebilir && (
+                <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={duzenleAc}>
+                  <I n="pencil" s={12} /> Düzenle
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="galeri-duzenle">
+              <div className="form-satir" style={{ marginBottom: 8 }}>
+                <label>Açıklama</label>
+                <input className="alan" value={aciklama} onChange={(e) => setAciklama(e.target.value)} placeholder="Fotoğraf açıklaması" />
+              </div>
+              <div className="yan-yana" style={{ marginBottom: 10 }}>
+                <div className="form-satir" style={{ marginBottom: 0 }}>
+                  <label>Tarih ve saat</label>
+                  <input className="alan" type="datetime-local" value={tarihVal} onChange={(e) => setTarihVal(e.target.value)} />
+                </div>
+                <div className="form-satir" style={{ marginBottom: 0 }}>
+                  <label>Sezon</label>
+                  <Secici<string> genislik="100%" deger={sezonVal} degis={setSezonVal} secenekler={s.veri.sezonlar.map((z) => ({ id: z.id, ad: z.ad }))} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn ince kucuk" onClick={() => setDuzenle(false)}>Vazgeç</button>
+                <button type="button" className="btn kucuk" onClick={kaydet}><I n="check" s={13} /> Kaydet</button>
+              </div>
+            </div>
+          )}
         </Pencere>
       )}
     </>
