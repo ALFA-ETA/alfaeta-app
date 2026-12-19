@@ -2,7 +2,7 @@
 // Kademeli rozetler bronz → gümüş → altın → elmas (sezon rozetinde 5. kademe efsane); tek seferlik rozetlerin tek kademesi var.
 // Görseller public/rozetler/ (kademeli: <id>-1..4.webp, tek: <id>.webp).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { aktifSezon, gorevBittiMi, type DemoVeri, type Uye } from './data/demo'
+import { aktifSezon, gorevBittiMi, mezunMu, type DemoVeri, type Uye } from './data/demo'
 import { useS } from './store'
 import { kidem, Pencere, Rozet } from './ui'
 import { sesRozet } from './ses'
@@ -15,7 +15,7 @@ interface Tanim { id: string; ad: string; olcu: string; esik: number[]; sezonluk
  *  Kaptan geçmiş sezonlara eski üyeleri ekledikçe mevcut üyelerin önceki sezonları da sayılır. */
 const sezonSayisi = (v: DemoVeri, u: Uye) => {
   const arsiv = v.sezonlar.filter((z) => !z.aktif && (z.kadro?.some((k) => k.uye === u.id) || u.gecmis?.some((g) => g.sezon === z.ad || g.sezon === z.id))).length
-  return Math.max(kidem(u), arsiv + (u.ayrildi ? 0 : 1))
+  return Math.max(kidem(u), arsiv + (u.ayrildi || mezunMu(u) ? 0 : 1))
 }
 
 export const ROZETLER: Tanim[] = [

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, type BirimId, type GaleriFoto, type KadroKisi, type Sezon, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -271,7 +271,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
 }
 
 function sezonUyeSayisi(uyeler: Uye[], z: Sezon): number {
-  if (z.aktif) return uyeler.filter((u) => !u.ayrildi).length
+  if (z.aktif) return uyeler.filter((u) => !u.ayrildi && !mezunMu(u)).length
   const kadro = z.kadro ?? []
   const bagli = new Set(kadro.map((k) => k.uye).filter(Boolean))
   const gecmis = uyeler.filter((u) => !bagli.has(u.id) && (u.gecmis ?? []).some((g) => g.sezon === z.ad)).length

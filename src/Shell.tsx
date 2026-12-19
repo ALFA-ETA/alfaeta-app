@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { birim, gorevBittiMi, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
+import { birim, gorevBittiMi, mezunMu, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
@@ -91,7 +91,7 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {!ONLINE && katman?.startsWith('votol') && <Votol />}
-      {s.sezon === s.aktifSezonId && !katman && (!s.turGoruldu.includes(ben.id)
+      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
       <BaglantiUyarisi />
@@ -102,7 +102,12 @@ export default function Shell() {
 }
 
 function Icerik() {
-  const { konum, sezon, aktifSezonId } = useS()
+  const { ben, konum, sezon, aktifSezonId } = useS()
+  if (mezunMu(ben)) {
+    if (konum.sayfa === 'ekip') return <Ekip />
+    if (konum.sayfa === 'sezon' || sezon !== aktifSezonId) return <SezonSayfasi />
+    return <Sezonlar />
+  }
   if (sezon !== aktifSezonId && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
   switch (konum.sayfa) {
     case 'pit': return <PitDuvari />
@@ -132,6 +137,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const [duzenle, setDuzenle] = useState<KanalT | null>(null)
   const kt = useKanalTercih()
   const aktif = sezon === s.aktifSezonId
+  const mezun = mezunMu(ben)
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
   const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).length
 
@@ -139,12 +145,16 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const raporYok = !veri.raporlar.some((r) => r.uye === ben!.id && r.tarih >= haftaOnce)
   type MOge = [SayfaId, string, string, number?, boolean?]
   // Kenar çubuğu grupları: başlık '' = başlıksız (Bugün). Başlıklar katlanabilir.
-  const gruplar: [string, MOge[]][] = aktif
-    ? [['', [['bugun', 'sun', 'Bugün']]],
-      ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
-      ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
-      ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
-    : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+  const gruplar: [string, MOge[]][] = mezun
+    ? [['Arşiv', aktif
+        ? [['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]
+        : [['sezon', 'flag', 'Sezon sayfası'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]]]
+    : aktif
+      ? [['', [['bugun', 'sun', 'Bugün']]],
+        ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
+        ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
+        ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+      : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
   const duz = gruplar.flatMap(([, l]) => l.map((x) => x[0]))
@@ -186,18 +196,19 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           )}
         </div>
       </div>
-      {aktif && (() => { const am = aktifSezon(s.veri).aracModu; const hazir = am?.durum === 'hazir'; return (
+      {aktif && !mezun && (() => { const am = aktifSezon(s.veri).aracModu; const hazir = am?.durum === 'hazir'; return (
         <button className={`arac-mod-btn ${hazir ? 'hazir' : 'atolyede'}`} onClick={() => { sesHazirla(); katmanAc('arac') }} data-tur="arac">
           <span className="amb-ik"><I n={hazir ? 'car' : 'wrench'} s={16} /></span>
           <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı` : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
-      <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>
+      {!mezun && <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>}
+      {mezun && <div className="arsiv-not"><I n="graduation-cap" s={14} /><span style={{ flex: 1 }}>Mezun · Arşiv ve profil</span></div>}
       {!aktif && (
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
       <div className="yan-kaydir">
-        {aktif && kaptan && (
+        {aktif && !mezun && kaptan && (
           <button className={`oge kaptan ${konum.sayfa === 'kaptan' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kaptan' })} data-tur="kaptan"><I n="flag" s={17} />{t('Kaptan Paneli')}</button>
         )}
         {gruplar.map(([g, l]) => (
@@ -208,7 +219,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
             ))}
           </div>
         ))}
-        {aktif && (
+        {aktif && !mezun && (
           <>
             <div className="bolum">Takım bilgisi</div>
             <button className={`oge ${konum.sayfa === 'kanal' && konum.kanal === 'duyurular' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kanal', kanal: 'duyurular' })} data-tur="duyurular"><I n="megaphone" s={16} />Duyurular{okunmamis('duyurular') && !sessizMi(kt.tercih('duyurular')) && <i className="oge-nokta" title="Okunmamış duyuru var" />}</button>

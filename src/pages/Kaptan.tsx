@@ -1,6 +1,6 @@
 import { izinVar } from '../roller'
 import { useEffect, useState, type ReactNode } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevBitisTarihi, gorevBittiMi, gorevTesti, gun, KURALLAR, sezonBasYil, sezonKimlik, sezonYili, type Gorev, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevBitisTarihi, gorevBittiMi, gorevTesti, gun, KURALLAR, mezunMu, sezonBasYil, sezonKimlik, sezonYili, type Gorev, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
@@ -67,7 +67,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
     type Satir = { e: (typeof evler)[number]; u: Uye; d: 'geldi' | 'gec' | 'gelmedi'; gec?: number; neden?: string }
     const satirlar: Satir[] = evler.flatMap((e) => {
       const gelen = veri.yoklama[e.id] ?? []; const dt = veri.yoklamaDetay?.[e.id] ?? {}
-      return veri.uyeler.filter((u) => e.birim === 'genel' || u.birim === e.birim).map((u): Satir => (gelen.includes(u.id) ? (dt[u.id]?.gec ? { e, u, d: 'gec', gec: dt[u.id].gec } : { e, u, d: 'geldi' }) : { e, u, d: 'gelmedi', neden: dt[u.id]?.neden }))
+      return veri.uyeler.filter((u) => !mezunMu(u) && (e.birim === 'genel' || u.birim === e.birim)).map((u): Satir => (gelen.includes(u.id) ? (dt[u.id]?.gec ? { e, u, d: 'gec', gec: dt[u.id].gec } : { e, u, d: 'geldi' }) : { e, u, d: 'gelmedi', neden: dt[u.id]?.neden }))
     })
     const bas = ['Tarih', 'Gün', 'Çalışma', 'Tür', 'Saat', 'Kişi', 'Birim', 'Durum', 'Açıklama'].map((v) => ({ v, stil: 'baslik' as const }))
     const satirYaz = (x: Satir) => [tarihTR(x.e.tarih), GUN[new Date(x.e.tarih + 'T12:00').getDay()], x.e.baslik, x.e.birim === 'genel' ? 'Genel çalışma' : `${birim(x.e.birim).kisa} çalışması`, `${x.e.saat}–${x.e.bitis}`, x.u.ad, birim(x.u.birim).kisa,
@@ -136,7 +136,7 @@ function Yoklama({ kap }: { kap: BirimId | 'hepsi' }) {
   const e = veri.etkinlikler.find((x) => x.id === sec)
   const SIRA: BirimId[] = ['kompozit', 'mekanik', 'elektronik', 'sosyal']
   const kendi = ben!.birim
-  const kisiler = (e ? veri.uyeler.filter((u) => e.birim === 'genel' || u.birim === e.birim) : [])
+  const kisiler = (e ? veri.uyeler.filter((u) => !mezunMu(u) && (e.birim === 'genel' || u.birim === e.birim)) : [])
     .sort((x, y) => (x.birim === kendi ? -1 : 0) - (y.birim === kendi ? -1 : 0) || SIRA.indexOf(x.birim) - SIRA.indexOf(y.birim) || x.ad.localeCompare(y.ad, 'tr'))
   const kayit = veri.yoklama[sec]
   const detay0 = veri.yoklamaDetay?.[sec] ?? {}
@@ -144,7 +144,7 @@ function Yoklama({ kap }: { kap: BirimId | 'hepsi' }) {
   const ilkD = (id: string): D => {
     const k = veri.yoklama[id]; const dt = veri.yoklamaDetay?.[id] ?? {}
     const ev = veri.etkinlikler.find((x) => x.id === id)
-    const l = ev ? veri.uyeler.filter((u) => ev.birim === 'genel' || u.birim === ev.birim) : []
+    const l = ev ? veri.uyeler.filter((u) => !mezunMu(u) && (ev.birim === 'genel' || u.birim === ev.birim)) : []
     return Object.fromEntries(l.map((u) => [u.id, k?.includes(u.id) ? { d: dt[u.id]?.gec ? 'gec' : 'geldi', gec: dt[u.id]?.gec } : { d: k ? 'gelmedi' : 'geldi', neden: dt[u.id]?.neden }]))
   }
   const [dur, setDur] = useState<D>(() => ilkD(sec))
@@ -396,7 +396,7 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const { veri, ben } = s
   const tr = useTarih()
   const ALAN = veri.alanlar ?? ALT_SISTEMLER
-  const kisiler = veri.uyeler.filter((u) => birimde(u) && !u.ayrildi)
+  const kisiler = veri.uyeler.filter((u) => birimde(u) && !u.ayrildi && !mezunMu(u))
   const varsayilanKisi = kisiler.find((u) => u.id !== ben!.id)?.id ?? kisiler[0]?.id
   const [atananlar, setAtananlar] = useState<string[]>(() => (varsayilanKisi ? [varsayilanKisi] : []))
   const [baslik, setBaslik] = useState('')
@@ -406,6 +406,8 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const ilkTBirim: BirimId = TEST_BIRIMLERI.includes(ben!.birim) ? ben!.birim : 'elektronik'
   const [tBirim, setTBirim] = useState<BirimId>(ilkTBirim)
   const [tAlt, setTAlt] = useState<string>(ALAN[ilkTBirim]?.[0] ?? '')
+  const [duzenle, setDuzenle] = useState<Gorev | null>(null)
+  const [silOnay, setSilOnay] = useState<Gorev | null>(null)
   // Ortak görevler aynı grup anahtarıyla tek satırda gösterilir
   const hamListe = veri.gorevler.filter((g) => {
     const ekip = g.ekip?.length ? g.ekip : [g.atanan]
@@ -427,10 +429,66 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
     setAtananlar((once) => [...new Set([...once, ...eslesen])])
   }
   const birimAlanlari = [...new Set(kisiler.flatMap((u) => u.etiketler))]
+  const formuSifirla = () => {
+    setDuzenle(null)
+    setBaslik('')
+    setAciklama('')
+    setSon(gun(7))
+    setTestMi(false)
+    setTBirim(ilkTBirim)
+    setTAlt(ALAN[ilkTBirim]?.[0] ?? '')
+    setAtananlar(varsayilanKisi ? [varsayilanKisi] : [])
+  }
+  const duzenleAc = (g: Gorev) => {
+    setDuzenle(g)
+    setAtananlar(g.ekip?.length ? [...g.ekip] : [g.atanan])
+    setBaslik(g.baslik)
+    setSon(g.son)
+    setAciklama(g.aciklama ?? '')
+    setTestMi(Boolean(g.test))
+    if (g.test) { setTBirim(g.test.birim); setTAlt(g.test.altSistem) }
+  }
+  const sil = (g: Gorev) => {
+    const anahtar = g.grup ?? g.id
+    s.guncelle((v) => ({ ...v, gorevler: v.gorevler.filter((x) => (x.grup ?? x.id) !== anahtar) }))
+    s.kaydet('gorev', `${g.baslik} görevini sildi`)
+    s.tost('Görev silindi')
+    if (duzenle && (duzenle.grup ?? duzenle.id) === anahtar) formuSifirla()
+    setSilOnay(null)
+  }
   const ver = () => {
     if (!baslik.trim() || atananlar.length === 0) return s.tost('En az bir kişi ve görev başlığı seç')
-    const grup = atananlar.length > 1 ? yeniId('gg') : undefined
     const test = testMi ? { birim: tBirim, altSistem: tAlt } : undefined
+    if (duzenle) {
+      const eskiAnahtar = duzenle.grup ?? duzenle.id
+      const yeniGrup = atananlar.length > 1 ? (duzenle.grup ?? yeniId('gg')) : undefined
+      s.guncelle((v) => {
+        const mevcutlar = v.gorevler.filter((x) => (x.grup ?? x.id) === eskiAnahtar)
+        const diger = v.gorevler.filter((x) => (x.grup ?? x.id) !== eskiAnahtar)
+        const ortakBitti = mevcutlar.find((x) => x.durum === 'bitti')
+        const guncel: Gorev[] = atananlar.map((atanan) => {
+          const eski = mevcutlar.find((x) => x.atanan === atanan)
+          return {
+            id: eski?.id ?? yeniId('gr'),
+            baslik: baslik.trim(),
+            aciklama: aciklama.trim() || undefined,
+            atayan: eski?.atayan ?? duzenle.atayan,
+            atanan,
+            son,
+            durum: eski?.durum ?? (ortakBitti ? 'bitti' : 'bekliyor'),
+            bitis: eski?.bitis ?? ortakBitti?.bitis,
+            ...(yeniGrup ? { grup: yeniGrup, ekip: atananlar } : {}),
+            ...(test ? { test } : {}),
+          }
+        })
+        return { ...v, gorevler: [...guncel, ...diger] }
+      })
+      s.kaydet('gorev', `${baslik.trim()} görevini güncelledi`)
+      s.tost('Görev güncellendi')
+      formuSifirla()
+      return
+    }
+    const grup = atananlar.length > 1 ? yeniId('gg') : undefined
     const yeniGorevler: Gorev[] = atananlar.map((atanan) => ({
       id: yeniId('gr'),
       baslik: baslik.trim(),
@@ -455,7 +513,10 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   return (
     <div className="izgara" style={{ gridTemplateColumns: '360px 1fr' }}>
       <div className="blok">
-        <h3>Görev ver</h3>
+        <h3>
+          {duzenle ? 'Görevi düzenle' : 'Görev ver'}
+          {duzenle && <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={formuSifirla}>Vazgeç</button>}
+        </h3>
         <div className="form-satir">
           <label>Kime <span className="etk">({atananlar.length} kişi)</span></label>
           <div className="etiket-satir" style={{ alignItems: 'center', marginBottom: 6 }}>
@@ -494,7 +555,7 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
           </div>
         )}
         <div className="form-satir"><label>Açıklama</label><textarea className="alan" style={{ minHeight: 56 }} value={aciklama} onChange={(e) => setAciklama(e.target.value)} placeholder={testMi ? 'Test amacı, beklenen değerler veya notlar' : ''} /></div>
-        <button className="btn" style={{ width: '100%' }} onClick={ver}><I n="send" s={14} /> Görevi ver</button>
+        <button className="btn" style={{ width: '100%' }} onClick={ver}><I n={duzenle ? 'check' : 'send'} s={14} /> {duzenle ? 'Değişiklikleri kaydet' : 'Görevi ver'}</button>
       </div>
       <div className="blok">
         <h3>Birimin görevleri <span className="a">{bekleyenSay} bekleyen · {bitenSay} biten</span></h3>
@@ -505,8 +566,9 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
           const gec = !bitti && g.son < b
           const ekip = g.ekip?.length ? g.ekip : [g.atanan]
           const bagliTest = gorevTesti(veri, g)
+          const secili = duzenle && (duzenle.grup ?? duzenle.id) === (g.grup ?? g.id)
           return (
-            <div key={g.grup ?? g.id} className="satir">
+            <div key={g.grup ?? g.id} className="satir" style={secili ? { background: 'color-mix(in srgb, var(--ton) 8%, transparent)', borderRadius: 10, paddingLeft: 8, paddingRight: 8 } : undefined}>
               <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                 {ekip.slice(0, 3).map((id, i) => (
                   <span key={id} style={{ marginLeft: i ? -8 : 0 }}><Av u={s.uye(id)} s={28} /></span>
@@ -527,10 +589,22 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
                 </button>
               )}
               {bitti ? <Rozet c="#2E9E5B"><I n="check" s={11} /> {bitis ? tr.kisa(bitis) : ''} bitti</Rozet> : <Rozet c={gec ? '#D93838' : '#6B7280'}>{gec ? 'Gecikti' : tr.kisa(g.son)}</Rozet>}
+              <button type="button" className="ikon-btn" style={{ width: 26, height: 26 }} title="Görevi düzenle" aria-label="Görevi düzenle" onClick={() => duzenleAc(g)}><I n="pencil" s={13} /></button>
+              <button type="button" className="ikon-btn" style={{ width: 26, height: 26 }} title="Görevi sil" aria-label="Görevi sil" onClick={() => setSilOnay(g)}><I n="trash" s={13} /></button>
             </div>
           )
         })}
       </div>
+      {silOnay && (
+        <Pencere kapat={() => setSilOnay(null)} genislik={420}>
+          <h2>Görevi sil</h2>
+          <p className="etk" style={{ margin: '8px 0 16px', lineHeight: 1.5 }}><b>{silOnay.baslik}</b> görevini silmek istediğine emin misin? Atanan tüm kişilerin listesinden kaldırılır.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
+            <button type="button" className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
+          </div>
+        </Pencere>
+      )}
     </div>
   )
 }
@@ -540,7 +614,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
   const { veri } = s
   const tr = useTarih()
   const liste = veri.raporlar.filter((r) => { const u = s.uye(r.uye); return u && birimde(u) }).sort((a, b) => b.tarih.localeCompare(a.tarih))
-  const yazmayan = veri.uyeler.filter((u) => birimde(u) && u.rol === 'uye' && !veri.raporlar.some((r) => r.uye === u.id && r.tarih >= gun(-7)))
+  const yazmayan = veri.uyeler.filter((u) => birimde(u) && !mezunMu(u) && u.rol === 'uye' && !veri.raporlar.some((r) => r.uye === u.id && r.tarih >= gun(-7)))
   return (
     <div className="izgara" style={{ gridTemplateColumns: '1fr 280px' }}>
       <div className="blok">
@@ -572,7 +646,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
 function Aktiflik({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri } = s
-  const satirlar = veri.uyeler.filter(birimde).map((u) => ({ u, k: katilim(veri, u), rapor: veri.raporlar.filter((r) => r.uye === u.id).length, gorev: veri.gorevler.filter((g) => g.atanan === u.id && !gorevBittiMi(veri, g)).length, biten: veri.gorevler.filter((g) => g.atanan === u.id && gorevBittiMi(veri, g)).length }))
+  const satirlar = veri.uyeler.filter((u) => birimde(u) && !mezunMu(u)).map((u) => ({ u, k: katilim(veri, u), rapor: veri.raporlar.filter((r) => r.uye === u.id).length, gorev: veri.gorevler.filter((g) => g.atanan === u.id && !gorevBittiMi(veri, g)).length, biten: veri.gorevler.filter((g) => g.atanan === u.id && gorevBittiMi(veri, g)).length }))
     .sort((a, b) => b.k.genel.yuzde + b.k.birim.yuzde - (a.k.genel.yuzde + a.k.birim.yuzde))
   const renk = (y: number) => (y >= 75 ? '#2E9E5B' : y >= 50 ? '#E5A11B' : '#D93838')
   return (
@@ -676,7 +750,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
         <h3>Üyeler <span className="a">{veri.uyeler.filter(birimde).length} kişi{s.ana ? ' · rolü değiştirmek için kişiye tıkla' : ''}</span></h3>
         <table className="tablo"><thead><tr><th>Ad</th><th>Birim</th><th>Rol</th><th>Alan</th><th>Katılış</th></tr></thead>
           <tbody>{veri.uyeler.filter(birimde).map((u) => (
-            <tr key={u.id} onClick={() => setKart(u)} style={{ cursor: 'pointer' }}><td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Av u={u} s={24} /><b style={{ fontWeight: 550 }}>{u.ad}</b></span></td><td>{u.birim === 'genel' ? <span className="etk">—</span> : <BirimRozet b={u.birim} />}</td><td>{u.rol === 'uye' ? 'Üye' : rolAdi(u)}</td><td className="etk">{u.etiketler.join(', ')}</td><td className="etk">{u.katilis}</td></tr>
+            <tr key={u.id} onClick={() => setKart(u)} style={{ cursor: 'pointer' }}><td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Av u={u} s={24} /><b style={{ fontWeight: 550 }}>{u.ad}</b>{mezunMu(u) && <Rozet c="#7C5CE0">Mezun</Rozet>}</span></td><td>{u.birim === 'genel' ? <span className="etk">—</span> : <BirimRozet b={u.birim} />}</td><td>{mezunMu(u) ? 'Eski üye' : u.rol === 'uye' ? 'Üye' : rolAdi(u)}</td><td className="etk">{u.etiketler.filter((e) => e !== 'Mezun').join(', ')}</td><td className="etk">{u.katilis}</td></tr>
           ))}</tbody></table>
       </div>
       <div className="izgara" style={{ gap: 10 }}>
@@ -690,7 +764,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
             <h3>Bekleyen davetler</h3>
             {veri.davetler.filter((d) => ana || d.birim === ben?.birim).map((d) => (
               <div key={d.kod} className="satir">
-                <div style={{ minWidth: 0, flex: 1 }}><b className="secilebilir" style={{ fontFamily: 'ui-monospace, monospace' }}>{d.kod}</b><div className="etk" style={{ overflowWrap: 'anywhere' }}>{[d.ad, d.mail, d.rol === 'kaptan' ? `${birim(d.birim).kisa} kaptanı` : birim(d.birim).kisa, tr.goreli(d.zaman)].filter(Boolean).join(' · ')}</div></div>
+                <div style={{ minWidth: 0, flex: 1 }}><b className="secilebilir" style={{ fontFamily: 'ui-monospace, monospace' }}>{d.kod}</b><div className="etk" style={{ overflowWrap: 'anywhere' }}>{[d.ad, d.mail, d.mezun || d.etiketler?.includes('Mezun') ? 'Mezun · Arşiv' : d.rol === 'kaptan' ? `${birim(d.birim).kisa} kaptanı` : birim(d.birim).kisa, tr.goreli(d.zaman)].filter(Boolean).join(' · ')}</div></div>
                 <button className="ikon-btn" title="Kodu kopyala" onClick={() => { void navigator.clipboard?.writeText(d.kod); s.tost('Kod kopyalandı') }}><I n="copy" s={14} /></button>
                 <button className="ikon-btn" title="Düzenle" onClick={() => setDavet(d)}><I n="pencil" s={14} /></button>
                 <button className="ikon-btn" title="Daveti iptal et" onClick={() => setIptal(d)}><I n="x" s={15} /></button>
@@ -723,31 +797,35 @@ function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
   const [ad, setAd] = useState(d?.ad ?? '')
   const [b, setB] = useState<BirimId>(d?.birim ?? (ana ? 'elektronik' : ben!.birim))
   const [yil, setYil] = useState(d?.yil ?? sezonYili())
+  const [mezun, setMezun] = useState(Boolean(d?.mezun || d?.etiketler?.includes('Mezun')))
   const [kod, setKod] = useState<string | null>(null)
   const olustur = () => {
-    if (!/^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())) return s.tost('Okul maili gir (ad.soyad@gtu.edu.tr)')
+    const mailGecerli = mezun ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/i.test(mail.trim()) : /^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())
+    if (!mailGecerli) return s.tost(mezun ? 'Geçerli bir e-posta adresi gir' : 'Okul maili gir (ad.soyad@gtu.edu.tr)')
     const m = mail.trim().toLowerCase()
     if (s.veri.uyeler.some((u) => u.mail?.toLowerCase() === m)) return s.tost('Bu mail zaten bir üyeye ait')
     if (s.veri.davetler.some((x) => x.kod !== d?.kod && x.mail.toLowerCase() === m)) return s.tost('Bu maile zaten bekleyen bir davet var')
+    const mezunEtiket = (mevcut: string[]) => (mezun ? [...new Set([...mevcut, 'Mezun'])] : mevcut.filter((x) => x !== 'Mezun'))
     if (d) {
       // Düzenleme: kod aynı kalır, mail/ad/birim/yıl değişir (birim kaptanı davetinde etiket yeni birime göre güncellenir)
-      const et = d.rol === 'kaptan' && d.birim !== b ? [`${birim(b).kisa} Kaptanı`] : d.etiketler
-      s.guncelle((v) => ({ ...v, davetler: v.davetler.map((x) => (x.kod === d.kod ? { ...x, mail: m, ad: ad.trim() || undefined, birim: b, yil, etiketler: et } : x)) }))
-      s.kaydet('davet', 'Davet kodunu düzenledi', [d.kod, d.mail !== m && `Mail: ${d.mail} → ${m}`, d.birim !== b && `Birim: ${birim(d.birim).kisa} → ${birim(b).kisa}`, (d.ad ?? '') !== ad.trim() && `Ad: ${ad.trim() || '—'}`, d.yil !== yil && `Yıl: ${yil}`].filter(Boolean).join('\n'))
+      const baz = d.rol === 'kaptan' && d.birim !== b ? [`${birim(b).kisa} Kaptanı`] : d.etiketler
+      const et = mezunEtiket(baz)
+      s.guncelle((v) => ({ ...v, davetler: v.davetler.map((x) => (x.kod === d.kod ? { ...x, mail: m, ad: ad.trim() || undefined, birim: b, yil, etiketler: et, mezun: mezun || undefined } : x)) }))
+      s.kaydet('davet', 'Davet kodunu düzenledi', [d.kod, d.mail !== m && `Mail: ${d.mail} → ${m}`, d.birim !== b && `Birim: ${birim(d.birim).kisa} → ${birim(b).kisa}`, (d.ad ?? '') !== ad.trim() && `Ad: ${ad.trim() || '—'}`, d.yil !== yil && `Yıl: ${yil}`, mezun && 'Mezun'].filter(Boolean).join('\n'))
       s.tost('Davet güncellendi'); return kapat()
     }
-    const k = davetKodu(); setKod(k); s.kaydet('davet', 'Davet kodu oluşturdu', `${birim(b).kisa} · ${yil} katılımlı`)
-    s.guncelle((v) => ({ ...v, davetler: [{ kod: k, mail: m, ad: ad.trim() || undefined, birim: b, yil, etiketler: [], zaman: bugunStr() }, ...v.davetler] }))
+    const k = davetKodu(); setKod(k); s.kaydet('davet', mezun ? 'Mezun davet kodu oluşturdu' : 'Davet kodu oluşturdu', `${birim(b).kisa} · ${yil} katılımlı`)
+    s.guncelle((v) => ({ ...v, davetler: [{ kod: k, mail: m, ad: ad.trim() || undefined, birim: b, yil, etiketler: mezun ? ['Mezun'] : [], zaman: bugunStr(), ...(mezun ? { mezun: true } : {}) }, ...v.davetler] }))
   }
   return (
     <Pencere kapat={kapat} genislik={480}>
       <h2>{d ? `${d.kod} davetini düzenle` : 'Davet kodu oluştur'}</h2>
-      <div className="etk" style={{ marginBottom: 14 }}>Kod sadece bu okul mailiyle kullanılabilir ve tek seferliktir.</div>
+      <div className="etk" style={{ marginBottom: 14 }}>{mezun ? 'Mezun / eski üye daveti: kişisel mail kabul edilir. Kişi sadece profilini, geçmiş sezonları, ekibi ve galeriyi görür.' : 'Kod sadece bu okul mailiyle kullanılabilir ve tek seferliktir.'}</div>
       {kod ? (
         <div style={{ textAlign: 'center', padding: '10px 0' }}>
-          <div className="etk">Davet kodu</div>
+          <div className="etk">{mezun ? 'Mezun davet kodu' : 'Davet kodu'}</div>
           <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '.08em', fontFamily: 'ui-monospace, monospace', margin: '6px 0 10px', color: 'var(--ton-yazi)' }} className="secilebilir">{kod}</div>
-          <div className="etk" style={{ marginBottom: 14 }}>{mail} · {birim(b).kisa} · {yil} katılımlı</div>
+          <div className="etk" style={{ marginBottom: 14 }}>{mail} · {mezun ? 'Mezun · ' : ''}{birim(b).kisa} · {yil} katılımlı</div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button className="btn ince" onClick={() => { void navigator.clipboard?.writeText(kod); s.tost('Kod kopyalandı') }}><I n="copy" s={14} /> Kopyala</button>
             <button className="btn" onClick={kapat}>Tamam</button>
@@ -755,15 +833,24 @@ function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
         </div>
       ) : (
         <>
+          {ana && (
+            <div className="form-satir" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)', marginBottom: 12 }}>
+              <div>
+                <b style={{ fontSize: 13 }}><I n="graduation-cap" s={13} /> Eski üye / Mezun daveti</b>
+                <div className="etk" style={{ fontSize: 11.5 }}>Aktif ekibe ve kanallara düşmez, sadece arşiv ve profilini görür</div>
+              </div>
+              <Anahtar acik={mezun} degis={setMezun} />
+            </div>
+          )}
           <div className="yan-yana">
-            <div className="form-satir"><label>Okul maili</label><input className="alan" autoFocus placeholder="ad.soyad@gtu.edu.tr" value={mail} onChange={(e) => setMail(e.target.value)} /></div>
+            <div className="form-satir"><label>{mezun ? 'E-posta' : 'Okul maili'}</label><input className="alan" autoFocus placeholder={mezun ? 'ornek@gmail.com veya @gtu.edu.tr' : 'ad.soyad@gtu.edu.tr'} value={mail} onChange={(e) => setMail(e.target.value)} /></div>
             <div className="form-satir"><label>Ad Soyad <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label><input className="alan" value={ad} onChange={(e) => setAd(e.target.value)} /></div>
           </div>
           <div className="yan-yana">
             <div className="form-satir"><label>Birim</label><Secici<BirimId> deger={b} disabled={!ana} degis={setB} secenekler={birimSecenek(['kompozit', 'mekanik', 'elektronik', 'sosyal'])} /></div>
-            <div className="form-satir"><label>Takıma katılış yılı</label><Secici<number> deger={yil} degis={setYil} secenekler={[2026, 2025, 2024, 2023].map((y) => ({ id: y, ad: String(y) }))} /></div>
+            <div className="form-satir"><label>Takıma katılış yılı</label><Secici<number> deger={yil} degis={setYil} secenekler={Array.from({ length: 10 }, (_, i) => sezonYili() - i).map((y) => ({ id: y, ad: String(y) }))} /></div>
           </div>
-          <div className="etk" style={{ marginBottom: 10 }}>Alanını ve yetkisini sonra kaptanlar kişinin profil kartından ayarlar.</div>
+          <div className="etk" style={{ marginBottom: 10 }}>{mezun ? 'Hesap açıldıktan sonra geçmiş sezon ekip ağacından ilgili kaydı bu hesaba bağlayabilirsin.' : 'Alanını ve yetkisini sonra kaptanlar kişinin profil kartından ayarlar.'}</div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={olustur}>{d ? <><I n="check" s={14} /> Kaydet</> : <><I n="key" s={14} /> Oluştur</>}</button></div>
         </>
       )}
@@ -785,15 +872,16 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
   const arsivdeki = veri.sezonlar.find((x) => x.id === yeniId && x.id !== z.id)
   const [adim, setAdim] = useState(1)
   const [anladim, setAnladim] = useState(false)
-  const [devam, setDevam] = useState<string[]>(veri.uyeler.map((u) => u.id))
+  const aktifUyeler = veri.uyeler.filter((u) => !mezunMu(u))
+  const [devam, setDevam] = useState<string[]>(aktifUyeler.map((u) => u.id))
   const [kaptanSifirla, setKaptanSifirla] = useState(true)
   const SIRA: BirimId[] = ['genel', 'kompozit', 'mekanik', 'elektronik', 'sosyal']
-  const ayrilan = veri.uyeler.filter((u) => !devam.includes(u.id))
+  const ayrilan = aktifUyeler.filter((u) => !devam.includes(u.id))
   const bitir = () => {
     if (yeniId === z.id) return s.tost('Yeni sezon şu anki sezonla aynı olamaz')
     const bugun = bugunStr()
     const yoklamaSay = Object.keys(veri.yoklama).length
-    const ort = yoklamaSay && veri.uyeler.length ? Math.round((Object.values(veri.yoklama).reduce((t, l) => t + l.length, 0) / (yoklamaSay * veri.uyeler.length)) * 100) : 0
+    const ort = yoklamaSay && aktifUyeler.length ? Math.round((Object.values(veri.yoklama).reduce((t, l) => t + l.length, 0) / (yoklamaSay * aktifUyeler.length)) * 100) : 0
     const ozet = [
       { ad: 'Rapor', deger: String(veri.raporlar.length) },
       { ad: 'Görev', deger: `${veri.gorevler.filter((g) => g.durum === 'bitti').length} / ${veri.gorevler.length} bitti` },
@@ -801,15 +889,16 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
       { ad: 'Test', deger: String(veri.testler.length) },
     ]
     const KROL = { ana: 'kaptan', kaptan: 'birimKaptani', uye: 'uye' } as const
-    const kadro: KadroKisi[] = veri.uyeler.map((u) => ({ id: `k-${u.id}`, ad: u.ad, birim: u.birim, rol: KROL[u.rol as keyof typeof KROL] ?? 'uye', uye: u.id }))
+    const kadro: KadroKisi[] = aktifUyeler.map((u) => ({ id: `k-${u.id}`, ad: u.ad, birim: u.birim, rol: KROL[u.rol as keyof typeof KROL] ?? 'uye', uye: u.id }))
     const ben = s.ben!
     s.guncelle((v) => ({
       ...v,
       sezonlar: [
         ...(arsivdeki ? [] : [{ id: yeniId, ad: yeniAd, aktif: true, kaptan: ben.ad, uyeSayisi: devam.length }]),
-        ...v.sezonlar.map((x) => (x.id === yeniId ? { ...x, aktif: true, uyeSayisi: devam.length } : x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: v.uyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
+        ...v.sezonlar.map((x) => (x.id === yeniId ? { ...x, aktif: true, uyeSayisi: devam.length } : x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: aktifUyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
       ],
       uyeler: v.uyeler.map((u) => {
+        if (mezunMu(u)) return u
         const birimKaptani = u.rol === 'kaptan'
         const gecmis = birimKaptani || u.rol === 'ana' ? [...(u.gecmis ?? []), { sezon: z.ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'ana' ? 'Takım Kaptanı' : 'Birim Kaptanı' }] : u.gecmis
         const kazanilanSezon = aktifSezonRozetleri(v, u)
@@ -850,9 +939,9 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
       {adim === 3 && <>
         <h2>Kimler devam ediyor?</h2>
         <div className="etk" style={{ margin: '6px 0 10px' }}>Herkes işaretli geliyor. Ayrılanların işaretini kaldır. Ayrılanlar {z.ad} arşivinde ve kadrosunda kalır, yeni sezonu göremez.</div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}><button className="btn ince kucuk" onClick={() => setDevam(veri.uyeler.map((u) => u.id))}>Hepsi devam</button><span className="etk" style={{ marginLeft: 'auto', alignSelf: 'center' }}>{devam.length} devam · {ayrilan.length} ayrılıyor</span></div>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}><button className="btn ince kucuk" onClick={() => setDevam(aktifUyeler.map((u) => u.id))}>Hepsi devam</button><span className="etk" style={{ marginLeft: 'auto', alignSelf: 'center' }}>{devam.length} devam · {ayrilan.length} ayrılıyor</span></div>
         <div className="sk-kisiler">
-          {SIRA.map((bi) => { const l = veri.uyeler.filter((u) => u.birim === bi); if (!l.length) return null; return (
+          {SIRA.map((bi) => { const l = aktifUyeler.filter((u) => u.birim === bi); if (!l.length) return null; return (
             <div key={bi}>
               <div className="yk-grup"><i style={{ background: birim(bi).renk }} />{birim(bi).kisa} <span className="etk">· {l.filter((u) => devam.includes(u.id)).length}/{l.length}</span></div>
               {l.map((u) => (

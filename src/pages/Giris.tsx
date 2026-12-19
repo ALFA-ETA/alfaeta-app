@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useS } from '../store'
-import { bugunStr, DEMO, type Uye } from '../data/demo'
+import { bugunStr, DEMO, mezunMu, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { I } from '../ui'
 import { ONLINE, sb } from '../online'
@@ -56,7 +56,7 @@ export default function Giris() {
   const [hata, setHata] = useState('')
 
   const git = (a: Adim) => { setAdim(a); setHata(''); setKod(''); setSifre(''); setSifre2('') }
-  const mailOk = () => /^[^@\s]+@gtu\.edu\.tr$/i.test(mail.trim())
+  const mailOk = () => /^[^@\s]+@[^@\s]+\.[^@\s]+$/i.test(mail.trim())
   const kisi = () => s.veri.uyeler.find((u) => u.mail?.toLowerCase() === mail.trim().toLowerCase())
   const gir = () => {
     try { localStorage.setItem('alfaeta-son-mail', mail.trim().toLowerCase()) } catch { /* */ }
@@ -70,11 +70,13 @@ export default function Giris() {
       const d = s.veri.davetler.find((x) => x.kod.toUpperCase() === kod)
       const m = mail.trim().toLowerCase()
       const ad = m.split('@')[0].split(/[._-]+/).filter(Boolean).map((p) => p.charAt(0).toLocaleUpperCase('tr-TR') + p.slice(1)).join(' ') || 'Yeni üye'
-      const yeni: Uye = { id: yeniId('u'), ad: d?.ad || ad, birim: d?.birim ?? 'elektronik', rol: d?.rol ?? 'uye', etiketler: d?.etiketler ?? [], katilis: d?.yil ?? new Date().getFullYear(), durum: 'on', mail: m, sonGorulme: bugunStr(), aktifGun: 0 }
+      const yeni: Uye = { id: yeniId('u'), ad: d?.ad || ad, birim: d?.birim ?? 'elektronik', rol: d?.rol ?? 'uye', etiketler: d?.etiketler ?? [], katilis: d?.yil ?? new Date().getFullYear(), durum: 'on', mail: m, sonGorulme: bugunStr(), aktifGun: 0, ...(d?.mezun ? { mezun: true } : {}) }
       const n = new Date(); const z = `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
       const hg = hosGeldinMesaj(yeni.id, yeni.ad)
-      s.guncelle((v) => ({ ...v, uyeler: [...v.uyeler, yeni], davetler: v.davetler.filter((x) => x.kod.toUpperCase() !== kod), mesajlar: v.mesajlar.some((m) => m.id === hg.id) ? v.mesajlar : [...v.mesajlar, hg], kayitlar: [{ id: `k${Date.now()}`, kisi: yeni.id, tur: 'uye', metin: 'davet koduyla takıma katıldı', zaman: z }, ...(v.kayitlar ?? [])] }))
+      const mezun = mezunMu(yeni)
+      s.guncelle((v) => ({ ...v, uyeler: [...v.uyeler, yeni], davetler: v.davetler.filter((x) => x.kod.toUpperCase() !== kod), mesajlar: mezun || v.mesajlar.some((m) => m.id === hg.id) ? v.mesajlar : [...v.mesajlar, hg], kayitlar: [{ id: `k${Date.now()}`, kisi: yeni.id, tur: 'uye', metin: mezun ? 'mezun davetiyle hesabını açtı' : 'davet koduyla takıma katıldı', zaman: z }, ...(v.kayitlar ?? [])] }))
       s.girisYap(yeni.id)
+      if (mezun) s.git({ sayfa: 'sezonlar' })
       setTimeout(() => s.tost(`Hoş geldin ${ad.split(' ')[0]}`), 300)
       return
     }
@@ -138,7 +140,9 @@ export default function Giris() {
         if (adim === 'ilk-sifre' && yeniKatildi.current && uid) {
           yeniKatildi.current = false
           s.guncelle((v) => {
-            const ad = yeniAd || v.uyeler.find((x) => x.id === uid)?.ad
+            const uye = v.uyeler.find((x) => x.id === uid)
+            if (mezunMu(uye)) return v
+            const ad = yeniAd || uye?.ad
             if (!ad) return v
             const hg = hosGeldinMesaj(uid, ad)
             return v.mesajlar.some((x) => x.id === hg.id) ? v : { ...v, mesajlar: [...v.mesajlar, hg] }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, mezunMu, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
@@ -61,7 +61,7 @@ function Kurallar() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: kaptan ? undefined : 'center', gap: 12, marginTop: 14 }}>
             {okudu ? <Rozet c="#2E9E5B" style={{ fontSize: 13, padding: '6px 12px' }}><I n="circle-check" s={14} /> Okudun ve onayladın</Rozet>
               : <button className="btn" onClick={() => { s.guncelle((v) => ({ ...v, kurallarOkuyan: [...v.kurallarOkuyan, ben!.id] })); s.tost('Kuralları onayladın') }}><I n="check" s={15} /> Okudum, kabul ediyorum</button>}
-            {kaptan && <span className="etk">{veri.kurallarOkuyan.length} / {veri.uyeler.length} üye onayladı</span>}
+            {kaptan && <span className="etk">{veri.kurallarOkuyan.length} / {veri.uyeler.filter((u) => !mezunMu(u)).length} üye onayladı</span>}
             {kaptan && <button className="btn ince kucuk sag" onClick={() => (s.ana ? s.katmanAc('sezon-ayar:kurallar') : s.git({ sayfa: 'kaptan', sekme: 'kurallar' }))}><I n="pencil" s={12} /> Kuralları düzenle</button>}
           </div>
         </div>
@@ -157,7 +157,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const alt = useRef<HTMLDivElement>(null)
   const simdi = simdiStr()
   const mesajlar = veri.mesajlar.filter((m) => m.kanal === kanalId && (!m.zamanli || m.zamanli <= simdi || m.yazar === ben!.id)).sort((a, b) => a.zaman.localeCompare(b.zaman))
-  const uyeler = veri.uyeler.filter((u) => kanalGorur(k, u)).map((u) => etkinlikFiltre(u, ben?.id, s.ayar))
+  const uyeler = veri.uyeler.filter((u) => !mezunMu(u) && kanalGorur(k, u)).map((u) => etkinlikFiltre(u, ben?.id, s.ayar))
   const [uyeAcik, setUyeAcik] = useState(() => { try { return localStorage.getItem('alfaeta-uye-panel') === 'acik' } catch { return false } })
   const uyeDegis = () => setUyeAcik((a) => { try { localStorage.setItem('alfaeta-uye-panel', a ? 'kapali' : 'acik') } catch { /* */ } return !a })
   useEffect(() => { alt.current?.scrollIntoView() }, [mesajlar.length])
