@@ -314,6 +314,7 @@ Deno.serve(async (req) => {
     mod?: 'malzeme' | 'genel' | 'proje'
     birim?: string
     gecmis?: { rol: 'user' | 'assistant'; metin: string }[]
+    ekler?: { ad?: string; icerik?: string; etiket?: string }[]
     dosya?: string
     baslik?: string
     ozet?: string
@@ -407,6 +408,10 @@ Deno.serve(async (req) => {
     const appTtr = (ttrRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((b) => b.durum !== 'bitti')
     const kritikMalzeme = (malzemeRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((m) => !m.arsiv && Number(m.miktar ?? 0) <= Number(m.min ?? 0)).slice(0, 25)
 
+    const ekBlok = (body.ekler ?? []).slice(0, 3)
+      .filter((e) => e?.ad && e?.icerik)
+      .map((e) => `=== KULLANICININ EKLEDİĞİ DOSYA: ${e.ad}${e.etiket ? ` [${e.etiket}]` : ''} ===\n${String(e.icerik).slice(0, 10000)}`)
+
     const baglam = [
       `BUGÜN: ${bugun} | ÜYE: ${uye.ad ?? 'Üye'} | YETKİLİ BÖLÜMLER: ${tamKaptan ? 'TÜM BÖLÜMLER (Kaptan)' : (kadro.bolumler.join(', ') || 'Atanmamış')}`,
       agents ? `=== AGENTS.md ===\n${agents.slice(0, 4500)}` : '',
@@ -414,6 +419,7 @@ Deno.serve(async (req) => {
       hatlar ? `=== ortak/haberlesme/hatlar.yaml ===\n${hatlar.slice(0, 2800)}` : '',
       kurallar ? `=== kurallar/2026/elektrik-kurallari.md (özet) ===\n${kurallar.slice(0, 3200)}` : '',
       ...durumlar,
+      ...ekBlok,
       appTestler.length ? '=== UYGULAMA: TEST VE ARIZA GÜNLÜĞÜ ===\n' + appTestler.map((t) => `- [${t.tur}/${t.sonuc}] ${t.tarih} ${t.baslik} (${t.birim}/${t.altSistem}): ${t.amac ?? ''}${t.sorun ? ` | Sorun: ${t.sorun}` : ''}${t.cozum ? ` | Çözüm: ${t.cozum}` : ''}`).join('\n') : '',
       appRaporlar.length ? '=== UYGULAMA: SON HAFTALIK RAPORLAR ===\n' + appRaporlar.map((r) => `- ${r.tarih}: ${String(r.metin ?? '').slice(0, 200)}`).join('\n') : '',
       appTtr.length ? '=== UYGULAMA: DEVAM EDEN TTR BÖLÜMLERİ ===\n' + appTtr.map((b) => `- ${b.ad} (${b.birim}) | ${b.durum} | Son: ${b.son ?? '—'}`).join('\n') : '',

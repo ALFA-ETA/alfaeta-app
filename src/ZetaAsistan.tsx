@@ -178,6 +178,9 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         <b style={{ fontSize: 13.5 }}>ZETA</b>
         <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
         <span style={{ flex: 1 }} />
+        <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Proje Modu (Tam ekran)" aria-label="ZETA Proje Moduna Geç" onClick={() => s.katmanAc('zeta-proje')}>
+          <I n="maximize" s={15} />
+        </button>
         <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni görüşme" aria-label="Yeni görüşme" onClick={yeniSohbet}>
           <I n="square-pen" s={16} />
         </button>
@@ -189,7 +192,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       <div className="zeta-govde">
         {mesajlar.length === 0 ? (
           <div className="zeta-bos">
-            {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad}!</div>}
+            {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad.trim().split(/\s+/).length > 1 ? ben.ad.trim().split(/\s+/).slice(0, -1).join(' ') : ben.ad}!</div>}
             <h3>Sana nasıl yardımcı olabilirim?</h3>
             <div className="zeta-komutlar">
               {(mod === 'proje' ? PROJE_KOMUTLAR : KOMUTLAR).map((k) => (
@@ -198,6 +201,17 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="zeta-proje-gecis"
+              onClick={() => s.katmanAc('zeta-proje')}
+            >
+              <span className="av bot-av" style={{ width: 28, height: 28 }}><img src="/zeta-logo.webp" alt="" /></span>
+              <div>
+                <b>ZETA Proje Moduna Geç ↗</b>
+                <span>Tam ekran çalışma stüdyosu · GitHub & PDF/KiCad</span>
+              </div>
+            </button>
           </div>
         ) : (
           <div className="zeta-akis">

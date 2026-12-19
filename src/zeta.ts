@@ -5,9 +5,10 @@ import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri } from './data/demo
 import { ONLINE, sb } from './online'
 
 export type ZetaMod = 'genel' | 'malzeme' | 'proje'
+export interface ZetaEk { ad: string; icerik: string; etiket?: string }
 export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string }
 export interface ZetaPrSonuc { url: string; no: number; dal: string }
-export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc }
+export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; ekAdlar?: string[]; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc }
 export interface ZetaSonuc {
   cevap: string
   kaynak: 'ai' | 'yerel'
@@ -83,11 +84,18 @@ export async function zetaSor(
   aktifBirim?: BirimId,
   gecmis: ZetaMesaj[] = [],
   benId?: string,
+  ekler: ZetaEk[] = [],
 ): Promise<ZetaSonuc> {
   if (ONLINE && sb) {
     try {
       const { data, error } = await sb.functions.invoke('zeta', {
-        body: { soru, mod, birim: aktifBirim, gecmis: gecmis.slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })) },
+        body: {
+          soru,
+          mod,
+          birim: aktifBirim,
+          gecmis: gecmis.slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })),
+          ...(ekler.length ? { ekler: ekler.slice(0, 3).map((e) => ({ ad: e.ad, icerik: e.icerik.slice(0, 12000), etiket: e.etiket })) } : {}),
+        },
       })
       if (!error && data && typeof data === 'object' && 'cevap' in data) {
         const d = data as { cevap: string; kalan?: number; limit?: number; prOneri?: ZetaPrOneri }
