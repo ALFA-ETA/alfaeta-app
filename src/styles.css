@@ -1600,6 +1600,9 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .rozet-ipucu-kutu > img { width: 56px; height: 56px; }
 .rozet-ipucu-kutu > b { font-size: 14px; font-weight: 650; }
 .rozet-ipucu-aciklama { color: var(--soluk); font-size: 12.5px; line-height: 1.35; }
+.rozet-ipucu-sezon { font-size: 11.5px; font-weight: 600; color: var(--ton); background: color-mix(in srgb, var(--ton) 12%, transparent); padding: 2px 8px; border-radius: 99px; }
+.rozet-sezon-satir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 9px; border-radius: 10px; background: var(--dolgu); }
+.rozet-sezon-etk { font-size: 11.5px; font-weight: 600; color: var(--soluk); white-space: nowrap; }
 .rozet-tikla { display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: transform .15s, filter .15s; }
 .rozet-tikla:hover { transform: translateY(-2px) scale(1.08); filter: brightness(1.12); }
 .rozet-tikla:focus-visible, .rozet-bos:focus-visible { outline: 2px solid var(--ton); outline-offset: 2px; }
