@@ -1,10 +1,15 @@
 // Supabase Edge Function: ZETA — GTÜ Alfa Eta Takım AI Asistanı
-// OpenAI-uyumlu herhangi bir ücretsiz/ücretli sağlayıcıyla çalışır (Google Gemini, NVIDIA NIM, Groq vb.).
+// OpenAI-uyumlu sağlayıcılarla çalışır (Google Gemini, NVIDIA NIM, Groq vb.) + otomatik yedek sağlayıcı + isteğe bağlı GitHub repo okuyucu.
 // Gizli anahtarlar (Supabase Edge Function Secrets):
-//   ZETA_API_KEY   (zorunlu)
-//   ZETA_API_URL   (isteğe bağlı, varsayılan: https://generativelanguage.googleapis.com/v1beta/openai)
-//   ZETA_MODEL     (isteğe bağlı, varsayılan: gemini-2.5-flash)
-//   ZETA_GUNLUK_LIMIT (isteğe bağlı, varsayılan: 20)
+//   ZETA_API_KEY         (zorunlu)
+//   ZETA_API_URL         (isteğe bağlı, varsayılan: https://generativelanguage.googleapis.com/v1beta/openai)
+//   ZETA_MODEL           (isteğe bağlı, varsayılan: gemini-2.5-flash)
+//   ZETA_YEDEK_API_KEY   (isteğe bağlı — birincil limit yerse otomatik devreye girer)
+//   ZETA_YEDEK_API_URL   (isteğe bağlı — ör. https://integrate.api.nvidia.com/v1)
+//   ZETA_YEDEK_MODEL     (isteğe bağlı — ör. meta/llama-3.3-70b-instruct)
+//   ZETA_GUNLUK_LIMIT    (isteğe bağlı, varsayılan: 20)
+//   ZETA_GITHUB_REPOS    (isteğe bağlı, virgülle ayrılı: ör. ALFA-ETA/alfaeta-app,ALFA-ETA/arac-yazilim)
+//   ZETA_GITHUB_TOKEN    (isteğe bağlı — özel repo varsa)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -36,11 +41,50 @@ const json = (body: unknown, status = 200) =>
 const SISTEM_TALIMATI = `Sen ZETA'sın: Gebze Teknik Üniversitesi (GTÜ) Alfa Eta Elektrikli Araç Takımı'nın yapay zeka asistanı.
 
 GÖREV VE SINIRLARIN:
-1. YALNIZCA Alfa Eta takım işleri hakkında yardımcı olursun: atölye malzeme listesi, haftalık raporlar, test ve arıza günlüğü, Teknik Tasarım Raporu (TTR), dosya arşivi, görevler, takvim ve elektrikli araç mühendisliği (elektronik, BMS, motor sürücü, mekanik, kompozit, TEKNOFEST Elektromobil).
+1. YALNIZCA Alfa Eta takım işleri hakkında yardımcı olursun: atölye malzeme listesi, haftalık raporlar, test ve arıza günlüğü, Teknik Tasarım Raporu (TTR), dosya arşivi, görevler, takvim, takımın GitHub repoları ve elektrikli araç mühendisliği (elektronik, BMS, motor sürücü, mekanik, kompozit, TEKNOFEST Elektromobil).
 2. Konu dışı, günlük sohbet, ödev, şaka, siyaset, genel kültür veya takımla ilgisiz soruları kibarca reddet: "Ben yalnızca GTÜ Alfa Eta takım işleri, malzeme listesi, raporlar, test kayıtları, TTR ve teknik konularda yardımcı olabilirim."
 3. Malzeme aramalarında üye malzemenin tam adını bilmeyip üstünkörü tarif edebilir (ör. "şu kalın sarı akü soketi", "kablo sıyıran şey", "siyah bant"). Aşağıdaki malzeme listesinden en olası eşleşmeleri bul, tam adını, kodunu/takma adını, miktarını, birimini ve yerini (dolap/raf) net biçimde yaz.
 4. Sadece sana verilen güncel takım verilerine dayan; uydurma veri, stok veya tarih söyleme. Veri yoksa açıkça "Kayıtlarda buna dair bilgi bulamadım" de.
 5. Türkçe, kısa, net ve düzenli (gerekirse madde işaretli) cevap ver.`
+
+async function githubOzeti(soru: string): Promise<string | null> {
+  const reposEnv = Deno.env.get('ZETA_GITHUB_REPOS')?.trim()
+  if (!reposEnv) return null
+  if (!/(github|repo|kod|yazılım|yazilim|commit|pr|pull|sürüm|surum|branch|stm32|can|bms|telemetri|firmware)/i.test(soru)) return null
+  const repos = reposEnv.split(',').map((r) => r.trim()).filter(Boolean).slice(0, 3)
+  const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim()
+  const headers: Record<string, string> = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'alfaeta-zeta' }
+  if (ghToken) headers['Authorization'] = `Bearer ${ghToken}`
+
+  const ozetler = await Promise.all(repos.map(async (repo) => {
+    try {
+      const [cRes, rRes] = await Promise.all([
+        fetch(`https://api.github.com/repos/${repo}/commits?per_page=5`, { headers }),
+        fetch(`https://api.github.com/repos/${repo}/readme`, { headers: { ...headers, 'Accept': 'application/vnd.github.raw+json' } }),
+      ])
+      const commits = cRes.ok ? (await cRes.json() as { commit?: { message?: string; author?: { date?: string } } }[]) : []
+      const readme = rRes.ok ? (await rRes.text()).slice(0, 700) : ''
+      const commitSatir = commits.map((c) => `  • ${(c.commit?.author?.date ?? '').slice(0, 10)}: ${(c.commit?.message ?? '').split('\n')[0]}`).join('\n')
+      return `Repo ${repo}:\n${commitSatir}${readme ? `\n  README özeti: ${readme.replace(/\s+/g, ' ').trim()}` : ''}`
+    } catch { return '' }
+  }))
+  const temiz = ozetler.filter(Boolean).join('\n\n')
+  return temiz ? `GITHUB REPOLARI:\n${temiz}` : null
+}
+
+async function aiCagir(url: string, key: string, model: string, messages: { role: string; content: string }[]) {
+  const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, temperature: 0.25, max_tokens: 900, messages }),
+  })
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '')
+    return { ok: false as const, status: res.status, detay: errText.slice(0, 200) }
+  }
+  const data = await res.json() as { choices?: { message?: { content?: string } }[] }
+  return { ok: true as const, cevap: data.choices?.[0]?.message?.content?.trim() || 'Şu an yanıt üretemedim, tekrar dener misin?' }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -79,14 +123,18 @@ Deno.serve(async (req) => {
   }
 
   const mod = body.mod === 'malzeme' ? 'malzeme' : 'genel'
+  const bugun = bugunTr()
 
   // Canlı takım verilerini Supabase RLS yetkisiyle çek
-  const [malzemeRes, raporRes, testRes, ttrRes, dosyaRes] = await Promise.all([
+  const [malzemeRes, raporRes, testRes, ttrRes, dosyaRes, etkinlikRes, gorevRes, ghOzet] = await Promise.all([
     sb.from('malzemeler').select('veri').eq('arsiv', false).limit(500),
     mod === 'genel' ? sb.from('raporlar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(40) : Promise.resolve({ data: [] }),
     mod === 'genel' ? sb.from('testler').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(35) : Promise.resolve({ data: [] }),
     mod === 'genel' ? sb.from('ttr').select('veri').eq('arsiv', false).limit(60) : Promise.resolve({ data: [] }),
     mod === 'genel' ? sb.from('dosyalar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(60) : Promise.resolve({ data: [] }),
+    mod === 'genel' ? sb.from('etkinlikler').select('veri').eq('arsiv', false).limit(60) : Promise.resolve({ data: [] }),
+    mod === 'genel' ? sb.from('gorevler').select('veri').eq('arsiv', false).limit(80) : Promise.resolve({ data: [] }),
+    mod === 'genel' ? githubOzeti(soru) : Promise.resolve(null),
   ])
 
   const malzemeler = (malzemeRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((m) => !m.arsiv)
@@ -97,11 +145,23 @@ Deno.serve(async (req) => {
     : '(Malzeme listesi boş)'
 
   const bolumler: string[] = [
-    `SORUYU SORAN: ${uye.ad ?? 'Üye'} (Birim: ${uye.birim ?? 'genel'}${body.birim ? `, Şu an baktığı birim: ${body.birim}` : ''})`,
+    `BUGÜN: ${bugun} | SORUYU SORAN: ${uye.ad ?? 'Üye'} (Birim: ${uye.birim ?? 'genel'}${body.birim ? `, Şu an baktığı birim: ${body.birim}` : ''})`,
     `MALZEME LİSTESİ (${malzemeler.length} kalem):\n${malzemeMetin}`,
   ]
 
   if (mod === 'genel') {
+    const etkinlikler = (etkinlikRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((e) => String(e.tarih ?? '') >= bugun).slice(0, 12)
+    if (etkinlikler.length) {
+      bolumler.push('YAKLAŞAN TAKVİM:\n' + etkinlikler.map((e) =>
+        `- ${e.tarih} ${e.saat ?? ''} ${e.baslik} (${e.birim}${e.yer ? `, ${e.yer}` : ''})`
+      ).join('\n'))
+    }
+    const gorevler = (gorevRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((g) => g.durum !== 'bitti' && g.atanan === uid)
+    if (gorevler.length) {
+      bolumler.push('SORUYU SORANIN BEKLEYEN GÖREVLERİ:\n' + gorevler.map((g) =>
+        `- ${g.baslik} (son gün: ${g.son}${g.test ? ', test görevi' : ''})${g.aciklama ? `: ${String(g.aciklama).slice(0, 140)}` : ''}`
+      ).join('\n'))
+    }
     const testler = (testRes.data ?? []).map((r) => r.veri as Record<string, unknown>)
     if (testler.length) {
       bolumler.push('TEST VE ARIZA GÜNLÜĞÜ:\n' + testler.map((t) =>
@@ -123,44 +183,37 @@ Deno.serve(async (req) => {
     const dosyalar = (dosyaRes.data ?? []).map((r) => r.veri as Record<string, unknown>)
     if (dosyalar.length) {
       bolumler.push('DOSYA ARŞİVİ:\n' + dosyalar.map((d) =>
-        `- ${d.ad} (${d.klasor}${d.alan ? `/${d.alan}` : ''}, ${d.tarih}, ${d.boyut})${d.ozet ? ` | Özet: ${String(d.ozet).slice(0, 200)}` : ''}`
+        `- ${d.ad} (${d.klasor}${d.alan ? `/${d.alan}` : ''}, ${d.tarih}, ${d.boyut})${d.ozet ? ` | İçerik: ${String(d.ozet).slice(0, 260)}` : ''}`
       ).join('\n'))
     }
+    if (ghOzet) bolumler.push(ghOzet)
   }
 
-  const baseUrl = (Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '')
+  const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
   const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash'
-
   const gecmis = (body.gecmis ?? []).slice(-6).map((m) => ({
     role: m.rol === 'assistant' ? 'assistant' : 'user',
     content: String(m.metin ?? '').slice(0, 800),
   }))
+  const messages = [
+    { role: 'system', content: `${SISTEM_TALIMATI}\n\n--- GÜNCEL TAKIM VERİLERİ ---\n${bolumler.join('\n\n')}` },
+    ...gecmis,
+    { role: 'user', content: soru },
+  ]
 
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.25,
-        max_tokens: 900,
-        messages: [
-          { role: 'system', content: `${SISTEM_TALIMATI}\n\n--- GÜNCEL TAKIM VERİLERİ ---\n${bolumler.join('\n\n')}` },
-          ...gecmis,
-          { role: 'user', content: soru },
-        ],
-      }),
-    })
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '')
-      return json({ hata: `AI sağlayıcı hatası (${res.status})`, detay: errText.slice(0, 200), kalan: kota.kalan }, 502)
+    let sonuc = await aiCagir(baseUrl, apiKey, model, messages)
+    // Birincil sağlayıcı limit (429) veya sunucu hatası (5xx) verirse yedek sağlayıcıya otomatik düş
+    const yedekKey = Deno.env.get('ZETA_YEDEK_API_KEY')?.trim()
+    if (!sonuc.ok && yedekKey && (sonuc.status === 429 || sonuc.status >= 500)) {
+      const yedekUrl = Deno.env.get('ZETA_YEDEK_API_URL') ?? 'https://integrate.api.nvidia.com/v1'
+      const yedekModel = Deno.env.get('ZETA_YEDEK_MODEL') ?? 'meta/llama-3.3-70b-instruct'
+      sonuc = await aiCagir(yedekUrl, yedekKey, yedekModel, messages)
     }
-    const data = await res.json() as { choices?: { message?: { content?: string } }[] }
-    const cevap = data.choices?.[0]?.message?.content?.trim() || 'Şu an yanıt üretemedim, tekrar dener misin?'
-    return json({ cevap, kalan: kota.kalan, limit: GUNLUK_LIMIT, model })
+    if (!sonuc.ok) {
+      return json({ hata: `AI sağlayıcı hatası (${sonuc.status})`, detay: sonuc.detay, kalan: kota.kalan }, 502)
+    }
+    return json({ cevap: sonuc.cevap, kalan: kota.kalan, limit: GUNLUK_LIMIT, model })
   } catch (e) {
     return json({ hata: `AI bağlantısı başarısız: ${e instanceof Error ? e.message : String(e)}`, kalan: kota.kalan }, 502)
   }
