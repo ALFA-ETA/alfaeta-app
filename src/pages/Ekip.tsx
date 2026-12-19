@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, DEMO, ESKI_UYELER, KADRO_ROL, type BirimId, type Rol, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
-import { Av, BirimRozet, birimSecenek, DURUM, I, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, DepoImg, DURUM, I, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
@@ -79,12 +79,22 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const { veri } = s
   const u = veri.uyeler.find((x) => x.id === ilk.id) ?? ilk
   const [duzen, setDuzen] = useState(false)
+  const [fotoBuyuk, setFotoBuyuk] = useState(false)
   const durum = DURUM[u.durum]
+  useEffect(() => {
+    if (!fotoBuyuk) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setFotoBuyuk(false) } }
+    addEventListener('keydown', f, true)
+    return () => removeEventListener('keydown', f, true)
+  }, [fotoBuyuk])
   return (
-    <Pencere kapat={kapat} genislik={460} style={{ padding: 0, overflow: 'hidden' }}>
-      <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} />
-      <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
-        <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} /></div>
+    <>
+      <Pencere kapat={kapat} genislik={460} style={{ padding: 0, overflow: 'hidden' }}>
+        <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} />
+        <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
+          {u.foto
+            ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} /></button>
+            : <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} /></div>}
         <h2 style={{ margin: '6px 0 2px' }}>{u.ad}</h2>
         <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}</div>
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
@@ -108,8 +118,22 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         {u.id === s.ben?.id && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => { kapat(); s.katmanAc('ayarlar') }}><I n="pencil" s={13} /> Profili düzenle</button>}
         {s.ana && u.rol !== 'ana' && !duzen && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => setDuzen(true)}><I n="pencil" s={13} /> Rolü düzenle</button>}
         {duzen && <RolDuzenle u={u} bitti={() => setDuzen(false)} />}
-      </div>
-    </Pencere>
+        </div>
+      </Pencere>
+      {fotoBuyuk && u.foto && (
+        <div
+          onClick={() => setFotoBuyuk(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 400, background: 'rgba(0,0,0,.82)', display: 'grid', placeItems: 'center', padding: 24, cursor: 'zoom-out' }}
+        >
+          <DepoImg
+            src={u.foto}
+            alt={u.ad}
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(480px, 86vw)', height: 'min(480px, 86vw)', maxHeight: '84vh', objectFit: 'contain', borderRadius: 14, boxShadow: '0 24px 80px rgba(0,0,0,.6)', cursor: 'default' }}
+          />
+        </div>
+      )}
+    </>
   )
 }
 
