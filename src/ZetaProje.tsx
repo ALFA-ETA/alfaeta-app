@@ -349,7 +349,7 @@ export default function ZetaProje({ kapat }: { kapat: () => void }) {
               : 'Yalnızca kendi biriminin proje alanına giriş yapabilirsin.'}
           </p>
           <div className="zeta-birim-grid">
-            {BIRIMLER.map((b) => {
+            {BIRIMLER.filter((b) => b.id !== 'genel').map((b) => {
               const acik = erisebilirMi(b.id)
               const kendi = ben?.birim === b.id
               return (
