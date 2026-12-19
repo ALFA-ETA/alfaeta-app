@@ -1,7 +1,9 @@
 // Dosya Arşivi: sezon seçicisine bağlı değil, tek arşiv. Ağaç: Sezon > Birim (ve TTR) > Çalışma alanı.
 // Rapor ekleri yükleyenin birimine ve (etiketi varsa) çalışma alanına kendiliğinden düşer.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri, type Dosya } from '../data/demo'
+
+const PdfGoruntuleyici = lazy(() => import('../PdfGoruntuleyici'))
 import { yeniId } from '../hesap'
 import { dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
 import { useS } from '../store'
@@ -190,6 +192,7 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
   const [url, setUrl] = useState<string | null>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [durum, setDurum] = useState<'yukleniyor' | 'hazir' | 'hata'>('yukleniyor')
+  const [tamEkran, setTamEkran] = useState(false)
   const [ik, c] = DOSYA_IKON[d.tur]
 
   useEffect(() => {
@@ -205,7 +208,7 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
       if (!b) { setDurum('hata'); return }
       const tipli = d.tur === 'pdf' ? new Blob([b], { type: 'application/pdf' }) : b
       nesneUrl = URL.createObjectURL(tipli)
-      setBlob(b)
+      setBlob(tipli)
       setUrl(nesneUrl)
       setDurum('hazir')
     })()
@@ -215,10 +218,20 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
   return (
     <Pencere
       kapat={kapat}
-      genislik={980}
-      style={{
-        width: 'min(980px, calc(100vw - 48px))',
-        height: 'min(86vh, 840px)',
+      genislik={tamEkran ? 1600 : 1020}
+      style={tamEkran ? {
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100vh',
+        maxHeight: '100vh',
+        borderRadius: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        padding: 14,
+      } : {
+        width: 'min(1020px, calc(100vw - 48px))',
+        height: 'min(88vh, 860px)',
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
@@ -235,15 +248,20 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
             {s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)} · {d.boyut}
           </div>
         </div>
+        <button type="button" className="btn ince kucuk" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={() => setTamEkran((v) => !v)}>
+          <I n={tamEkran ? 'minimize' : 'maximize'} s={14} /> {tamEkran ? 'Küçült' : 'Tam ekran'}
+        </button>
         <button type="button" className="btn kucuk" disabled={durum === 'yukleniyor'} onClick={() => indir(blob)}>
           <I n="download" s={14} /> İndir
         </button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: 'var(--panel2)', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
+      <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: '#1e1e22', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
         {durum === 'yukleniyor' && <div className="etk">Önizleme yükleniyor…</div>}
         {durum === 'hata' && <div className="etk">Dosya önizlenemedi. İstersen doğrudan indirebilirsin.</div>}
-        {durum === 'hazir' && url && d.tur === 'pdf' && (
-          <iframe src={url} title={d.ad} style={{ width: '100%', height: '100%', border: 0, background: '#1e1e20' }} />
+        {durum === 'hazir' && blob && d.tur === 'pdf' && (
+          <Suspense fallback={<div className="etk">PDF görüntüleyici yükleniyor…</div>}>
+            <PdfGoruntuleyici blob={blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
+          </Suspense>
         )}
         {durum === 'hazir' && url && d.tur === 'gorsel' && (
           <img src={url} alt={d.ad} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
