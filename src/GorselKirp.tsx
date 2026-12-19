@@ -20,8 +20,8 @@ export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
   const fotoMu = tur === 'foto'
   const kirpG = fotoMu ? 236 : 432
   const kirpY = fotoMu ? 236 : Math.round((432 * 390) / 1200) // 140 px (1200x390 oranı)
-  const ciktiG = fotoMu ? 320 : 1200
-  const ciktiY = fotoMu ? 320 : 390
+  const ciktiG = fotoMu ? 1024 : 1600
+  const ciktiY = fotoMu ? 1024 : 520
 
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [hata, setHata] = useState(false)
@@ -99,6 +99,8 @@ export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
       c.width = ciktiG
       c.height = ciktiY
       const ctx = c.getContext('2d')!
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
       ctx.fillStyle = '#111'
       ctx.fillRect(0, 0, ciktiG, ciktiY)
       const oran = ciktiG / kirpG
@@ -106,7 +108,7 @@ export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
       ctx.scale(olcek * oran, olcek * oran)
       ctx.rotate((aci * Math.PI) / 180)
       ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
-      await uygula(c.toDataURL('image/jpeg', fotoMu ? 0.86 : 0.84))
+      await uygula(c.toDataURL('image/jpeg', fotoMu ? 0.92 : 0.9))
       kapat()
     } finally {
       setKaydediyor(false)
