@@ -349,6 +349,86 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
   return { blob, dosyaAdi, belgeHash, boyutBayt: blob.size }
 }
 
+/**
+ * Kaptanların yüklediği resmi sezon taahhütname PDF şablonunun son sayfasına
+ * üyenin Adı Soyadı ve el yazısı imzasını doğrudan işler, yeni PDF üretir.
+ * konum: son sayfa üzerinde normalize (0..1) koordinatlar (varsayılan: ÜYE BİLGİLERİ sol alt alanı).
+ */
+export async function sablondanTaahhutnamePdfUret(p: {
+  sablonBayt: Uint8Array
+  tamAd: string
+  sezonId: string
+  imzaDataUrl: string
+  imzaTarihiIso: string
+  konum?: { adX: number; adY: number; imzaX: number; imzaY: number }
+}): Promise<TaahhutnamePdfCikti> {
+  const [pdfjsLib, workerMod] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ])
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default
+
+  const dosyaAdi = taahhutnameDosyaAdi(p.tamAd, p.sezonId)
+  const tarihGoster = new Date(p.imzaTarihiIso).toLocaleString('tr-TR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+  const belgeHash = await sha256Hex(`${sezonSenesiStr(p.sezonId)}|${p.tamAd}|${p.imzaTarihiIso}|${p.sablonBayt.byteLength}`)
+  const imzaImg = await resimYukle(p.imzaDataUrl)
+
+  const pdfDoc = await pdfjsLib.getDocument({ data: p.sablonBayt.slice() }).promise
+  const sayfaSay = pdfDoc.numPages
+  const konum = p.konum ?? { adX: 0.21, adY: 0.815, imzaX: 0.13, imzaY: 0.835 }
+  const jpegSayfalar: { bytes: Uint8Array; w: number; h: number }[] = []
+
+  for (let i = 1; i <= sayfaSay; i++) {
+    const sayfa = await pdfDoc.getPage(i)
+    const vp = sayfa.getViewport({ scale: 2 })
+    const cv = document.createElement('canvas')
+    cv.width = Math.round(vp.width)
+    cv.height = Math.round(vp.height)
+    const ctx = cv.getContext('2d')!
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, cv.width, cv.height)
+    await sayfa.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise
+
+    if (i === sayfaSay) {
+      // Adı Soyadı
+      ctx.fillStyle = '#111827'
+      const punto = Math.max(16, Math.round(cv.width * 0.0175))
+      ctx.font = `500 ${punto}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.fillText(p.tamAd, cv.width * konum.adX, cv.height * konum.adY)
+
+      // El yazısı imza
+      if (imzaImg) {
+        const maksW = cv.width * 0.23
+        const maksH = cv.height * 0.065
+        const oran = Math.min(maksW / imzaImg.width, maksH / imzaImg.height)
+        const iw = imzaImg.width * oran
+        const ih = imzaImg.height * oran
+        ctx.drawImage(imzaImg, cv.width * konum.imzaX, cv.height * konum.imzaY, iw, ih)
+      }
+
+      // Alt doğrulama şeridi
+      ctx.fillStyle = '#9CA3AF'
+      ctx.font = `400 ${Math.max(11, Math.round(cv.width * 0.01))}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.fillText(
+        `Alfa Eta Dijital İmza · ${p.tamAd} · ${tarihGoster} · SHA-256: ${belgeHash.slice(0, 16)}`,
+        cv.width * 0.08,
+        cv.height - 24,
+      )
+    }
+
+    jpegSayfalar.push({
+      bytes: dataUrlToBytes(cv.toDataURL('image/jpeg', 0.9)),
+      w: cv.width,
+      h: cv.height,
+    })
+  }
+
+  const blob = jpegSayfalardanPdf(jpegSayfalar)
+  return { blob, dosyaAdi, belgeHash, boyutBayt: blob.size }
+}
+
 // ---- Saf TypeScript UTF-8 ZIP (STORE) üretici — toplu PDF indirme için ----
 
 const CRC_TABLO = (() => {

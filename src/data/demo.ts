@@ -73,7 +73,8 @@ export type KadroDurum = 'tam' | 'yari' | 'ayrildi'
 export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari: 'Yarı dönemde ayrıldı', ayrildi: 'Sezon içinde ayrıldı' }
 export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string; durum?: KadroDurum; not?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; ozet?: { ad: string; deger: string }[] }
+export interface TaahhutnameSablon { ad: string; ref: string; yukleyen?: string; tarih?: string }
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
 // 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
