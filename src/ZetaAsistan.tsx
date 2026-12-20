@@ -162,6 +162,18 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   useEffect(() => {
     if (!ONLINE || !sb || !ben?.id) return
     let iptal = false
+    void sb.from('zeta_kullanim').select('sayi, son_model').eq('uye_id', ben.id).eq('gun', bugunAnahtar()).maybeSingle().then(({ data, error }) => {
+      if (iptal || error || !data) return
+      const kullanilan = Number(data.sayi ?? 0)
+      const ust = limit ?? 20
+      kotaGuncelle(Math.max(0, ust - kullanilan), ust, typeof data.son_model === 'string' && data.son_model.includes('gemini') ? data.son_model : undefined)
+    })
+    return () => { iptal = true }
+  }, [ben?.id, kotaAcik]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!ONLINE || !sb || !ben?.id) return
+    let iptal = false
     void sb.from('zeta_sohbetler').select('id, veri').order('guncelleme', { ascending: false }).limit(30).then(({ data, error }) => {
       if (iptal || error || !data) return
       bulutRef.current = true
