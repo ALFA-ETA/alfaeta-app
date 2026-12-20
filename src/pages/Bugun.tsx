@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -109,33 +109,173 @@ export default function Bugun() {
   )
 }
 
+const RAPOR_AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+const RAPOR_GUNLER = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz']
+
+function RaporTakvimPencere({
+  seciliTarih,
+  seciliCalisma,
+  tumCalismalar,
+  bugun,
+  sec,
+  kapat,
+}: {
+  seciliTarih: string
+  seciliCalisma: string
+  tumCalismalar: Etkinlik[]
+  bugun: string
+  sec: (tarih: string, calismaId: string) => void
+  kapat: () => void
+}) {
+  const tr = useTarih()
+  const d0 = new Date(`${seciliTarih || bugun}T12:00`)
+  const [ay, setAy] = useState(() => new Date(d0.getFullYear(), d0.getMonth(), 1))
+  const [gunSec, setGunSec] = useState(seciliTarih || bugun)
+
+  const yil = ay.getFullYear()
+  const ayNo = ay.getMonth()
+  const bas = (ay.getDay() + 6) % 7
+  const gunSay = new Date(yil, ayNo + 1, 0).getDate()
+  const hucreler = Array.from({ length: Math.ceil((bas + gunSay) / 7) * 7 }, (_, i) => i - bas + 1)
+  const isoGun = (g: number) => `${yil}-${String(ayNo + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`
+  const gunEtkinlikleri = (iso: string) => tumCalismalar.filter((e) => e.tarih === iso)
+  const seciliGunCalismalari = gunEtkinlikleri(gunSec)
+
+  return (
+    <Pencere kapat={kapat} genislik={600}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <h2 style={{ margin: 0, fontSize: 17 }}>Tarih ve çalışma seç</h2>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, marginRight: 28 }}>
+          <button type="button" className="ikon-btn" aria-label="Önceki ay" onClick={() => setAy(new Date(yil, ayNo - 1, 1))}><I n="chevron-left" s={16} /></button>
+          <b style={{ minWidth: 118, textAlign: 'center', fontSize: 13.5 }}>{RAPOR_AYLAR[ayNo]} {yil}</b>
+          <button type="button" className="ikon-btn" aria-label="Sonraki ay" onClick={() => setAy(new Date(yil, ayNo + 1, 1))}><I n="chevron-right" s={16} /></button>
+          <button type="button" className="btn ince kucuk" onClick={() => { const simdi = new Date(`${bugun}T12:00`); setAy(new Date(simdi.getFullYear(), simdi.getMonth(), 1)); setGunSec(bugun) }}>Bugün</button>
+        </div>
+      </div>
+
+      <div className="rapor-takvim">
+        {RAPOR_GUNLER.map((g) => <div key={g} className="rt-bas">{g}</div>)}
+        {hucreler.map((g, i) => {
+          if (g < 1 || g > gunSay) return <div key={i} className="rt-hucre bos" />
+          const iso = isoGun(g)
+          const gelecek = iso > bugun
+          const liste = gunEtkinlikleri(iso)
+          const secili = iso === gunSec
+          const bugunMu = iso === bugun
+          return (
+            <div
+              key={i}
+              role="button"
+              tabIndex={gelecek ? -1 : 0}
+              className={`rt-hucre ${secili ? 'secili' : ''} ${bugunMu ? 'bugun' : ''} ${gelecek ? 'pasif' : ''}`}
+              onClick={() => { if (!gelecek) setGunSec(iso) }}
+              onKeyDown={(e) => { if (!gelecek && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setGunSec(iso) } }}
+            >
+              <span className="rt-no">{g}</span>
+              {liste.slice(0, 2).map((ev) => {
+                const c = ev.birim === 'genel' ? '#B51C29' : birim(ev.birim as BirimId).renk
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    className={`rt-olay ${seciliCalisma === ev.id && seciliTarih === iso ? 'aktif' : ''}`}
+                    style={{ ['--c' as string]: c }}
+                    title={`${ev.baslik} (${ev.saat})`}
+                    onClick={(e) => { e.stopPropagation(); if (!gelecek) { sec(iso, ev.id); kapat() } }}
+                  >
+                    {ev.baslik}
+                  </button>
+                )
+              })}
+              {liste.length > 2 && <span className="etk" style={{ fontSize: 10 }}>+{liste.length - 2}</span>}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="rt-alt">
+        <div className="etk" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+          {tr.kisaGun(gunSec)} {tr.kisa(gunSec)} · Çalışma seç
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {seciliGunCalismalari.map((ev) => {
+            const c = ev.birim === 'genel' ? '#B51C29' : birim(ev.birim as BirimId).renk
+            const aktif = seciliTarih === gunSec && seciliCalisma === ev.id
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                className={`rt-secenek ${aktif ? 'secili' : ''}`}
+                onClick={() => { sec(gunSec, ev.id); kapat() }}
+              >
+                <i className="secici-nokta" style={{ background: c }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <b>{ev.baslik}</b>
+                  <div className="etk" style={{ fontSize: 11.5 }}>{ev.saat}{yerYazi(ev) ? ` · ${yerYazi(ev)}` : ''}</div>
+                </div>
+                {aktif && <I n="check" s={15} c="var(--ton-yazi)" />}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            className={`rt-secenek ${seciliTarih === gunSec && !seciliCalisma ? 'secili' : ''}`}
+            onClick={() => { sec(gunSec, ''); kapat() }}
+          >
+            <I n="laptop" s={15} style={{ opacity: 0.7 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b>Çalışma dışı</b>
+              <div className="etk" style={{ fontSize: 11.5 }}>{tr.kisaGun(gunSec)} {tr.kisa(gunSec)} · Evde, kendi başıma</div>
+            </div>
+            {seciliTarih === gunSec && !seciliCalisma && <I n="check" s={15} c="var(--ton-yazi)" />}
+          </button>
+        </div>
+      </div>
+    </Pencere>
+  )
+}
+
 export function RaporFormu({ kapat }: { kapat?: () => void }) {
   const s = useS()
   const { ben, veri, t } = s
   const tr = useTarih()
   const b = bugunStr()
-  const calismalar = veri.etkinlikler.filter((e) => e.tarih <= b && e.tarih >= gun(-14) && !e.toplanti && !e.etkinlik && (e.birim === 'genel' || e.birim === ben!.birim)).sort((a, c) => c.tarih.localeCompare(a.tarih))
+  const tumCalismalar = veri.etkinlikler
+    .filter((e) => e.tarih <= b && !e.toplanti && !e.etkinlik && (e.birim === 'genel' || e.birim === ben!.birim))
+    .sort((a, c) => c.tarih.localeCompare(a.tarih))
+  const sonCalismalar = tumCalismalar.filter((e) => e.tarih >= gun(-14))
   const alanlar = ben!.birim === 'genel' ? [] : ((veri.alanlar ?? ALT_SISTEMLER)[ben!.birim] ?? [])
-  const [calisma, setCalisma] = useState(calismalar[0]?.id ?? '')
+  const [calisma, setCalisma] = useState(sonCalismalar[0]?.id ?? '')
+  const [tarih, setTarih] = useState(sonCalismalar[0]?.tarih ?? b)
+  const [takvimAcik, setTakvimAcik] = useState(false)
   const [alan, setAlan] = useState(() => ben!.etiketler.find((x) => alanlar.includes(x)) ?? '')
   const [metin, setMetin] = useState('')
   const [ekler, setEkler] = useState<Ek[]>([])
   const [yukleniyor, setYukleniyor] = useState(false)
   const dosyaRef = useRef<HTMLInputElement>(null)
+
+  const seciliEv = calisma ? tumCalismalar.find((x) => x.id === calisma) : undefined
+  const listeCalismalar = seciliEv && !sonCalismalar.some((x) => x.id === seciliEv.id) ? [seciliEv, ...sonCalismalar] : sonCalismalar
+
+  const calismaDegis = (id: string) => {
+    setCalisma(id)
+    const ev = tumCalismalar.find((x) => x.id === id)
+    if (ev) setTarih(ev.tarih)
+  }
+
   const gonder = () => {
     if (!metin.trim()) return s.tost('Önce ne yaptığını yaz')
     if (yukleniyor) return s.tost('Dosyalar yükleniyor, birazdan tekrar dene')
     const id = yeniId('r')
-    const e = veri.etkinlikler.find((x) => x.id === calisma)
+    const kayitTarih = tarih || b
     s.guncelle((v) => ({
       ...v,
-      raporlar: [{ id, uye: ben!.id, tarih: b, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: b, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
+      raporlar: [{ id, uye: ben!.id, tarih: kayitTarih, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, tarih: kayitTarih, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)
     s.tost(ekler.length ? `Rapor gönderildi, ${ekler.length} dosya Dosya Arşivi'ne${alan ? ` (${alan})` : ''} eklendi` : 'Rapor gönderildi')
-    void e
     kapat?.()
   }
   return (
@@ -143,8 +283,17 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
       <h3>{t('Haftalık rapor')}</h3>
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: 1.4, minWidth: 180 }}>
-          <Secici<string> genislik="100%" deger={calisma} degis={setCalisma} secenekler={[...calismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
+          <Secici<string> genislik="100%" deger={calisma} degis={calismaDegis} secenekler={[...listeCalismalar.map((e) => ({ id: e.id, ad: e.baslik, alt: `${tr.kisaGun(e.tarih)} ${tr.kisa(e.tarih)}`, ikon: <i className="secici-nokta" style={{ background: e.birim === 'genel' ? '#B51C29' : birim(e.birim as BirimId).renk }} /> })), { id: '', ad: 'Çalışma dışı', alt: 'Evde, kendi başıma', ikon: <I n="laptop" s={14} /> }]} />
         </div>
+        <button
+          type="button"
+          className="secici-btn rapor-tarih-btn"
+          title="Takvimden tarih ve çalışma seç"
+          onClick={() => setTakvimAcik(true)}
+        >
+          <I n="calendar" s={15} style={{ opacity: 0.7, flexShrink: 0 }} />
+          <span>{tr.kisaGun(tarih)} {tr.kisa(tarih)}</span>
+        </button>
         {alanlar.length > 0 && (
           <div style={{ flex: 1, minWidth: 150 }}>
             <Secici<string>
@@ -159,6 +308,16 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
           </div>
         )}
       </div>
+      {takvimAcik && (
+        <RaporTakvimPencere
+          seciliTarih={tarih}
+          seciliCalisma={calisma}
+          tumCalismalar={tumCalismalar}
+          bugun={b}
+          sec={(yeniTarih, yeniCalisma) => { setTarih(yeniTarih); setCalisma(yeniCalisma) }}
+          kapat={() => setTakvimAcik(false)}
+        />
+      )}
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
       {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
