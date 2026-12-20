@@ -40,7 +40,7 @@ export default function Ekip() {
         </div>
         <div style={{ height: 18, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
         <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+        <div className="ekip-sutunlar">
           {birimler.map((b) => {
             const l = aktifUyeler.filter((u) => u.birim === b && uygun(u)).sort((x, y) => (x.rol === 'uye' ? 1 : 0) - (y.rol === 'uye' ? 1 : 0) || x.ad.localeCompare(y.ad, 'tr'))
             return (

@@ -426,7 +426,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             })}
             <div ref={alt} />
           </div>
-          <div style={{ padding: '0 26px 18px' }}>
+          <div className="kanal-yazma-sar">
             {zetaYaziyor && (
               <div className="yanit-cubuk" style={{ borderLeftColor: '#E0313B' }}>
                 <span className="av bot-av" style={{ width: 18, height: 18 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
