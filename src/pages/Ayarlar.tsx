@@ -497,7 +497,7 @@ function Hakkinda() {
     if (ONLINE && '__TAURI_INTERNALS__' in window) {
       try {
         const { check } = await import('@tauri-apps/plugin-updater')
-        const g = await check({ timeout: 8000 })
+        const g = await check({ timeout: 30_000 })
         if (!g) { setDurum('bosta'); s.tost('En güncel sürümü kullanıyorsun'); return }
         setDurum('indir')
         s.tost(`Sürüm ${g.version} indiriliyor…`)
@@ -506,7 +506,8 @@ function Hakkinda() {
         await relaunch()
       } catch (e) {
         setDurum('bosta')
-        s.tost(`Güncelleme denetlenemedi${e instanceof Error ? `: ${e.message}` : ''}`)
+        const detay = typeof e === 'string' ? e : e instanceof Error ? e.message : ''
+        s.tost(`Güncelleme denetlenemedi${detay ? `: ${detay}` : ''}`)
       }
       return
     }
