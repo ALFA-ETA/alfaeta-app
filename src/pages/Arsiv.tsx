@@ -416,7 +416,18 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
   const [blob, setBlob] = useState<Blob | null>(null)
   const [durum, setDurum] = useState<'yukleniyor' | 'hazir' | 'hata'>('yukleniyor')
   const [tamEkran, setTamEkran] = useState(false)
+  const [yakin, setYakin] = useState(1)
+  const [odak, setOdak] = useState<{ x: number; y: number }>({ x: 50, y: 50 })
+  const [ustunde, setUstunde] = useState(false)
   const [ik, c] = DOSYA_IKON[d.tur]
+
+  const noktaGuncelle = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    const x = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))
+    const y = Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100))
+    setOdak({ x, y })
+  }
 
   useEffect(() => {
     let iptal = false
@@ -480,7 +491,7 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
           <I n="download" s={14} /> İndir
         </button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: '#1e1e22', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
+      <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: '#1e1e22', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center', position: 'relative' }}>
         {durum === 'yukleniyor' && <div className="etk">Önizleme yükleniyor…</div>}
         {durum === 'hata' && <div className="etk">Dosya önizlenemedi. İstersen doğrudan indirebilirsin.</div>}
         {durum === 'hazir' && blob && d.tur === 'pdf' && (
@@ -489,7 +500,81 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
           </Suspense>
         )}
         {durum === 'hazir' && url && d.tur === 'gorsel' && (
-          <img src={url} alt={d.ad} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          <div
+            onMouseEnter={() => setUstunde(true)}
+            onMouseLeave={() => setUstunde(false)}
+            onMouseMove={(e) => { if (yakin > 1) noktaGuncelle(e) }}
+            onWheel={(e) => {
+              e.preventDefault()
+              noktaGuncelle(e)
+              setYakin((z) => {
+                const yeni = Math.max(1, Math.min(4, +(z + (e.deltaY < 0 ? 0.35 : -0.35)).toFixed(2)))
+                return yeni < 1.08 ? 1 : yeni
+              })
+            }}
+            onClick={(e) => {
+              noktaGuncelle(e)
+              setYakin((z) => (z > 1 ? 1 : 2.5))
+            }}
+            style={{
+              width: '100%',
+              height: '100%',
+              display: 'grid',
+              placeItems: 'center',
+              overflow: 'hidden',
+              position: 'relative',
+              cursor: yakin > 1 ? 'zoom-out' : 'zoom-in',
+            }}
+          >
+            <img
+              src={url}
+              alt={d.ad}
+              draggable={false}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '100%',
+                objectFit: 'contain',
+                transform: yakin > 1 ? `scale(${yakin})` : undefined,
+                transformOrigin: `${odak.x}% ${odak.y}%`,
+                transition: yakin > 1 ? 'transform .08s ease-out' : 'transform .18s ease',
+                userSelect: 'none',
+              }}
+            />
+            {(ustunde || yakin > 1) && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  bottom: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 99,
+                  background: 'rgba(18, 18, 22, 0.78)',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 550,
+                  backdropFilter: 'blur(8px)',
+                  border: '1px solid rgba(255,255,255,.14)',
+                  boxShadow: '0 6px 20px rgba(0,0,0,.35)',
+                }}
+              >
+                <I n="search" s={13} c="#fff" />
+                {yakin > 1 ? (
+                  <>
+                    <span>{Math.round(yakin * 100)}%</span>
+                    <button type="button" onClick={() => setYakin((z) => Math.max(1, +(z - 0.5).toFixed(2)))} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14, lineHeight: 1 }} title="Uzaklaştır">−</button>
+                    <button type="button" onClick={() => setYakin((z) => Math.min(4, +(z + 0.5).toFixed(2)))} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14, lineHeight: 1 }} title="Yakınlaştır">+</button>
+                    <button type="button" onClick={() => setYakin(1)} style={{ background: 'rgba(255,255,255,.14)', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px 7px', borderRadius: 99, fontSize: 11 }} title="Sıfırla">Sıfırla</button>
+                  </>
+                ) : (
+                  <span>Yakınlaştır</span>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </Pencere>
