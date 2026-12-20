@@ -5,6 +5,7 @@ import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri } from './data/demo
 import { ONLINE, sb } from './online'
 
 export type ZetaMod = 'genel' | 'malzeme'
+export type ZetaSeviye = 'hizli' | 'dengeli' | 'pro'
 export interface ZetaEk { ad: string; icerik: string; etiket?: string }
 export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string }
 export interface ZetaPrSonuc { url: string; no: number; dal: string }
@@ -14,6 +15,7 @@ export interface ZetaSonuc {
   kaynak: 'ai' | 'yerel'
   kalan?: number
   limit?: number
+  model?: string
   hata?: string
   prOneri?: ZetaPrOneri
 }
@@ -85,6 +87,7 @@ export async function zetaSor(
   gecmis: ZetaMesaj[] = [],
   benId?: string,
   ekler: ZetaEk[] = [],
+  seviye: ZetaSeviye = 'hizli',
 ): Promise<ZetaSonuc> {
   if (ONLINE && sb) {
     try {
@@ -92,14 +95,15 @@ export async function zetaSor(
         body: {
           soru,
           mod,
+          seviye,
           birim: aktifBirim,
           gecmis: gecmis.slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })),
           ...(ekler.length ? { ekler: ekler.slice(0, 3).map((e) => ({ ad: e.ad, icerik: e.icerik.slice(0, 12000), etiket: e.etiket })) } : {}),
         },
       })
       if (!error && data && typeof data === 'object' && 'cevap' in data) {
-        const d = data as { cevap: string; kalan?: number; limit?: number; prOneri?: ZetaPrOneri }
-        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, prOneri: d.prOneri }
+        const d = data as { cevap: string; kalan?: number; limit?: number; model?: string; prOneri?: ZetaPrOneri }
+        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, model: d.model, prOneri: d.prOneri }
       }
       let errData: Record<string, unknown> | null = (data && typeof data === 'object') ? data as Record<string, unknown> : null
       if (!errData && error && 'context' in error && error.context instanceof Response) {

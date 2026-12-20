@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { ONLINE, sb } from './online'
 import { I } from './ui'
-import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod } from './zeta'
+import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod, type ZetaSeviye } from './zeta'
 import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
@@ -17,8 +17,42 @@ const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
 
 const OTURUM_ONEK = 'alfaeta-zeta-gecmis'
 const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
+const SEVIYE_ANAHTAR = 'alfaeta-zeta-seviye'
+const KOTA_ANAHTAR = 'alfaeta-zeta-kota'
 const VARSAYILAN_GENISLIK = 400
 const MIN_GENISLIK = 310
+
+const SEVIYELER: { id: ZetaSeviye; ad: string; aciklama: string }[] = [
+  { id: 'hizli', ad: 'Hızlı', aciklama: 'Gemini Flash-Lite · Günlük hızlı sorular' },
+  { id: 'dengeli', ad: 'Dengeli', aciklama: 'Gemini Flash · Teknik analiz ve kod' },
+  { id: 'pro', ad: 'Pro', aciklama: 'Gemini Pro · Derin mühendislik ve tasarım' },
+]
+
+function modelEtiket(m?: string | null): string {
+  if (!m) return 'Gemini Flash-Lite'
+  const s = m.toLowerCase()
+  if (s.includes('3.5-flash-lite')) return 'Gemini 3.5 Flash-Lite'
+  if (s.includes('2.5-flash-lite')) return 'Gemini 2.5 Flash-Lite'
+  if (s.includes('2.5-pro')) return 'Gemini 2.5 Pro'
+  if (s.includes('2.5-flash')) return 'Gemini 2.5 Flash'
+  if (s.includes('2.0-flash')) return 'Gemini 2.0 Flash'
+  if (s.includes('llama-3.3-70b')) return 'Llama 3.3 70B'
+  return m
+}
+
+function bugunAnahtar(): string {
+  return new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)
+}
+
+function kotaOku(): { kalan?: number; limit?: number; model?: string } {
+  try {
+    const ham = localStorage.getItem(KOTA_ANAHTAR)
+    if (!ham) return {}
+    const d = JSON.parse(ham) as { gun?: string; kalan?: number; limit?: number; model?: string }
+    if (d.gun !== bugunAnahtar()) return {}
+    return { kalan: d.kalan, limit: d.limit, model: d.model }
+  } catch { return {} }
+}
 
 function sohbetleriOku(anahtar: string): ZetaSohbetKayit[] {
   try {
@@ -36,8 +70,16 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const [soru, setSoru] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
   const [prYukleniyor, setPrYukleniyor] = useState<number | null>(null)
-  const [kalan, setKalan] = useState<number | undefined>(undefined)
-  const [limit, setLimit] = useState<number | undefined>(undefined)
+  const basKota = kotaOku()
+  const [kalan, setKalan] = useState<number | undefined>(basKota.kalan)
+  const [limit, setLimit] = useState<number | undefined>(basKota.limit ?? 20)
+  const [aktifModel, setAktifModel] = useState<string | undefined>(basKota.model)
+  const [seviye, setSeviye] = useState<ZetaSeviye>(() => {
+    const k = localStorage.getItem(SEVIYE_ANAHTAR)
+    return k === 'pro' || k === 'dengeli' ? k : 'hizli'
+  })
+  const [modelMenuAcik, setModelMenuAcik] = useState(false)
+  const [kotaAcik, setKotaAcik] = useState(false)
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
   const [surukle, setSurukle] = useState(false)
   const [gecmisAcik, setGecmisAcik] = useState(false)
@@ -60,6 +102,8 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const dosyaRef = useRef<HTMLInputElement>(null)
   const klasorRef = useRef<HTMLInputElement>(null)
   const atacRef = useRef<HTMLDivElement>(null)
+  const modelRef = useRef<HTMLDivElement>(null)
+  const kotaRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     try {
@@ -83,11 +127,28 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   }, [])
 
   useEffect(() => {
-    if (!atacAcik) return
-    const f = (e: MouseEvent) => { if (atacRef.current && !atacRef.current.contains(e.target as Node)) setAtacAcik(false) }
+    if (!atacAcik && !modelMenuAcik && !kotaAcik) return
+    const f = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (atacAcik && atacRef.current && !atacRef.current.contains(t)) setAtacAcik(false)
+      if (modelMenuAcik && modelRef.current && !modelRef.current.contains(t)) setModelMenuAcik(false)
+      if (kotaAcik && kotaRef.current && !kotaRef.current.contains(t)) setKotaAcik(false)
+    }
     addEventListener('mousedown', f)
     return () => removeEventListener('mousedown', f)
-  }, [atacAcik])
+  }, [atacAcik, modelMenuAcik, kotaAcik])
+
+  const kotaGuncelle = (k?: number, l?: number, m?: string) => {
+    if (k !== undefined) setKalan(k)
+    if (l !== undefined) setLimit(l)
+    if (m) setAktifModel(m)
+    try {
+      const sonK = k ?? kalan
+      const sonL = l ?? limit ?? 20
+      const sonM = m ?? aktifModel
+      localStorage.setItem(KOTA_ANAHTAR, JSON.stringify({ gun: bugunAnahtar(), kalan: sonK, limit: sonL, model: sonM }))
+    } catch { /* */ }
+  }
 
   const maksGenislik = () => Math.max(MIN_GENISLIK, Math.min(720, Math.floor((window.innerWidth / zoom) * 0.58)))
 
@@ -218,11 +279,10 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const no = ++istekNo.current
     setYukleniyor(true)
     try {
-      const r = await zetaSor(sorMetin, secMod, veri, ben?.birim, onceki, ben?.id, gonderEkler)
+      const r = await zetaSor(sorMetin, secMod, veri, ben?.birim, onceki, ben?.id, gonderEkler, seviye)
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
-      if (r.kalan !== undefined) setKalan(r.kalan)
-      if (r.limit !== undefined) setLimit(r.limit)
+      kotaGuncelle(r.kalan, r.limit, r.model)
       const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
       sohbetKaydet(guncel.map((x) => (x.id === hedefId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
     } finally {
@@ -243,11 +303,10 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const no = ++istekNo.current
     setYukleniyor(true)
     try {
-      const r = await zetaSor(sonKullanici.metin, 'genel', veri, ben?.birim, kesilmis.slice(0, -1), ben?.id)
+      const r = await zetaSor(sonKullanici.metin, 'genel', veri, ben?.birim, kesilmis.slice(0, -1), ben?.id, [], seviye)
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
-      if (r.kalan !== undefined) setKalan(r.kalan)
-      if (r.limit !== undefined) setLimit(r.limit)
+      kotaGuncelle(r.kalan, r.limit, r.model)
       const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
       sohbetKaydet(guncel.map((x) => (x.id === aktifId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
     } finally {
@@ -512,11 +571,100 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
               onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
             />
-            {kalan !== undefined ? (
-              <span className="etk" style={{ fontSize: 11 }}>{kalan}{limit ? `/${limit}` : ''} hak</span>
-            ) : kaynak === 'yerel' ? (
+            <div ref={modelRef} className="zeta-atac-sar">
+              <button
+                type="button"
+                className="zeta-model-btn"
+                disabled={yukleniyor}
+                aria-label="ZETA model seviyesi"
+                onClick={() => { setModelMenuAcik((v) => !v); setAtacAcik(false); setKotaAcik(false) }}
+              >
+                <span>{SEVIYELER.find((x) => x.id === seviye)?.ad ?? 'Hızlı'}</span>
+                <I n="chevron-down" s={12} />
+              </button>
+              {modelMenuAcik && (
+                <div className="zeta-model-menu" role="menu">
+                  {SEVIYELER.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="menuitem"
+                      className={seviye === opt.id ? 'aktif' : ''}
+                      onClick={() => {
+                        setSeviye(opt.id)
+                        try { localStorage.setItem(SEVIYE_ANAHTAR, opt.id) } catch { /* */ }
+                        setModelMenuAcik(false)
+                      }}
+                    >
+                      <div className="zeta-model-ad">
+                        <b>{opt.ad}</b>
+                        {seviye === opt.id && <I n="check" s={13} c="var(--ton)" />}
+                      </div>
+                      <span>{opt.aciklama}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <span style={{ flex: 1 }} />
+            {kaynak === 'yerel' ? (
               <span className="etk" style={{ fontSize: 11 }}>Yerel arama</span>
-            ) : null}
+            ) : (() => {
+              const ust = limit ?? 20
+              const kullanilan = kalan !== undefined ? Math.max(0, ust - kalan) : 0
+              const yuzde = Math.min(100, Math.round((kullanilan / Math.max(1, ust)) * 100))
+              const renk = yuzde >= 90 ? '#E5484D' : yuzde >= 70 ? '#E07B39' : '#2E9E5B'
+              const cevre = 2 * Math.PI * 7
+              const bosluk = cevre * (1 - yuzde / 100)
+              return (
+                <div ref={kotaRef} className="zeta-atac-sar">
+                  <button
+                    type="button"
+                    className="ikon-btn zeta-kota-btn"
+                    title={`Günlük kullanım: %${yuzde} (${kullanilan}/${ust})`}
+                    aria-label="ZETA kullanım limitleri"
+                    onClick={() => { setKotaAcik((v) => !v); setAtacAcik(false); setModelMenuAcik(false) }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                      <circle cx="9" cy="9" r="7" fill="none" stroke="var(--cizgi)" strokeWidth="2.2" />
+                      <circle
+                        cx="9"
+                        cy="9"
+                        r="7"
+                        fill="none"
+                        stroke={renk}
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeDasharray={cevre}
+                        strokeDashoffset={bosluk}
+                        transform="rotate(-90 9 9)"
+                      />
+                    </svg>
+                  </button>
+                  {kotaAcik && (
+                    <div className="zeta-kota-kart" role="dialog" aria-label="Kullanım limitleri">
+                      <div className="zeta-kota-ust">
+                        <b>Kullanım limitleri</b>
+                        <span>{modelEtiket(aktifModel)}</span>
+                      </div>
+                      <div className="zeta-kota-satir">
+                        <div className="zeta-kota-meta">
+                          <span>Günlük limit</span>
+                          <span>00:00&apos;da yenilenir</span>
+                          <b>%{yuzde}</b>
+                        </div>
+                        <div className="zeta-kota-bar">
+                          <div style={{ width: `${yuzde}%`, background: renk }} />
+                        </div>
+                        <div className="zeta-kota-alt-not">
+                          {kalan !== undefined ? `${kullanilan} / ${ust} soru kullanıldı · ${kalan} hak kaldı` : `Günlük ${ust} soru hakkın var`}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
             {yukleniyor ? (
               <button type="button" className="zeta-gonder durdur" onClick={durdur} title="Yanıtı durdur" aria-label="Durdur">
                 <I n="square" s={11} />
