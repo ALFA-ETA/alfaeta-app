@@ -210,6 +210,7 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .yazma { display: flex; align-items: center; gap: 10px; border: 1px solid var(--cizgi); border-radius: 12px; padding: 8px 10px; background: var(--panel); }
 .yazma input:not(.alan) { flex: 1; border: 0; outline: none; background: none; padding: 4px 0; }
 .uye-panel { width: 250px; border-left: 1px solid var(--cizgi); background: var(--panel2); padding: 14px 10px; overflow-y: auto; flex-shrink: 0; }
+.uye-ortu, .uye-panel-ust { display: none; }
 .takvim-hucre { border-right: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); padding: 4px 6px; min-width: 0; min-height: 96px; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 .takvim-hucre > span { align-self: flex-start; }
 .takvim-hucre:hover { background: var(--panel2); }
@@ -2028,7 +2029,21 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ust h1 { font-size: 16px; }
   .ust .sag { flex-wrap: wrap; gap: 6px; max-width: 100%; }
   .icerik { padding: 14px; overflow-x: hidden; }
-  .uye-panel { display: none; }
+  .uye-ortu { display: block; position: fixed; inset: 0; z-index: 122; background: rgba(0,0,0,.35); backdrop-filter: blur(2px); }
+  .uye-panel {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(290px, 84vw);
+    z-index: 125;
+    border-left: 1px solid var(--cizgi);
+    box-shadow: -8px 0 36px rgba(0,0,0,.24);
+    padding: calc(12px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+  }
+  .uye-panel-ust { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--cizgi); font-weight: 700; font-size: 14px; }
   .zeta-ayirici { display: none !important; }
   .zeta-cekmece {
     position: fixed !important;
@@ -2058,8 +2073,27 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ta-icerik { padding: 18px 14px calc(36px + env(safe-area-inset-bottom)) !important; max-width: 100% !important; }
   .ta-kapat { position: fixed !important; top: calc(10px + env(safe-area-inset-top)) !important; right: 10px !important; padding: 0 !important; z-index: 20; }
   .ta-kapat span { display: none; }
-  /* Bildirim, emoji, seçici ve sohbet popover taşma koruması */
-  .bildirim-pop { width: min(360px, calc(100vw - 20px)) !important; right: 0 !important; }
+  /* Bildirim, sabitlenenler, kanal içi arama, emoji ve sohbet popover taşma koruması */
+  .bildirim-pop {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    top: calc(64px + env(safe-area-inset-top)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    z-index: 125 !important;
+  }
+  .arac-pop {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    top: calc(108px + env(safe-area-inset-top)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    z-index: 125 !important;
+  }
   .emoji-secici { width: min(340px, calc(100vw - 16px)) !important; height: min(380px, 65dvh) !important; }
   .secici-liste { max-width: calc(100vw - 16px) !important; }
   .tur-balon { width: min(330px, calc(100vw - 24px)) !important; }
