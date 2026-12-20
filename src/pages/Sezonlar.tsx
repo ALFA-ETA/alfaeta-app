@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroKisi, type Sezon, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroDurum, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
@@ -95,6 +95,8 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
   const [bi, setBi] = useState<BirimId>(duzenle?.birim ?? ilkBirim ?? 'elektronik')
   const [rol, setRol] = useState<KadroKisi['rol']>(duzenle?.rol ?? ilkRol ?? 'uye')
   const [gorev, setGorev] = useState(duzenle?.gorev ?? '')
+  const [durum, setDurum] = useState<KadroDurum>(duzenle?.durum ?? 'tam')
+  const [not, setNot] = useState(duzenle?.not ?? '')
   const seciliUye = seciliUyeId ? s.uye(seciliUyeId) : undefined
   const oneriler = (s.veri.alanlar ?? ALT_SISTEMLER)[bi] ?? []
   const gorevParcalari = gorev.split(',').map((x) => x.trim()).filter(Boolean)
@@ -134,10 +136,12 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     const temizAd = (seciliUye?.ad ?? ad).trim()
     if (!temizAd) return
     const temizGorev = gorev.trim() || undefined
+    const temizNot = not.trim() || undefined
+    const kayitDurum = durum === 'tam' ? undefined : durum
     // Yazılan ad tam olarak bir üyenin adıyla eşleşiyorsa otomatik hesabına bağla
     const tamEs = seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
     if (duzenle) {
-      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev }
+      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
       s.guncelle((v) => ({
         ...v,
         sezonlar: v.sezonlar.map((x) => {
@@ -146,7 +150,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
           return { ...x, kadro, ...(rol === 'kaptan' ? { kaptan: guncel.ad } : {}) }
         }),
       }))
-      s.kaydet('sezon', `${z.ad} kadrosunda ${guncel.ad} bilgisini güncelledi`, `${birim(guncel.birim).kisa} · ${KADRO_ROL[guncel.rol]}${temizGorev ? ` · ${temizGorev}` : ''}`)
+      s.kaydet('sezon', `${z.ad} kadrosunda ${guncel.ad} bilgisini güncelledi`, `${birim(guncel.birim).kisa} · ${KADRO_ROL[guncel.rol]}${temizGorev ? ` · ${temizGorev}` : ''}${kayitDurum ? ` · ${KADRO_DURUM[kayitDurum]}` : ''}`)
       s.tost(`${guncel.ad} güncellendi`); kapat()
       return
     }
@@ -154,8 +158,8 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
       return s.tost(`${tamEs?.ad ?? temizAd} zaten ${z.ad} kadrosunda`)
     }
     const k: KadroKisi = tamEs
-      ? { id: yeniId('kd'), ad: tamEs.ad, birim: bi, rol, uye: tamEs.id, gorev: temizGorev }
-      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev }
+      ? { id: yeniId('kd'), ad: tamEs.ad, birim: bi, rol, uye: tamEs.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
+      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev, durum: kayitDurum, not: temizNot }
     s.guncelle((v) => ({
       ...v,
       sezonlar: v.sezonlar.map((x) => {
@@ -231,6 +235,16 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
             })}
           </div>
         )}
+      </div>
+      <div className="yan-yana">
+        <div className="form-satir">
+          <label>Sezon katılımı</label>
+          <Secici<KadroDurum> genislik="100%" deger={durum} degis={setDurum} secenekler={(Object.keys(KADRO_DURUM) as KadroDurum[]).map((d) => ({ id: d, ad: KADRO_DURUM[d] }))} />
+        </div>
+        <div className="form-satir">
+          <label>Kısa not <span className="etk">(isteğe bağlı)</span></label>
+          <input className="alan" value={not} placeholder="Ör. Bahar döneminde ayrıldı" onChange={(e) => setNot(e.target.value)} />
+        </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
         {duzenle && (
@@ -602,6 +616,11 @@ export function SezonSayfasi() {
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <b>{k.ad}</b>
                                 <div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{alt}</div>
+                                {k.durum && k.durum !== 'tam' && (
+                                  <div style={{ marginTop: 3 }} title={k.not || KADRO_DURUM[k.durum]}>
+                                    <Rozet c="#E07B39" style={{ fontSize: 10.5, padding: '1px 6px' }}>{KADRO_DURUM[k.durum]}</Rozet>
+                                  </div>
+                                )}
                               </div>
                               {k.rol === 'birimKaptani' && <I n="crown" s={13} c={bBilgi.renk} style={{ flexShrink: 0 }} />}
                               {duzenlenebilir && (
@@ -638,6 +657,8 @@ export function SezonSayfasi() {
                     {hu ? <Av u={hu} s={24} /> : <span className="kadro-bos"><I n="user" s={13} /></span>}
                     <b style={{ cursor: hu ? 'pointer' : undefined }} onClick={() => hu && setSecUye(hu)}>{k.ad}</b>
                     <span className="etk">{birim(k.birim).kisa}{k.gorev ? ` · ${k.gorev}` : ''}</span>
+                    {k.durum && k.durum !== 'tam' && <Rozet c="#E07B39" style={{ fontSize: 11 }}>{KADRO_DURUM[k.durum]}</Rozet>}
+                    {k.not && <span className="etk" style={{ fontSize: 11.5 }}>· {k.not}</span>}
                     <span className="sag etk" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{KADRO_ROL[k.rol]}
                       {!k.uye && ana && (bagla === k.id
                         ? <Secici kucuk ara genislik={200} yer="Hesap seç" deger={undefined} degis={(id: string) => { kadroGuncelle((l) => l.map((x) => (x.id === k.id ? { ...x, uye: id } : x))); s.kaydet('sezon', `${z.ad} kadrosunda ${k.ad} kaydını hesaba bağladı`); setBagla(null) }} secenekler={kisiSecenek(s.veri.uyeler)} />

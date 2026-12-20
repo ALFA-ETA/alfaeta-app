@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, birim, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
+import { aktifSezon, birim, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
 import { sonGorulmeYazi, useS } from '../store'
 import { Av, DepoImg, DURUM, I, Pencere, Rozet, Ust } from '../ui'
 import { rolAdi } from '../Shell'
@@ -81,8 +81,11 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           {u.foto
             ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} /></button>
             : <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} /></div>}
-        <h2 style={{ margin: '6px 0 2px' }}>{u.ad}</h2>
-        <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}</div>
+        <h2 style={{ margin: '6px 0 2px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {u.ad}
+          {u.ayrildi && <Rozet c="#E07B39">{u.ayrilisDurum && u.ayrilisDurum !== 'tam' ? KADRO_DURUM[u.ayrilisDurum] : 'Takımdan ayrıldı'}</Rozet>}
+        </h2>
+        <div className="etk" style={{ fontSize: 13 }}>{rolAdi(u)}{u.ayrilisNot ? ` · ${u.ayrilisNot}` : ''}</div>
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
         <RolCubugu u={u} stil={{ margin: '10px 0 12px' }} />
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
@@ -93,15 +96,25 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <RozetBolum v={veri} u={u} />
         {(() => {
           const arsivGecmis = veri.sezonlar
-            .filter((z) => !z.aktif)
-            .flatMap((z) => (z.kadro ?? []).filter((k) => k.uye === u.id).map((k) => ({ sezon: z.ad, birim: birim(k.birim).kisa, rol: k.gorev ? `${KADRO_ROL[k.rol]} · ${k.gorev}` : KADRO_ROL[k.rol] })))
+            .filter((z) => !z.aktif || !!u.ayrildi)
+            .flatMap((z) => (z.kadro ?? []).filter((k) => k.uye === u.id).map((k) => ({
+              sezon: z.ad,
+              birim: birim(k.birim).kisa,
+              rol: [
+                k.gorev ? `${KADRO_ROL[k.rol]} · ${k.gorev}` : KADRO_ROL[k.rol],
+                k.durum && k.durum !== 'tam' ? KADRO_DURUM[k.durum] : '',
+              ].filter(Boolean).join(' · '),
+            })))
           const ekGecmis = (u.gecmis ?? []).filter((g) => !arsivGecmis.some((a) => a.sezon === g.sezon))
           const tumGecmis = [...arsivGecmis, ...ekGecmis]
           if (!tumGecmis.length) return null
+          const satirlar = u.ayrildi
+            ? tumGecmis
+            : [{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...tumGecmis]
           return (
             <>
               <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
-              {[{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...tumGecmis].map((g, i) => (
+              {satirlar.map((g, i) => (
                 <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
               ))}
             </>
