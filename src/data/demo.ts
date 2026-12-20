@@ -396,7 +396,7 @@ export interface Malzeme {
   /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
   siparis?: { kisi: string; tarih: string }
   /** Biri "alınmalı" dedi (eşiğin üstünde olsa da) */
-  talep?: { kisi: string; tarih: string; not?: string }
+  talep?: { kisi: string; tarih: string; not?: string; adet?: number; link?: string; fiyat?: string }
   arsiv?: boolean
   gecmis: MalzemeHareket[]
 }
