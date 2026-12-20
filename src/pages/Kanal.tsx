@@ -212,8 +212,16 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const simdi = simdiStr()
   const mesajlar = veri.mesajlar.filter((m) => m.kanal === kanalId && (!m.zamanli || m.zamanli <= simdi || m.yazar === ben!.id)).sort((a, b) => a.zaman.localeCompare(b.zaman))
   const uyeler = veri.uyeler.filter((u) => !mezunMu(u) && kanalGorur(k, u)).map((u) => etkinlikFiltre(u, ben?.id, s.ayar))
-  const [uyeAcik, setUyeAcik] = useState(() => { try { return localStorage.getItem('alfaeta-uye-panel') === 'acik' } catch { return false } })
-  const uyeDegis = () => setUyeAcik((a) => { try { localStorage.setItem('alfaeta-uye-panel', a ? 'kapali' : 'acik') } catch { /* */ } return !a })
+  const [uyeAcik, setUyeAcik] = useState(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) return false
+    try { return localStorage.getItem('alfaeta-uye-panel') === 'acik' } catch { return false }
+  })
+  const uyeDegis = () => setUyeAcik((a) => {
+    if (typeof window === 'undefined' || window.innerWidth > 900) {
+      try { localStorage.setItem('alfaeta-uye-panel', a ? 'kapali' : 'acik') } catch { /* */ }
+    }
+    return !a
+  })
   useEffect(() => {
     setYanit(null)
     try { setIlkOkundu(localStorage.getItem(okunduAnahtar) ?? '') } catch { setIlkOkundu('') }
@@ -327,7 +335,10 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     <div key={b}>
       <div className="uye-grup">{em ? <span className="ug-emoji">{em}</span> : b !== 'Çevrim dışı' && renk && <i style={{ background: renk }} />}{em ? ba : b} — {l.length}</div>
       {l.map((u) => (
-        <button key={u.id} className={`oge uye-satir ${pop?.u.id === u.id ? 'secili' : ''}`} style={{ opacity: u.durum === 'off' || u.donduruldu ? 0.42 : 1 }} onClick={(e) => setPop(pop?.u.id === u.id ? null : { u, y: e.currentTarget.getBoundingClientRect().top })}>
+        <button key={u.id} className={`oge uye-satir ${pop?.u.id === u.id ? 'secili' : ''}`} style={{ opacity: u.durum === 'off' || u.donduruldu ? 0.42 : 1 }} onClick={(e) => {
+          if (window.innerWidth <= 900) { setUyeAcik(false); setKart(u); return }
+          setPop(pop?.u.id === u.id ? null : { u, y: e.currentTarget.getBoundingClientRect().top })
+        }}>
           <Av u={u} s={32} durum kenar="var(--panel2)" /><div style={{ minWidth: 0 }}><div className="us-ad" style={{ color: yazarRenk(u) }}>{u.ad}</div>{u.donduruldu ? <div className="etk" style={{ fontSize: 11 }}>Hesap dondurulmuş</div> : u.uygulama && u.durum !== 'off' && <div className="etk us-alt">{u.uygulama}{u.proje ? ` · ${u.proje}` : ''}</div>}</div>
         </button>
       ))}
@@ -453,7 +464,12 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             </div>}
           </div>
         </div>
+        {uyeAcik && <div className="uye-ortu" onClick={() => setUyeAcik(false)} />}
         {uyeAcik && <div className="uye-panel">
+          <div className="uye-panel-ust">
+            <span>Üyeler ({uyeler.length})</span>
+            <button type="button" className="ikon-btn" aria-label="Kapat" onClick={() => setUyeAcik(false)}><I n="x" s={16} /></button>
+          </div>
           {gruplar.map(([b, r, e, l]) => grup(b, r, e, l))}
         </div>}
         {pop && uyeAcik && <ProfilPopover u={pop.u} y={pop.y} kapat={() => setPop(null)} tamKart={setKart} />}
