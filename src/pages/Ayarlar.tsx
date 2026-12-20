@@ -228,9 +228,21 @@ function Hesap() {
       setCihazlar((once) => [buSatir, ...once.filter((x) => !x.bu)])
       if (!ONLINE || !sb) return
       await cihazKaydet(u.id)
-      const { data, error } = await sb.from('cihazlar').select('id, ad, os, ikon, surum, son_aktif').order('son_aktif', { ascending: false }).limit(15)
+      const { data, error } = await sb.from('cihazlar').select('id, ad, os, ikon, surum, son_aktif').order('son_aktif', { ascending: false }).limit(20)
       if (iptal || error || !data?.length) return
-      const satirlar = (data as CihazKayit[]).map((c) => {
+      // Aynı os/cihaz türündeki eski sürüm kopyalarını tekilleştir (en güncel / bu cihaz kalır)
+      const goruldu = new Set<string>()
+      const silinecek: string[] = []
+      const sirali = [...(data as CihazKayit[])].sort((a, b) => Number(b.id === buId) - Number(a.id === buId))
+      const tekil: CihazKayit[] = []
+      for (const c of sirali) {
+        const anahtar = `${c.os}|${c.ikon}`
+        if (goruldu.has(anahtar)) { if (c.id !== buId) silinecek.push(c.id); continue }
+        goruldu.add(anahtar)
+        tekil.push(c)
+      }
+      if (silinecek.length) void sb.from('cihazlar').delete().in('id', silinecek)
+      const satirlar = tekil.map((c) => {
         const bu = c.id === buId
         return {
           id: c.id,
