@@ -454,9 +454,11 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
             {s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)} · {d.boyut}
           </div>
         </div>
-        <button type="button" className="btn ince kucuk" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={() => setTamEkran((v) => !v)}>
-          <I n={tamEkran ? 'minimize' : 'maximize'} s={14} /> {tamEkran ? 'Küçült' : 'Tam ekran'}
-        </button>
+        {d.tur !== 'pdf' && (
+          <button type="button" className="btn ince kucuk" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={() => setTamEkran((v) => !v)}>
+            <I n={tamEkran ? 'minimize' : 'maximize'} s={14} /> {tamEkran ? 'Küçült' : 'Tam ekran'}
+          </button>
+        )}
         <button type="button" className="btn kucuk" disabled={durum === 'yukleniyor'} onClick={() => indir(blob)}>
           <I n="download" s={14} /> İndir
         </button>
