@@ -21,6 +21,29 @@ const IPUCLARI = [
 ]
 
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms))
+let arkaplanGuncellemeBasladi = false
+
+/** Masaüstünde güncellemeyi 30 sn zaman aşımıyla denetler; açılış kapansa bile arka planda tamamlar. */
+function masaustuGuncellemeBaslat(bildir?: (m: string) => void): Promise<boolean> {
+  if (arkaplanGuncellemeBasladi || !ONLINE || !('__TAURI_INTERNALS__' in window)) return Promise.resolve(false)
+  arkaplanGuncellemeBasladi = true
+  return (async () => {
+    try {
+      const { check } = await import('@tauri-apps/plugin-updater')
+      const g = await check({ timeout: 30_000 })
+      if (!g) return false
+      bildir?.(`Yeni sürüm v${g.version} indiriliyor…`)
+      await g.downloadAndInstall()
+      const { relaunch } = await import('@tauri-apps/plugin-process')
+      await relaunch()
+      return true
+    } catch (e) {
+      console.warn('Güncelleme denetlenemedi', e)
+      arkaplanGuncellemeBasladi = false
+      return false
+    }
+  })()
+}
 
 /** İnternete gerçekten çıkılabiliyor mu? navigator.onLine tek başına güvenilmez, küçük bir istek atılır. */
 export async function internetVar(): Promise<boolean> {
@@ -55,18 +78,12 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
       if (iptal) return
       if (!var_) { set('baglanti', 'hata'); return }
       set('baglanti', 'tamam'); set('guncelleme', 'suruyor')
-      // Otomatik güncelleme: yalnız online masaüstü sürümde, alfaeta-indir'deki son yayımlanmış sürümün latest.json'una bakar.
-      // Yeni sürüm varsa indirir, kurar ve uygulamayı yeniden başlatır. Hata olursa sessizce devam eder.
+      // Otomatik güncelleme: masaüstünde 30 sn zaman aşımıyla başlatılır; açılışı en fazla 2.5 sn bekletir,
+      // GitHub yavaşsa uygulama hemen açılır ve güncelleme arka planda inip kurulur.
       if (ONLINE && '__TAURI_INTERNALS__' in window) {
-        try {
-          const { check } = await import('@tauri-apps/plugin-updater')
-          const g = await check({ timeout: 3500 })
-          if (g && !iptal) {
-            await g.downloadAndInstall()
-            const { relaunch } = await import('@tauri-apps/plugin-process')
-            await relaunch(); return
-          }
-        } catch (e) { console.warn('Güncelleme denetlenemedi', e) }
+        const guncelleme = masaustuGuncellemeBaslat(s.tost)
+        const hizli = await Promise.race([guncelleme, bekle(2500).then(() => 'devam' as const)])
+        if (hizli === true) return
       }
       if (iptal) return
       // Eski sürümle hesap kullanılamaz: sunucudaki asgari sürümden eskiysek burada dururuz (sunucu da RLS ile engeller)
