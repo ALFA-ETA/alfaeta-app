@@ -1,6 +1,7 @@
 // ZETA Takım AI Asistanı — Ana sayfayı daraltarak yanına oturan, sürüklenerek yeniden boyutlandırılabilen panel.
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
+import { ONLINE, sb } from './online'
 import { I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod } from './zeta'
 import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
@@ -48,6 +49,8 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   })
   const [sohbetler, setSohbetler] = useState<ZetaSohbetKayit[]>(() => sohbetleriOku(oturumAnahtar))
   const [aktifId, setAktifId] = useState<string | null>(() => sohbetleriOku(oturumAnahtar)[0]?.id ?? null)
+  const [bulutAktif, setBulutAktif] = useState(false)
+  const bulutRef = useRef(false)
   const mesajlar = sohbetler.find((x) => x.id === aktifId)?.mesajlar ?? []
   const [enAltta, setEnAltta] = useState(true)
   const istekNo = useRef(0)
@@ -74,9 +77,35 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     return () => removeEventListener('resize', pencereDegisti)
   }, [zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!ONLINE || !sb || !ben?.id) return
+    let iptal = false
+    void sb.from('zeta_sohbetler').select('id, veri').order('guncelleme', { ascending: false }).limit(30).then(({ data, error }) => {
+      if (iptal || error || !data) return
+      bulutRef.current = true
+      setBulutAktif(true)
+      const bulut = data.map((r) => r.veri as ZetaSohbetKayit).filter((x) => x && x.id)
+      if (bulut.length) {
+        setSohbetler(bulut)
+        setAktifId((mevcut) => (mevcut && bulut.some((x) => x.id === mevcut) ? mevcut : bulut[0]?.id ?? null))
+        try { localStorage.setItem(oturumAnahtar, JSON.stringify(bulut.slice(0, 20))) } catch { /* */ }
+      }
+    })
+    return () => { iptal = true }
+  }, [ben?.id, oturumAnahtar])
+
   const sohbetKaydet = (yeni: ZetaSohbetKayit[]) => {
-    setSohbetler(yeni)
-    try { localStorage.setItem(oturumAnahtar, JSON.stringify(yeni.slice(0, 20))) } catch { /* */ }
+    const sinirli = yeni.slice(0, 30)
+    const onceki = new Map(sohbetler.map((x) => [x.id, JSON.stringify(x)]))
+    setSohbetler(sinirli)
+    try { localStorage.setItem(oturumAnahtar, JSON.stringify(sinirli.slice(0, 20))) } catch { /* */ }
+    if (ONLINE && sb && ben?.id && bulutRef.current) {
+      const degisen = sinirli.filter((x) => onceki.get(x.id) !== JSON.stringify(x))
+      if (degisen.length) {
+        const simdi = new Date().toISOString()
+        void sb.from('zeta_sohbetler').upsert(degisen.map((x) => ({ id: x.id, uye_id: ben.id, veri: x, guncelleme: simdi })))
+      }
+    }
   }
 
   useEffect(() => {
@@ -234,6 +263,9 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const kalanlar = sohbetler.filter((x) => x.id !== id)
     sohbetKaydet(kalanlar)
     if (aktifId === id) setAktifId(kalanlar[0]?.id ?? null)
+    if (ONLINE && sb && ben?.id && bulutRef.current) {
+      void sb.from('zeta_sohbetler').delete().eq('id', id)
+    }
   }
 
   return (
@@ -288,7 +320,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
           <div className="zeta-gecmis-katman">
             <div className="zeta-gecmis-bas">
               <b>Sohbet geçmişin</b>
-              <span className="etk" style={{ fontSize: 11 }}>Yalnızca bu cihazda</span>
+              <span className="etk" style={{ fontSize: 11 }}>{bulutAktif ? 'Sana özel · cihazlar arası' : 'Yalnızca bu cihazda'}</span>
             </div>
             <ZetaSohbetListe
               liste={sohbetler}
