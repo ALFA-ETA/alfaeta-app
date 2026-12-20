@@ -66,9 +66,21 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const { veri, ben } = s
   const u = etkinlikFiltre(veri.uyeler.find((x) => x.id === ilk.id) ?? ilk, ben?.id, s.ayar)
   const [fotoBuyuk, setFotoBuyuk] = useState(false)
+  const [fotoYakin, setFotoYakin] = useState(1)
+  const [fotoOdak, setFotoOdak] = useState({ x: 50, y: 50 })
+  const [fotoUstunde, setFotoUstunde] = useState(false)
+  const fotoNokta = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    setFotoOdak({
+      x: Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100)),
+      y: Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100)),
+    })
+  }
+  const fotoKapat = () => { setFotoBuyuk(false); setFotoYakin(1); setFotoUstunde(false) }
   useEffect(() => {
     if (!fotoBuyuk) return
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setFotoBuyuk(false) } }
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fotoKapat() } }
     addEventListener('keydown', f, true)
     return () => removeEventListener('keydown', f, true)
   }, [fotoBuyuk])
@@ -78,7 +90,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} konum={u.bannerKonum} />
         <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
           {u.foto
-            ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} durum kenar="var(--panel)" /></button>
+            ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'zoom-in' }}><Av u={u} s={68} durum kenar="var(--panel)" /></button>
             : <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} durum kenar="var(--panel)" /></div>}
         <h2 style={{ margin: '6px 0 2px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {u.ad}
@@ -120,15 +132,88 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
       </Pencere>
       {fotoBuyuk && u.foto && (
         <div
-          onClick={() => setFotoBuyuk(false)}
+          onClick={fotoKapat}
           style={{ position: 'fixed', inset: 0, zIndex: 400, background: 'rgba(0,0,0,.82)', display: 'grid', placeItems: 'center', padding: 24, cursor: 'zoom-out' }}
         >
-          <DepoImg
-            src={u.foto}
-            alt={u.ad}
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(480px, 86vw)', height: 'min(480px, 86vw)', maxHeight: '84vh', objectFit: 'contain', borderRadius: 14, boxShadow: '0 24px 80px rgba(0,0,0,.6)', cursor: 'default' }}
-          />
+          <div
+            onMouseEnter={() => setFotoUstunde(true)}
+            onMouseLeave={() => setFotoUstunde(false)}
+            onMouseMove={(e) => { if (fotoYakin > 1) fotoNokta(e) }}
+            onWheel={(e) => {
+              e.preventDefault()
+              fotoNokta(e)
+              setFotoYakin((z) => {
+                const yeni = Math.max(1, Math.min(4, +(z + (e.deltaY < 0 ? 0.35 : -0.35)).toFixed(2)))
+                return yeni < 1.08 ? 1 : yeni
+              })
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              fotoNokta(e)
+              setFotoYakin((z) => (z > 1 ? 1 : 2.5))
+            }}
+            style={{
+              width: 'min(480px, 86vw)',
+              height: 'min(480px, 86vw)',
+              maxHeight: '84vh',
+              borderRadius: 14,
+              overflow: 'hidden',
+              position: 'relative',
+              background: '#111',
+              boxShadow: '0 24px 80px rgba(0,0,0,.6)',
+              cursor: fotoYakin > 1 ? 'zoom-out' : 'zoom-in',
+            }}
+          >
+            <DepoImg
+              src={u.foto}
+              alt={u.ad}
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                display: 'block',
+                transform: fotoYakin > 1 ? `scale(${fotoYakin})` : undefined,
+                transformOrigin: `${fotoOdak.x}% ${fotoOdak.y}%`,
+                transition: fotoYakin > 1 ? 'transform .08s ease-out' : 'transform .18s ease',
+                userSelect: 'none',
+              }}
+            />
+            {(fotoUstunde || fotoYakin > 1) && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  bottom: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 99,
+                  background: 'rgba(18, 18, 22, 0.78)',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 550,
+                  backdropFilter: 'blur(8px)',
+                  border: '1px solid rgba(255,255,255,.14)',
+                  boxShadow: '0 6px 20px rgba(0,0,0,.35)',
+                }}
+              >
+                <I n="search" s={13} c="#fff" />
+                {fotoYakin > 1 ? (
+                  <>
+                    <span>{Math.round(fotoYakin * 100)}%</span>
+                    <button type="button" onClick={() => setFotoYakin((z) => Math.max(1, +(z - 0.5).toFixed(2)))} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14, lineHeight: 1 }} title="Uzaklaştır">−</button>
+                    <button type="button" onClick={() => setFotoYakin((z) => Math.min(4, +(z + 0.5).toFixed(2)))} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14, lineHeight: 1 }} title="Yakınlaştır">+</button>
+                    <button type="button" onClick={() => setFotoYakin(1)} style={{ background: 'rgba(255,255,255,.14)', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px 7px', borderRadius: 99, fontSize: 11 }} title="Sıfırla">Sıfırla</button>
+                  </>
+                ) : (
+                  <span>Yakınlaştır</span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </>
