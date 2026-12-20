@@ -78,6 +78,14 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const k = localStorage.getItem(SEVIYE_ANAHTAR)
     return k === 'pro' || k === 'dengeli' ? k : 'hizli'
   })
+  useEffect(() => {
+    const dinle = () => {
+      const k = localStorage.getItem(SEVIYE_ANAHTAR)
+      setSeviye(k === 'pro' || k === 'dengeli' ? k : 'hizli')
+    }
+    window.addEventListener('alfaeta-zeta-seviye-esitle', dinle)
+    return () => window.removeEventListener('alfaeta-zeta-seviye-esitle', dinle)
+  }, [])
   const [modelMenuAcik, setModelMenuAcik] = useState(false)
   const [kotaAcik, setKotaAcik] = useState(false)
   const [kaynak, setKaynak] = useState<'ai' | 'yerel' | null>(null)
@@ -605,6 +613,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                       onClick={() => {
                         setSeviye(opt.id)
                         try { localStorage.setItem(SEVIYE_ANAHTAR, opt.id) } catch { /* */ }
+                        window.dispatchEvent(new Event('alfaeta-tercih-degisti'))
                         setModelMenuAcik(false)
                       }}
                     >

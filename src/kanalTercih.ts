@@ -3,28 +3,34 @@ import { useEffect, useState } from 'react'
 
 export type BildirimSecim = 'hepsi' | 'etiket' | 'hic'
 export interface KanalTercih { secim: BildirimSecim; sessizBitis?: number } // -1 = açana kadar
-interface Tumu { kanal: Record<string, KanalTercih>; sabit: string[] }
+export interface KanalTercihTumu { kanal: Record<string, KanalTercih>; sabit: string[] }
 const ANAHTAR = 'alfaeta-kanal-tercih'
 const OLAY = 'alfaeta-kanal-tercih'
 
-function oku(): Tumu {
+export function kanalTercihOku(): KanalTercihTumu {
   try { const v = JSON.parse(localStorage.getItem(ANAHTAR) || '{}'); return { kanal: v.kanal ?? {}, sabit: v.sabit ?? [] } } catch { return { kanal: {}, sabit: [] } }
 }
-function yaz(t: Tumu) {
+/** Buluttan gelen kanal tercihlerini yerelde uygular (geri yükleme döngüsü oluşturmaz) */
+export function kanalTercihEsitle(t: KanalTercihTumu) {
+  try { localStorage.setItem(ANAHTAR, JSON.stringify({ kanal: t.kanal ?? {}, sabit: t.sabit ?? [] })) } catch { /* */ }
+  dispatchEvent(new Event(OLAY))
+}
+function yaz(t: KanalTercihTumu) {
   try { localStorage.setItem(ANAHTAR, JSON.stringify(t)) } catch { /* */ }
   dispatchEvent(new Event(OLAY))
+  dispatchEvent(new Event('alfaeta-tercih-degisti'))
 }
 export const sessizMi = (t?: KanalTercih) => !!t?.sessizBitis && (t.sessizBitis === -1 || t.sessizBitis > Date.now())
 
 export function useKanalTercih() {
-  const [t, setT] = useState(oku)
-  useEffect(() => { const f = () => setT(oku()); addEventListener(OLAY, f); return () => removeEventListener(OLAY, f) }, [])
+  const [t, setT] = useState(kanalTercihOku)
+  useEffect(() => { const f = () => setT(kanalTercihOku()); addEventListener(OLAY, f); return () => removeEventListener(OLAY, f) }, [])
   // Süreli susturma bitince ekran kendiliğinden yenilensin (en yakın bitişe zamanlayıcı)
   useEffect(() => {
     const simdi = Date.now()
     const sonraki = Math.min(...Object.values(t.kanal).map((x) => x.sessizBitis ?? 0).filter((b) => b > simdi))
     if (!isFinite(sonraki)) return
-    const z = setTimeout(() => setT(oku()), Math.min(sonraki - simdi + 50, 2 ** 31 - 1))
+    const z = setTimeout(() => setT(kanalTercihOku()), Math.min(sonraki - simdi + 50, 2 ** 31 - 1))
     return () => clearTimeout(z)
   }, [t])
   const tercih = (id: string): KanalTercih => t.kanal[id] ?? { secim: 'etiket' }

@@ -9,6 +9,8 @@ import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazKaydet } from './cihaz'
 import { depoOnHazirla } from './depo'
 import { kendiRozetOzeti } from './rozet'
+import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
+import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
@@ -28,11 +30,48 @@ const VARSAYILAN_AYAR: Ayarlar = {
   tema: 'acik', ton: TAKIM_TON, canlilik: 0, renkSurum: RENK_SURUM, yazi: 'normal', yan: 'sol', renkliYan: true, dil: 'tr',
   bildirim: { duyuru: true, gorev: true, toplanti: true, mesaj: false, ses: true }, uygulamaDurumu: true, projeGoster: false,
 }
-const GORUNUM_ANAHTARLAR: (keyof Ayarlar)[] = ['tema', 'ton', 'canlilik', 'yazi', 'yan', 'renkliYan', 'dil']
-function gorunumCikar(a: Ayarlar, guncelleme: number): UyeGorunum {
+const ESITLENECEK_AYARLAR: (keyof Ayarlar)[] = [
+  'tema', 'ton', 'canlilik', 'yazi', 'yan', 'renkliYan', 'dil',
+  'bildirim', 'uygulamaDurumu', 'projeGoster', 'kisayollar', 'sayfaKisayol', 'pitMod',
+]
+function zetaSeviyeOku(): 'hizli' | 'dengeli' | 'pro' {
+  try {
+    const k = localStorage.getItem('alfaeta-zeta-seviye')
+    return k === 'pro' || k === 'dengeli' ? k : 'hizli'
+  } catch { return 'hizli' }
+}
+function zetaSeviyeEsitle(s: 'hizli' | 'dengeli' | 'pro') {
+  try { localStorage.setItem('alfaeta-zeta-seviye', s) } catch { /* */ }
+  window.dispatchEvent(new Event('alfaeta-zeta-seviye-esitle'))
+}
+function gorunumCikar(
+  a: Ayarlar,
+  guncelleme: number,
+  ek: {
+    okunanBildirim: string[]
+    okunanKanal: Record<string, number>
+    okunanKanalZaman: Record<string, string>
+    turGoruldu: string[]
+  },
+): UyeGorunum {
   return {
     tema: a.tema, ton: a.ton, canlilik: a.canlilik ?? 0, renkSurum: a.renkSurum ?? RENK_SURUM,
-    yazi: a.yazi, yan: a.yan, renkliYan: a.renkliYan, dil: a.dil, guncelleme,
+    yazi: a.yazi, yan: a.yan, renkliYan: a.renkliYan, dil: a.dil,
+    bildirim: { ...a.bildirim },
+    uygulamaDurumu: a.uygulamaDurumu,
+    projeGoster: a.projeGoster,
+    ...(a.kisayollar ? { kisayollar: { ...a.kisayollar } } : {}),
+    sayfaKisayol: a.sayfaKisayol ?? true,
+    ...(a.pitMod ? { pitMod: a.pitMod } : {}),
+    kanalTercih: kanalTercihOku(),
+    sesAcik: sesAcik(),
+    zetaSeviye: zetaSeviyeOku(),
+    okunanBildirim: ek.okunanBildirim.slice(-200),
+    okunanKanal: ek.okunanKanal,
+    okunanKanalZaman: ek.okunanKanalZaman,
+    turGoruldu: ek.turGoruldu,
+    tamSync: true,
+    guncelleme,
   }
 }
 
@@ -45,7 +84,10 @@ function ayarTamamla(a?: Partial<Ayarlar>): Ayarlar {
   return { ...y, renkSurum: RENK_SURUM, ton: eski ? TAKIM_TON : y.ton, canlilik: eski ? 0 : a.canlilik ?? 60 }
 }
 
-interface Kayit { ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]; okunanKanal: Record<string, number>; surum: number }
+interface Kayit {
+  ayar: Ayarlar; veri: DemoVeri; oturum: string | null; turGoruldu: string[]
+  okunanKanal: Record<string, number>; okunanBildirim?: string[]; okunanKanalZaman?: Record<string, string>; surum: number
+}
 const ANAHTAR = ONLINE ? 'alfaeta-online' : 'alfaeta-demo'
 const BOSTA_DK = 10
 /** Son görülme yazısı: ISO zaman ise göreli ("12 dk önce"), eski serbest yazılar olduğu gibi */
@@ -135,21 +177,21 @@ function yukle(): Kayit {
   if (ONLINE) {
     try {
       const k = JSON.parse(localStorage.getItem(ANAHTAR) ?? '{}') as Partial<Kayit>
-      return { ayar: ayarTamamla(k.ayar), veri: bosOnline(), oturum: null, turGoruldu: k.turGoruldu ?? [], okunanKanal: k.okunanKanal ?? {}, surum: SURUM }
-    } catch { return { ayar: VARSAYILAN_AYAR, veri: bosOnline(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM } }
+      return { ayar: ayarTamamla(k.ayar), veri: bosOnline(), oturum: null, turGoruldu: k.turGoruldu ?? [], okunanKanal: k.okunanKanal ?? {}, okunanBildirim: k.okunanBildirim ?? [], okunanKanalZaman: k.okunanKanalZaman ?? {}, surum: SURUM }
+    } catch { return { ayar: VARSAYILAN_AYAR, veri: bosOnline(), oturum: null, turGoruldu: [], okunanKanal: {}, okunanBildirim: [], okunanKanalZaman: {}, surum: SURUM } }
   }
   try {
     const s = localStorage.getItem(ANAHTAR)
     if (s) {
       const k = JSON.parse(s) as Kayit
       // Eksik alanlar boş değerle tamamlanır (eski kayıtta olmayan yeni alanlar yüzünden sayfa bozulmasın), mevcut veri korunur
-      if (k.surum === SURUM) return { ...k, veri: suresiDolanlariSil(eksikTamamla(k.veri)), okunanKanal: k.okunanKanal ?? {}, turGoruldu: k.turGoruldu ?? [], ayar: ayarTamamla(k.ayar) }
+      if (k.surum === SURUM) return { ...k, veri: suresiDolanlariSil(eksikTamamla(k.veri)), okunanKanal: k.okunanKanal ?? {}, okunanBildirim: k.okunanBildirim ?? [], okunanKanalZaman: k.okunanKanalZaman ?? {}, turGoruldu: k.turGoruldu ?? [], ayar: ayarTamamla(k.ayar) }
       // Veri yapısı değişmiş eski demo: eski veri silinmez, yedek anahtara taşınır; kişisel ayarlar korunur
       try { localStorage.setItem(`${ANAHTAR}-yedek-${k.surum ?? 'eski'}`, s) } catch { /* yer yok */ }
-      return { ayar: ayarTamamla(k.ayar), veri: demoVeri(), oturum: k.oturum ?? null, turGoruldu: k.turGoruldu ?? [], okunanKanal: {}, surum: SURUM }
+      return { ayar: ayarTamamla(k.ayar), veri: demoVeri(), oturum: k.oturum ?? null, turGoruldu: k.turGoruldu ?? [], okunanKanal: {}, okunanBildirim: [], okunanKanalZaman: {}, surum: SURUM }
     }
   } catch { /* boş */ }
-  return { ayar: VARSAYILAN_AYAR, veri: demoVeri(), oturum: null, turGoruldu: [], okunanKanal: {}, surum: SURUM }
+  return { ayar: VARSAYILAN_AYAR, veri: demoVeri(), oturum: null, turGoruldu: [], okunanKanal: {}, okunanBildirim: [], okunanKanalZaman: {}, surum: SURUM }
 }
 
 interface Tost { id: number; metin: string }
@@ -166,6 +208,8 @@ interface Durum {
   katman: string | null; katmanAc: (k: string | null) => void
   turGoruldu: string[]; turBitir: (id: string) => void; turYeniden: () => void; turTekrar: (anahtar: string) => void
   okunanKanal: Record<string, number>; kanalOku: (id: string) => void
+  okunanBildirim: string[]; bildirimOku: (ids: string[]) => void
+  okunanKanalZaman: Record<string, string>; kanalZamanOku: (kanalId: string, zaman: string) => void
   uye: (id: string) => Uye | undefined
   kanalGorunur: (id: string) => boolean
   sifirla: () => void
@@ -203,6 +247,12 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const [oturum, setOturum] = useState(ilk.oturum)
   const [turGoruldu, setTur] = useState(ilk.turGoruldu)
   const [okunanKanal, setOkunan] = useState(ilk.okunanKanal)
+  const [okunanBildirim, setOkunanBildirim] = useState<string[]>(ilk.okunanBildirim ?? [])
+  const [okunanKanalZaman, setOkunanKanalZaman] = useState<Record<string, string>>(ilk.okunanKanalZaman ?? {})
+  const turGorulduRef = useRef(turGoruldu); turGorulduRef.current = turGoruldu
+  const okunanKanalRef = useRef(okunanKanal); okunanKanalRef.current = okunanKanal
+  const okunanBildirimRef = useRef(okunanBildirim); okunanBildirimRef.current = okunanBildirim
+  const okunanKanalZamanRef = useRef(okunanKanalZaman); okunanKanalZamanRef.current = okunanKanalZaman
   const [konum, setKonum] = useState<Konum>({ sayfa: 'bugun' })
   const [sezonSecim, setSezon] = useState<string | null>(null)   // null: aktif sezon (sezon kapanınca kendiliğinden yenisine geçer)
   const [tostlar, setTostlar] = useState<Tost[]>([])
@@ -217,8 +267,8 @@ export function Saglayici({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Online modda ortak veri cihaza yazılmaz (sunucuda); sadece kişisel ayarlar
-    try { localStorage.setItem(ANAHTAR, JSON.stringify(ONLINE ? { ayar, turGoruldu, okunanKanal, surum: SURUM } : { ayar, veri, oturum, turGoruldu, okunanKanal, surum: SURUM })) } catch { /* boş */ }
-  }, [ayar, veri, oturum, turGoruldu, okunanKanal])
+    try { localStorage.setItem(ANAHTAR, JSON.stringify(ONLINE ? { ayar, turGoruldu, okunanKanal, okunanBildirim, okunanKanalZaman, surum: SURUM } : { ayar, veri, oturum, turGoruldu, okunanKanal, okunanBildirim, okunanKanalZaman, surum: SURUM })) } catch { /* boş */ }
+  }, [ayar, veri, oturum, turGoruldu, okunanKanal, okunanBildirim, okunanKanalZaman])
 
   // ---------- Online: oturum, veri yükleme, gerçek zamanlı ----------
   const tostRef = useRef<(m: string) => void>(() => {})
@@ -338,7 +388,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const gorunumZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current) }, [])
 
-  // Cihazlar arası görünüm eşitleme: buluttaki tercih yerel sürümden yeniyse uygula; ilk kez bağlanıyorsa mevcut özelleştirmeyi buluta yaz
+  // Cihazlar arası tüm kişisel ayar + okundu bilgisi eşitleme (görünüm, etkinlik durumu, bildirimler, okunan bildirimler/kanallar, kısayollar, kanal tercihleri, ses, ZETA modeli)
   useEffect(() => {
     if (!hazirOnline || !oturum) {
       sonGorunumRef.current = 0
@@ -347,12 +397,42 @@ export function Saglayici({ children }: { children: ReactNode }) {
     }
     const kendim = veri.uyeler.find((u) => u.id === oturum)
     if (!kendim) return
+    // Eski yerel anahtarda kalan okunan bildirimleri bir kez içeri al
+    let eskiBildirim: string[] = []
+    try {
+      const ham = JSON.parse(localStorage.getItem(`alfaeta-bildirim-${oturum}`) || '[]')
+      if (Array.isArray(ham)) eskiBildirim = ham.filter((x): x is string => typeof x === 'string')
+    } catch { /* */ }
     const g = kendim.gorunum
+    const yerelBildirim = [...new Set([...okunanBildirimRef.current, ...eskiBildirim])].slice(-200)
+    const yerelKanal = okunanKanalRef.current
+    const yerelKanalZaman = okunanKanalZamanRef.current
+    const yerelTur = turGorulduRef.current
+
     if (g) {
       const ts = g.guncelleme ?? 1
+      const bulutBildirim = g.okunanBildirim ?? []
+      const birlesikBildirim = [...new Set([...yerelBildirim, ...bulutBildirim])].slice(-200)
+      const birlesikKanal: Record<string, number> = { ...yerelKanal }
+      for (const [k, v] of Object.entries(g.okunanKanal ?? {})) birlesikKanal[k] = Math.max(birlesikKanal[k] ?? 0, v)
+      const birlesikKanalZaman: Record<string, string> = { ...yerelKanalZaman }
+      for (const [k, v] of Object.entries(g.okunanKanalZaman ?? {})) if (!birlesikKanalZaman[k] || v > birlesikKanalZaman[k]) birlesikKanalZaman[k] = v
+
+      if (birlesikBildirim.length !== okunanBildirimRef.current.length) {
+        okunanBildirimRef.current = birlesikBildirim
+        setOkunanBildirim(birlesikBildirim)
+      }
+      if (JSON.stringify(birlesikKanal) !== JSON.stringify(yerelKanal)) {
+        okunanKanalRef.current = birlesikKanal
+        setOkunan(birlesikKanal)
+      }
+      if (JSON.stringify(birlesikKanalZaman) !== JSON.stringify(yerelKanalZaman)) {
+        okunanKanalZamanRef.current = birlesikKanalZaman
+        setOkunanKanalZaman(birlesikKanalZaman)
+      }
+
       if (ts > sonGorunumRef.current) {
         sonGorunumRef.current = ts
-        gorunumIlkYuklendiRef.current = oturum
         setAyar((a) => ({
           ...a,
           ...(g.tema ? { tema: g.tema } : {}),
@@ -363,13 +443,79 @@ export function Saglayici({ children }: { children: ReactNode }) {
           ...(g.yan ? { yan: g.yan } : {}),
           ...(g.renkliYan !== undefined ? { renkliYan: g.renkliYan } : {}),
           ...(g.dil ? { dil: g.dil } : {}),
+          ...(g.bildirim ? { bildirim: { ...a.bildirim, ...g.bildirim } } : {}),
+          ...(g.uygulamaDurumu !== undefined ? { uygulamaDurumu: g.uygulamaDurumu } : {}),
+          ...(g.projeGoster !== undefined ? { projeGoster: g.projeGoster } : {}),
+          ...(g.tamSync ? { kisayollar: g.kisayollar as Ayarlar['kisayollar'] } : g.kisayollar ? { kisayollar: g.kisayollar as Ayarlar['kisayollar'] } : {}),
+          ...(g.sayfaKisayol !== undefined ? { sayfaKisayol: g.sayfaKisayol } : {}),
+          ...(g.pitMod ? { pitMod: g.pitMod } : {}),
         }))
+        if (g.kanalTercih) kanalTercihEsitle(g.kanalTercih)
+        if (g.sesAcik !== undefined) sesEsitle(g.sesAcik)
+        if (g.zetaSeviye) zetaSeviyeEsitle(g.zetaSeviye)
+        if (g.turGoruldu) {
+          turGorulduRef.current = g.turGoruldu
+          setTur(g.turGoruldu)
+        }
       }
+      // Eski sürümden kalan kayıtta tamSync yoksa ya da bu cihazda bulutta olmayan okundu/özelleştirme varsa bir kez buluta aktar
+      if (gorunumIlkYuklendiRef.current === oturum) return
+      gorunumIlkYuklendiRef.current = oturum
+      const a = ayarRef.current
+      const kt = kanalTercihOku()
+      const eksikOkundu =
+        birlesikBildirim.some((id) => !bulutBildirim.includes(id)) ||
+        Object.entries(birlesikKanal).some(([k, v]) => (g.okunanKanal?.[k] ?? 0) < v) ||
+        Object.entries(birlesikKanalZaman).some(([k, v]) => (g.okunanKanalZaman?.[k] ?? '') < v) ||
+        (!g.turGoruldu && yerelTur.length > 0)
+      const yeniOzellestirme = !g.tamSync && (
+        a.uygulamaDurumu !== VARSAYILAN_AYAR.uygulamaDurumu ||
+        a.projeGoster !== VARSAYILAN_AYAR.projeGoster ||
+        JSON.stringify(a.bildirim) !== JSON.stringify(VARSAYILAN_AYAR.bildirim) ||
+        (a.kisayollar && Object.keys(a.kisayollar).length > 0) ||
+        a.sayfaKisayol === false ||
+        !!a.pitMod ||
+        Object.keys(kt.kanal).length > 0 ||
+        kt.sabit.length > 0 ||
+        !sesAcik() ||
+        zetaSeviyeOku() !== 'hizli'
+      )
+      if (!yeniOzellestirme && !eksikOkundu) return
+      const yeniTs = Math.max(Date.now(), ts + 1)
+      sonGorunumRef.current = yeniTs
+      const birlesikAyar: Ayarlar = {
+        ...a,
+        ...(g.tema ? { tema: g.tema } : {}),
+        ...(g.ton ? { ton: g.ton } : {}),
+        ...(g.canlilik !== undefined ? { canlilik: g.canlilik } : {}),
+        ...(g.renkSurum !== undefined ? { renkSurum: g.renkSurum } : {}),
+        ...(g.yazi ? { yazi: g.yazi } : {}),
+        ...(g.yan ? { yan: g.yan } : {}),
+        ...(g.renkliYan !== undefined ? { renkliYan: g.renkliYan } : {}),
+        ...(g.dil ? { dil: g.dil } : {}),
+        ...(g.bildirim ? { bildirim: { ...a.bildirim, ...g.bildirim } } : {}),
+        ...(g.uygulamaDurumu !== undefined ? { uygulamaDurumu: g.uygulamaDurumu } : {}),
+        ...(g.projeGoster !== undefined ? { projeGoster: g.projeGoster } : {}),
+        ...(g.sayfaKisayol !== undefined ? { sayfaKisayol: g.sayfaKisayol } : {}),
+        ...(g.pitMod ? { pitMod: g.pitMod } : {}),
+      }
+      const tam = gorunumCikar(birlesikAyar, yeniTs, {
+        okunanBildirim: birlesikBildirim,
+        okunanKanal: birlesikKanal,
+        okunanKanalZaman: birlesikKanalZaman,
+        turGoruldu: g.turGoruldu ?? yerelTur,
+      })
+      degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: tam } : u)) }))
       return
     }
     if (gorunumIlkYuklendiRef.current === oturum) return
     gorunumIlkYuklendiRef.current = oturum
+    if (yerelBildirim.length !== okunanBildirimRef.current.length) {
+      okunanBildirimRef.current = yerelBildirim
+      setOkunanBildirim(yerelBildirim)
+    }
     const a = ayarRef.current
+    const kt = kanalTercihOku()
     const ozellestirilmis =
       a.tema !== VARSAYILAN_AYAR.tema ||
       a.ton.toUpperCase() !== VARSAYILAN_AYAR.ton.toUpperCase() ||
@@ -377,29 +523,63 @@ export function Saglayici({ children }: { children: ReactNode }) {
       a.yazi !== VARSAYILAN_AYAR.yazi ||
       a.yan !== VARSAYILAN_AYAR.yan ||
       a.renkliYan !== VARSAYILAN_AYAR.renkliYan ||
-      a.dil !== VARSAYILAN_AYAR.dil
+      a.dil !== VARSAYILAN_AYAR.dil ||
+      a.uygulamaDurumu !== VARSAYILAN_AYAR.uygulamaDurumu ||
+      a.projeGoster !== VARSAYILAN_AYAR.projeGoster ||
+      JSON.stringify(a.bildirim) !== JSON.stringify(VARSAYILAN_AYAR.bildirim) ||
+      (a.kisayollar && Object.keys(a.kisayollar).length > 0) ||
+      a.sayfaKisayol === false ||
+      !!a.pitMod ||
+      Object.keys(kt.kanal).length > 0 ||
+      kt.sabit.length > 0 ||
+      !sesAcik() ||
+      zetaSeviyeOku() !== 'hizli' ||
+      yerelBildirim.length > 0 ||
+      Object.keys(yerelKanal).length > 0 ||
+      Object.keys(yerelKanalZaman).length > 0 ||
+      yerelTur.length > 0
     if (!ozellestirilmis) return
     const ts = Date.now()
     sonGorunumRef.current = ts
-    const yeniGorunum = gorunumCikar(a, ts)
+    const yeniGorunum = gorunumCikar(a, ts, {
+      okunanBildirim: yerelBildirim,
+      okunanKanal: yerelKanal,
+      okunanKanalZaman: yerelKanalZaman,
+      turGoruldu: yerelTur,
+    })
     degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
   }, [hazirOnline, oturum, veri.uyeler, degistir])
+
+  const bulutaAyarYaz = useCallback((kaynak: Ayarlar) => {
+    if (!hazirOnline || !oturum) return
+    const ts = Date.now()
+    sonGorunumRef.current = ts
+    if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current)
+    gorunumZamanlayiciRef.current = setTimeout(() => {
+      gorunumZamanlayiciRef.current = null
+      const yeniGorunum = gorunumCikar(kaynak, ts, {
+        okunanBildirim: okunanBildirimRef.current,
+        okunanKanal: okunanKanalRef.current,
+        okunanKanalZaman: okunanKanalZamanRef.current,
+        turGoruldu: turGorulduRef.current,
+      })
+      degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
+    }, 300)
+  }, [hazirOnline, oturum, degistir])
+
+  useEffect(() => {
+    if (!hazirOnline || !oturum) return
+    const dinle = () => bulutaAyarYaz(ayarRef.current)
+    window.addEventListener('alfaeta-tercih-degisti', dinle)
+    return () => window.removeEventListener('alfaeta-tercih-degisti', dinle)
+  }, [hazirOnline, oturum, bulutaAyarYaz])
 
   const ayarla = useCallback((p: Partial<Ayarlar>) => {
     const yeni = { ...ayarRef.current, ...p }
     ayarRef.current = yeni
     setAyar(yeni)
-    if (hazirOnline && oturum && GORUNUM_ANAHTARLAR.some((k) => k in p)) {
-      const ts = Date.now()
-      sonGorunumRef.current = ts
-      const yeniGorunum = gorunumCikar(yeni, ts)
-      if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current)
-      gorunumZamanlayiciRef.current = setTimeout(() => {
-        gorunumZamanlayiciRef.current = null
-        degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
-      }, 300)
-    }
-  }, [hazirOnline, oturum, degistir])
+    if (ESITLENECEK_AYARLAR.some((k) => k in p)) bulutaAyarYaz(yeni)
+  }, [bulutaAyarYaz])
   useEffect(() => {
     if (!hazirOnline) { setAcik(null); return }
     void cihazKaydet(oturum!)
@@ -466,21 +646,72 @@ export function Saglayici({ children }: { children: ReactNode }) {
     veri: veriG, guncelle: degistir,
     ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
     kaptan, ana, kapsam,
-    konum, git: (k) => { setKonum(k); if (k.sayfa === 'kanal' && k.kanal) setOkunan((o) => ({ ...o, [k.kanal!]: Date.now() })) },
+    konum, git: (k) => {
+      setKonum(k)
+      if (k.sayfa === 'kanal' && k.kanal) {
+        const yeni = { ...okunanKanalRef.current, [k.kanal]: Date.now() }
+        okunanKanalRef.current = yeni
+        setOkunan(yeni)
+        bulutaAyarYaz(ayarRef.current)
+      }
+    },
     sezon, aktifSezonId, sezonSec: (s) => { setSezon(s === aktifSezonId ? null : s); setKonum(s === aktifSezonId ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
     t: ceviri(ayar.dil),
     tost, tostlar, katman, katmanAc,
-    turGoruldu, turBitir: (id) => setTur((l) => [...new Set([...l, id])]), turYeniden: () => { setTur((l) => l.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))); katmanAc(null); setKonum({ sayfa: 'bugun' }) },
-    turTekrar: (anahtar) => { setTur((l) => l.filter((x) => x !== anahtar)); katmanAc(null) },
-    okunanKanal, kanalOku: (id) => setOkunan((o) => ({ ...o, [id]: Date.now() })),
+    turGoruldu,
+    turBitir: (id) => {
+      const yeni = [...new Set([...turGorulduRef.current, id])]
+      turGorulduRef.current = yeni
+      setTur(yeni)
+      bulutaAyarYaz(ayarRef.current)
+    },
+    turYeniden: () => {
+      const yeni = turGorulduRef.current.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))
+      turGorulduRef.current = yeni
+      setTur(yeni)
+      bulutaAyarYaz(ayarRef.current)
+      katmanAc(null); setKonum({ sayfa: 'bugun' })
+    },
+    turTekrar: (anahtar) => {
+      const yeni = turGorulduRef.current.filter((x) => x !== anahtar)
+      turGorulduRef.current = yeni
+      setTur(yeni)
+      bulutaAyarYaz(ayarRef.current)
+      katmanAc(null)
+    },
+    okunanKanal,
+    kanalOku: (id) => {
+      const yeni = { ...okunanKanalRef.current, [id]: Date.now() }
+      okunanKanalRef.current = yeni
+      setOkunan(yeni)
+      bulutaAyarYaz(ayarRef.current)
+    },
+    okunanBildirim,
+    bildirimOku: (ids) => {
+      if (!ids.length) return
+      const yeni = [...new Set([...okunanBildirimRef.current, ...ids])].slice(-200)
+      if (yeni.length === okunanBildirimRef.current.length) return
+      okunanBildirimRef.current = yeni
+      setOkunanBildirim(yeni)
+      if (oturum) try { localStorage.setItem(`alfaeta-bildirim-${oturum}`, JSON.stringify(yeni)) } catch { /* */ }
+      bulutaAyarYaz(ayarRef.current)
+    },
+    okunanKanalZaman,
+    kanalZamanOku: (kanalId, zaman) => {
+      if ((okunanKanalZamanRef.current[kanalId] ?? '') >= zaman) return
+      const yeni = { ...okunanKanalZamanRef.current, [kanalId]: zaman }
+      okunanKanalZamanRef.current = yeni
+      setOkunanKanalZaman(yeni)
+      bulutaAyarYaz(ayarRef.current)
+    },
     uye: (id) => veriG.uyeler.find((u) => u.id === id),
     kanalGorunur: (id) => {
       const k = kanalListesi(veri).find((x) => x.id === id)
       if (!k || !ben) return false
       return kanalGorur(k, ben)
     },
-    sifirla: () => { if (ONLINE) return tost('Online sürümde örnek veri yüklenemez'); setVeri(demoVeri()); setTur([]); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
-    sifirdanBasla: () => { if (ONLINE) return; setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(null) },
+    sifirla: () => { if (ONLINE) return tost('Online sürümde örnek veri yüklenemez'); setVeri(demoVeri()); setTur([]); setOkunan({}); setOkunanBildirim([]); setOkunanKanalZaman({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); tost('Örnek veri yüklendi') },
+    sifirdanBasla: () => { if (ONLINE) return; setVeri(bosVeri()); setOturum('kaptan'); setTur(['kaptan']); setOkunan({}); setOkunanBildirim([]); setOkunanKanalZaman({}); katmanAc(null); setKonum({ sayfa: 'bugun' }); setSezon(null) },
     koyuMu, baglanti, online: ONLINE, yenile,
     kaydet: (tur, metin, detay) => {
       if (!oturum) return
@@ -488,7 +719,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       degistir((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
     },
     durumSec: (d) => degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
-  }), [ayar, ayarla, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
+  }), [ayar, ayarla, bulutaAyarYaz, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, okunanBildirim, okunanKanalZaman, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
 
   return <Baglam.Provider value={deger}>{children}</Baglam.Provider>
 }

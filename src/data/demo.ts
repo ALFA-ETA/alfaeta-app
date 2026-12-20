@@ -18,6 +18,20 @@ export interface UyeGorunum {
   yan?: 'sol' | 'sag'
   renkliYan?: boolean
   dil?: 'tr' | 'en'
+  bildirim?: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
+  uygulamaDurumu?: boolean
+  projeGoster?: boolean
+  kisayollar?: Record<string, string | undefined>
+  sayfaKisayol?: boolean
+  pitMod?: 'atolye' | 'pist' | 'yonetim'
+  kanalTercih?: { kanal: Record<string, { secim: 'hepsi' | 'etiket' | 'hic'; sessizBitis?: number }>; sabit: string[] }
+  sesAcik?: boolean
+  zetaSeviye?: 'hizli' | 'dengeli' | 'pro'
+  okunanBildirim?: string[]
+  okunanKanal?: Record<string, number>
+  okunanKanalZaman?: Record<string, string>
+  turGoruldu?: string[]
+  tamSync?: boolean
   guncelleme?: number
 }
 export interface Uye {
