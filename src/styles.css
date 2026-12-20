@@ -1663,12 +1663,12 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .pdf-alan { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .pdf-sayfa-sar { display: grid; place-items: center; flex-shrink: 0; }
 .pdf-canvas { background: #fff; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: block; }
-.pdf-arac { width: 52px; flex-shrink: 0; background: #26262b; border-left: 1px solid rgba(255,255,255,.1); padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none; }
+.pdf-arac { width: 64px; flex-shrink: 0; background: #26262b; border-left: 1px solid rgba(255,255,255,.1); padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 5px; overflow-y: auto; user-select: none; }
 .pdf-sayfa-kutu { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
-.pdf-sayfa-kutu input { width: 36px; height: 30px; text-align: center; border-radius: 7px; border: 1px solid rgba(255,255,255,.22); background: #1a1a1e; color: #fff; font: inherit; font-size: 13px; font-weight: 600; outline: none; }
+.pdf-sayfa-kutu input { width: 42px; height: 30px; text-align: center; border-radius: 7px; border: 1px solid rgba(255,255,255,.22); background: #1a1a1e; color: #fff; font: inherit; font-size: 13px; font-weight: 600; outline: none; }
 .pdf-sayfa-kutu input:focus { border-color: var(--ton); }
 .pdf-sayfa-kutu span { font-size: 12px; font-weight: 600; color: #b6b6c0; }
-.pdf-btn { width: 34px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #dcdce2; transition: background .12s, color .12s; }
+.pdf-btn { width: 52px; height: 32px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center; color: #dcdce2; transition: background .12s, color .12s; }
 .pdf-btn:hover:not(:disabled) { background: rgba(255,255,255,.12); color: #fff; }
 .pdf-btn:disabled { opacity: .3; cursor: default; }
 .pdf-btn.aktif { background: color-mix(in srgb, var(--ton) 28%, transparent); color: #fff; }
