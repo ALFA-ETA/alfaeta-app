@@ -5,6 +5,7 @@ import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test }
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, BirimRozet, birimSecenek, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+import TelemetriAnalizModal from '../TelemetriAnalizModal'
 
 export const SONUC: Record<Test['sonuc'], [string, string]> = {
   basarili: ['Başarılı', '#2E9E5B'], sorunlu: ['Sorunlu', '#E0782E'], acik: ['Açık arıza', '#D93838'], inceleniyor: ['İnceleniyor', '#E5A11B'], cozuldu: ['Çözüldü', '#3E7BE0'],
@@ -33,6 +34,7 @@ export default function TestGunlugu() {
   const [ara, setAra] = useState('')
   const [sec, setSec] = useState<string | null>(s.konum.sayfa === 'test' && s.konum.sekme !== 'yeni' ? s.konum.sekme ?? null : null)
   const [yeni, setYeni] = useState<{ ilk: Partial<Test>; duzenle?: Test } | null>(s.konum.sekme === 'yeni' ? { ilk: {} } : null)
+  const [logAnalizAcik, setLogAnalizAcik] = useState(false)
   const [silOnay, setSilOnay] = useState<Test | null>(null)
   const [yorum, setYorum] = useState('')
   const q = ara.trim().toLocaleLowerCase('tr')
@@ -61,6 +63,7 @@ export default function TestGunlugu() {
       <Ust baslik={t('Test Günlüğü')} alt={`${veri.testler.filter((x) => x.tur === 'test').length} test · ${acikAriza ? `${acikAriza} açık arıza` : 'açık arıza yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Sekme secenek={[['hepsi', t('Tümü')], ['test', t('Testler')], ['ariza', t('Arızalar')]]} deger={tur} degis={setTur} />
+          <button type="button" className="btn ince" onClick={() => setLogAnalizAcik(true)}><I n="activity" s={15} /> CSV Analiz</button>
           <button className="btn" onClick={() => setYeni({ ilk: {} })}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
         </div>
       </Ust>
@@ -151,6 +154,7 @@ export default function TestGunlugu() {
         </div>
       </div>
       {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
+      {logAnalizAcik && <TelemetriAnalizModal kapat={() => setLogAnalizAcik(false)} testeAktar={(ilk) => setYeni({ ilk })} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
           <h2>Kaydı sil</h2>
@@ -172,7 +176,7 @@ export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: 
   const bir: BirimId = ilk.birim ?? (ben!.birim === 'genel' || ben!.birim === 'sosyal' ? 'elektronik' : ben!.birim)
   const n = new Date()
   const [f, setF] = useState<Partial<Test>>({ tur: 'test', birim: bir, altSistem: ALAN[bir]?.[0] ?? '', tarih: bugunStr(), saat: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, yapanlar: [ben!.id], baslik: '', amac: '', ...ilk })
-  const [olcum, setOlcum] = useState<Olcum[]>(() => (duzenle?.olcumler.length ? duzenle.olcumler.map((o) => ({ ...o })) : [{ ad: '', deger: '' }]))
+  const [olcum, setOlcum] = useState<Olcum[]>(() => (duzenle?.olcumler.length ? duzenle.olcumler.map((o) => ({ ...o })) : ilk.olcumler?.length ? ilk.olcumler.map((o) => ({ ...o })) : [{ ad: '', deger: '' }]))
   const [adimlar, setAdimlar] = useState<string[]>(() => (duzenle?.adimlar?.length ? [...duzenle.adimlar] : ['']))
   const [ekler, setEkler] = useState<Ek[]>(() => (duzenle?.ekler ? [...duzenle.ekler] : []))
   const ariza = f.tur === 'ariza'
