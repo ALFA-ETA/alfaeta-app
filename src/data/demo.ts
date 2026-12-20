@@ -85,7 +85,20 @@ export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari
 export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string; durum?: KadroDurum; not?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
 export interface TaahhutnameSablon { ad: string; ref: string; yukleyen?: string; tarih?: string }
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
+export interface PistKontrolOge { id: string; ad: string; birim: BirimId; tamam: boolean; onaylayan?: string }
+export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
+  { id: 'pk-fren', ad: 'Fren testi & hidrolik kaçak kontrolü', birim: 'mekanik', tamam: false },
+  { id: 'pk-imd', ad: 'İzolasyon izleme (IMD) ve yüksek gerilim kesme', birim: 'elektronik', tamam: false },
+  { id: 'pk-bms', ad: 'BMS koruma eşikleri & acil stop (E-Stop) butonları', birim: 'elektronik', tamam: false },
+  { id: 'pk-dir', ad: 'Direksiyon boşluğu, rot ve süspansiyon bağlantıları', birim: 'mekanik', tamam: false },
+  { id: 'pk-aydin', ad: 'Far, sinyal, fren lambası ve korna çalışması', birim: 'elektronik', tamam: false },
+  { id: 'pk-bat', ad: 'Batarya kutusu ve kablo demeti mekanik sabitlemesi', birim: 'kompozit', tamam: false },
+  { id: 'pk-tel', ad: 'Telemetri, CAN haberleşme ve veri kaydı testi', birim: 'elektronik', tamam: false },
+  { id: 'pk-lastik', ad: 'Lastik basınçları ve bijon tork kontrolü', birim: 'mekanik', tamam: false },
+  { id: 'pk-guv', ad: 'Yangın söndürücü, yalıtımlı eldiven ve pilot ekipmanı', birim: 'genel', tamam: false },
+  { id: 'pk-ttr', ad: 'TTR, elektrik şeması ve teknik kontrol belgeleri hazır', birim: 'genel', tamam: false },
+]
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
 // 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
