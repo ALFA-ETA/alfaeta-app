@@ -1033,8 +1033,8 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
         const gecmis = birimKaptani || u.rol === 'ana' ? [...(u.gecmis ?? []), { sezon: z.ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'ana' ? 'Takım Kaptanı' : 'Birim Kaptanı' }] : u.gecmis
         const kazanilanSezon = aktifSezonRozetleri(v, u)
         const sezonRozetler = kazanilanSezon.length ? { ...(u.sezonRozetler ?? {}), [z.ad]: [...new Set([...(u.sezonRozetler?.[z.ad] ?? []), ...kazanilanSezon])] } : u.sezonRozetler
-        if (!devam.includes(u.id)) return { ...u, gecmis, sezonRozetler, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
-        return { ...u, gecmis, sezonRozetler, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
+        if (!devam.includes(u.id)) return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
+        return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
       }),
       raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {},
       etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),

@@ -8,6 +8,7 @@ import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazKaydet } from './cihaz'
 import { depoOnHazirla } from './depo'
+import { kendiRozetOzeti } from './rozet'
 import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
@@ -334,6 +335,18 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const refs = veri.uyeler.flatMap((u) => [u.foto, u.banner])
     if (refs.length) void depoOnHazirla(refs)
   }, [hazirOnline, veri.uyeler])
+  useEffect(() => {
+    if (!hazirOnline || !oturum) return
+    const kendim = veri.uyeler.find((u) => u.id === oturum)
+    if (!kendim) return
+    const yeni = kendiRozetOzeti(veri, kendim)
+    const mevcut = kendim.rozetOzet ?? {}
+    const degisti = Object.entries(yeni).some(([k, v]) => (mevcut[k] ?? 0) < v)
+    if (!degisti) return
+    const birlesik = { ...mevcut }
+    for (const [k, v] of Object.entries(yeni)) birlesik[k] = Math.max(birlesik[k] ?? 0, v)
+    degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, rozetOzet: birlesik } : u)) }))
+  }, [hazirOnline, oturum, veri, degistir])
   useEffect(() => { if (hazirOnline) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off') }, [hazirOnline, bosta, benSecim])
   // Son görülme: online'da açılışta ve etkin kaldıkça 10 dakikada bir kendi kaydına yazılır (kapanınca son değer kalır)
   useEffect(() => {
