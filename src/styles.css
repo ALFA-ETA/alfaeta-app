@@ -45,7 +45,7 @@
 :root[data-win='evet'] h1, :root[data-win='evet'] h2, :root[data-win='evet'] h3 { font-weight: 620; }
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100%; height: 100dvh; margin: 0; }
+html, body, #root { height: 100%; margin: 0; }
 body {
   font: 14px/1.45 -apple-system, 'SF Pro Text', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--yazi);
@@ -64,7 +64,14 @@ a { color: var(--ton-yazi); }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--soluk) 35%, transparent); border-radius: 9px; border: 3px solid transparent; background-clip: padding-box; }
 
 /* ---------- Kabuk ---------- */
-.uyg { display: flex; height: 100%; }
+.uyg {
+  display: flex;
+  height: 100%;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
 .uyg.sag-yan { flex-direction: row-reverse; }
 .surukle { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 50; }
 .yan { position: relative; z-index: 20; width: 256px; padding: calc(12px + var(--ust-bosluk)) 10px 12px; display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; overflow: visible; min-height: 0; }
@@ -1554,7 +1561,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
   color: #e9e9ec; background: radial-gradient(120% 80% at 50% 38%, rgba(20,21,24,.55) 0%, rgba(12,12,14,.88) 70%, #0c0c0e 100%), url(/acilis/arka.webp) center / cover, #141518; font-size: 13.5px; transition: opacity .38s ease, transform .38s ease; }
 .acilis { --btn: #c4202e; --btn-ust: #d42a39; } /* açılış hep koyu, açık temada da kırmızı buton */
 .acilis.cikis { opacity: 0; transform: scale(1.03); }
-.acilis-ust { position: absolute; top: calc(22px + var(--ust-bosluk)); left: 26px; display: flex; align-items: center; gap: 10px; }
+.acilis-ust { position: absolute; top: calc(22px + var(--ust-bosluk) + env(safe-area-inset-top)); left: 26px; display: flex; align-items: center; gap: 10px; }
 .acilis-ust img { width: 30px; height: 30px; border-radius: 8px; background: #fff; }
 .acilis-ust b { font-size: 14.5px; }
 .acilis-ust span { color: #8d8e96; font-size: 12.5px; }
@@ -2009,8 +2016,6 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ana {
     margin: 0 !important;
     border-radius: 0 !important;
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
   }
   .ust { padding: 10px 14px; gap: 8px; flex-wrap: wrap; min-height: 52px; }
   .ust h1 { font-size: 16px; }

@@ -308,6 +308,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     r.style.setProperty('--k-koyu', `${Math.round(c * 0.4)}%`)
     r.style.setProperty('--ton2', tonKaydir(ton, 32))
     r.lang = ayar.dil
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', koyuMu ? '#141519' : '#f4f5f7')
     if (ayar.dil === 'en') domCeviriBaslat(); else domCeviriDurdur()
   }, [koyuMu, ayar.renkliYan, ayar.ton, ayar.dil, ayar.canlilik])
 
