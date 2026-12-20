@@ -1506,7 +1506,7 @@ export const EN_EK: Record<string, string> = {
   "Takıma sadece davet koduyla girilir. Kod kişiye özeldir ve okul mailine bağlanır.": "You can only join the team with an invite code. The code is personal and tied to your school email.",
   "Takımda herkes gerçek adını ve soyadını kullanır, takma ad yazma.": "Everyone on the team uses their real first and last name, no nicknames.",
   "Takımda ne deniyor, ör. krokodil": "What the team calls it, e.g. krokodil",
-  "Takımda ne yapıyorsun, neyle ilgileniyorsun?": "What do you do on the team, what are you into?",
+  "Kendinden kısaca bahset…": "Tell us a little about yourself…",
   "Takımdaki herkes, birimlerine göre. Takım kaptanı en üstte, her birimin kaptanı taç simgesiyle.": "Everyone on the team, by unit. The team captain is at the top, each unit captain has a crown icon.",
   "Takımı yönettiğin yer. Birim kaptanları kendi birimini, takım kaptanı herkesi görür. Üyeler bu sayfayı hiç görmez.": "Where you run the team. Unit captains see their own unit, the team captain sees everyone. Members never see this page.",
   "Takımın bütün dosyaları: raporlara eklenenler, TTR sürümleri, çizimler, fotoğraflar. Geçmiş sezonlar da burada.": "All of the team's files: report attachments, TTR versions, drawings, photos. Past seasons are here too.",

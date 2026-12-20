@@ -92,7 +92,7 @@ function Profil() {
         <div className="gorunum-banner-onizleme">{ben?.banner ? <DepoImg src={ben.banner} alt="Profil bannerı" /> : <Banner tur={bannerTuru(ben!)} yukseklik={88} />}</div>
         <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('banner', e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
       </div>
-      <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Takımda ne yapıyorsun, neyle ilgileniyorsun?" /></div>
+      <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Kendinden kısaca bahset…" /></div>
       <div className="form-satir"><label>Okuduğun bölüm</label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Secici<string> genislik={230} yer="Fakülte seç" deger={ben!.okul?.fakulte} degis={(f) => { const d = GTU_FAKULTELER.find((x) => x.ad === f)!; guncelle({ okul: { fakulte: f, bolum: d.bolumler.includes(ben!.okul?.bolum ?? '') ? ben!.okul!.bolum : '' } }) }} secenekler={GTU_FAKULTELER.map((x) => ({ id: x.ad, ad: x.ad }))} />
