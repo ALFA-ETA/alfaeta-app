@@ -6,6 +6,7 @@ import { ceviri, type Dil } from './i18n'
 import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
+import { cihazKaydet } from './cihaz'
 import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
@@ -323,6 +324,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const hazirOnline = ONLINE && baglanti === 'hazir' && !!oturum
   useEffect(() => {
     if (!hazirOnline) { setAcik(null); return }
+    void cihazKaydet(oturum!)
     varlikBaglan(oturum!, setAcik, veriRef.current.uyeler.find((u) => u.id === oturum)?.durum !== 'off')
     return () => varlikBirak()
   }, [hazirOnline, oturum])

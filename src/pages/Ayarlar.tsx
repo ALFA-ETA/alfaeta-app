@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from '../data/demo'
-import { hexHsl, hslHex, TAKIM_TON, useS, type Ayarlar } from '../store'
+import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '../store'
+import { buCihazId, cihazBilgisiAl, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
 import { Anahtar, Av, BirimRozet, DepoImg, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
@@ -173,17 +174,6 @@ function Bildirim() {
   )
 }
 
-/** Tarayıcıda çalışırken cihaz adı tahmini: [ad, işletim sistemi] */
-function tarayiciCihaz(): [string, string] {
-  const ua = navigator.userAgent
-  if (/Mac OS X/.test(ua)) return ['Mac', 'macOS']
-  if (/Windows/.test(ua)) return ['Windows bilgisayar', 'Windows']
-  if (/Android/.test(ua)) return ['Android cihaz', 'Android']
-  if (/iPhone|iPad/.test(ua)) return ['iPhone / iPad', 'iOS']
-  if (/Linux/.test(ua)) return ['Linux bilgisayar', 'Linux']
-  return ['Bu cihaz', 'Tarayıcı']
-}
-
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 const adGecerli = (ad: string) => {
   const p = ad.trim().split(/\s+/)
@@ -208,18 +198,38 @@ function Hesap() {
   const mail = u.mail ?? ''
   const [mailGor, setMailGor] = useState(false)
   const [pencere, setPencere] = useState<'ad' | 'sifre' | 'dondur' | 'sil' | null>(null)
+  const buId = `${u.id}:${buCihazId()}`
+  const ilkCihaz = tarayiciCihaz()
   const [cihazlar, setCihazlar] = useState([
-    { id: 'bu', ad: tarayiciCihaz()[0], ik: 'laptop', alt: `${tarayiciCihaz()[1]} · Alfa Eta ${__SURUM__} · şu an`, bu: true },
+    { id: buId, ad: ilkCihaz.ad, ik: ilkCihaz.ikon, alt: `${ilkCihaz.os} · Alfa Eta ${__SURUM__} · şu an`, bu: true },
   ])
   const [digerCikis, setDigerCikis] = useState(false)
-  // Bu cihazın gerçek adı: uygulamada işletim sisteminden (cihaz_bilgisi), tarayıcıda tarayıcı bilgisinden
   useEffect(() => {
-    if (!('__TAURI_INTERNALS__' in window)) return
-    import('@tauri-apps/api/core').then(({ invoke }) => invoke<string>('cihaz_bilgisi')).then((b) => {
-      const [ad, ...alt] = b.split(' · ')
-      setCihazlar((l) => l.map((c) => (c.bu ? { ...c, ad, ik: /iMac|Mac mini|Mac Studio|Mac Pro|Windows|Linux|Ubuntu/i.test(b) && !/Book/i.test(b) ? 'monitor' : 'laptop', alt: `${alt.join(' · ') || ad} · Alfa Eta ${__SURUM__} · şu an` } : c)))
-    }).catch(() => {})
-  }, [])
+    let iptal = false
+    void (async () => {
+      const bilgi = await cihazBilgisiAl()
+      if (iptal) return
+      const buSatir = { id: buId, ad: bilgi.ad, ik: bilgi.ikon, alt: `${bilgi.os} · Alfa Eta ${__SURUM__} · şu an`, bu: true }
+      setCihazlar((once) => [buSatir, ...once.filter((x) => !x.bu)])
+      if (!ONLINE || !sb) return
+      await cihazKaydet(u.id)
+      const { data, error } = await sb.from('cihazlar').select('id, ad, os, ikon, surum, son_aktif').order('son_aktif', { ascending: false }).limit(15)
+      if (iptal || error || !data?.length) return
+      const satirlar = (data as CihazKayit[]).map((c) => {
+        const bu = c.id === buId
+        return {
+          id: c.id,
+          ad: c.ad,
+          ik: c.ikon || 'laptop',
+          alt: `${c.os}${c.surum ? ` · Alfa Eta ${c.surum}` : ''} · ${bu ? 'şu an' : sonGorulmeYazi(c.son_aktif)}`,
+          bu,
+        }
+      })
+      satirlar.sort((a, b) => Number(b.bu) - Number(a.bu))
+      setCihazlar(satirlar)
+    })()
+    return () => { iptal = true }
+  }, [buId, u.id])
   const maske = mail.replace(/^([^@]{2})[^@]*/, (_, a) => `${a}${'•'.repeat(8)}`)
   const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ...p } : x)) }))
   const [g, a, y] = (u.dogum ?? '--').split('-').reverse()
@@ -256,7 +266,19 @@ function Hesap() {
         <div key={c.id} className="cihaz">
           <span className="cihaz-ik"><I n={c.ik} s={18} /></span>
           <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 600 }}>{c.ad}</b>{c.bu && <Rozet c="#2E9E5B">Bu cihaz</Rozet>}<div className="etk">{c.alt}</div></div>
-          {!c.bu && <button className="btn kirmizi kucuk" onClick={() => { setCihazlar(cihazlar.filter((x) => x.id !== c.id)); s.tost(`${c.ad} oturumu kapatıldı`) }}><I n="log-out" s={13} /> Çıkış yap</button>}
+          {!c.bu && (
+            <button
+              className="btn ince kucuk"
+              title="Listeden kaldır"
+              onClick={() => {
+                setCihazlar((l) => l.filter((x) => x.id !== c.id))
+                if (ONLINE && sb) void sb.from('cihazlar').delete().eq('id', c.id)
+                s.tost(`${c.ad} listeden kaldırıldı`)
+              }}
+            >
+              <I n="x" s={13} /> Kaldır
+            </button>
+          )}
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
@@ -267,6 +289,10 @@ function Hesap() {
             onClick={async () => {
               setDigerCikis(true)
               const { error } = (await sb?.auth.signOut({ scope: 'others' })) ?? { error: null }
+              if (!error && sb) {
+                void sb.from('cihazlar').delete().neq('id', buId)
+                setCihazlar((l) => l.filter((x) => x.bu))
+              }
               setDigerCikis(false)
               s.tost(error ? `Diğer oturumlar kapatılamadı: ${error.message}` : 'Diğer tüm cihazlardan çıkış yapıldı')
             }}
