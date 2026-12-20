@@ -6,6 +6,7 @@ import { ceviri, type Dil } from './i18n'
 import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
+import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
@@ -14,6 +15,7 @@ export interface Ayarlar {
   tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean; pitMod?: 'atolye' | 'pist' | 'yonetim'
   bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
   uygulamaDurumu: boolean; projeGoster: boolean; renkSurum?: number
+  kisayollar?: Partial<Record<KisayolId, string>>; sayfaKisayol?: boolean
 }
 /** Takım rengi: bu seçiliyken uygulama giriş ekranıyla birebir aynı renkleri kullanır (styles.css, data-takim) */
 export const TAKIM_TON = '#B51C29'

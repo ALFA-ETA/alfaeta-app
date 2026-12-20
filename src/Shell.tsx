@@ -36,7 +36,7 @@ import PitDuvari from './pages/PitDuvari'
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
 import { pencereModu } from './pencereBoyut'
-import { KMD } from './kisayol'
+import { kisayolAl, kisayolEslesir, kisayolYazi, KMD } from './kisayol'
 import { TakimLogo } from './ozelGun'
 import { RozetKutlama } from './rozet'
 
@@ -51,13 +51,16 @@ export default function Shell() {
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); katmanAc('ayarlar') }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); katmanAc('ara') }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta' ? null : 'zeta') }
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); yanRef.current() }
+      if (document.body.dataset.kisayolKayit === '1') return
+      const ks = ayar.kisayollar
+      if (kisayolEslesir(e, kisayolAl(ks, 'ayarlar'))) { e.preventDefault(); katmanAc('ayarlar'); return }
+      if (kisayolEslesir(e, kisayolAl(ks, 'ara')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc('ara'); return }
+      if (kisayolEslesir(e, kisayolAl(ks, 'zetaProje')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta-proje' ? null : 'zeta-proje'); return }
+      if (kisayolEslesir(e, kisayolAl(ks, 'zeta')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta' ? null : 'zeta'); return }
+      if (kisayolEslesir(e, kisayolAl(ks, 'yan'))) { e.preventDefault(); yanRef.current(); return }
     }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
-  }, [katman, katmanAc, ben]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [katman, katmanAc, ben, ayar.kisayollar]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gizlenebilir kenar çubuğu: ⌘S ya da düğme; gizliyken ekranın kenarına gelince kayarak açılır
   const [kayan, setKayan] = useState(false)
   const kayanZaman = useRef(0)
@@ -83,7 +86,7 @@ export default function Shell() {
       <Surukle />
       <div className={`uyg ${ayar.yan === 'sag' ? 'sag-yan' : ''} ${ayar.yanGizli ? 'yan-gizli' : ''} ${ayar.yanGizli && kayan ? 'yan-kayan' : ''} ${katman === 'zeta' ? 'zeta-acik' : ''}`} style={{ zoom }}>
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
-        {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={`Kenar çubuğunu göster (${KMD}S)`}><I n="panel-left-open" s={17} /></button>}
+        {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={kisayolYazi(kisayolAl(ayar.kisayollar, 'yan')) ? `Kenar çubuğunu göster (${kisayolYazi(kisayolAl(ayar.kisayollar, 'yan'))})` : 'Kenar çubuğunu göster'}><I n="panel-left-open" s={17} /></button>}
         <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} />
         <main className="ana"><Icerik /></main>
         {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} zoom={zoom} />}
@@ -168,10 +171,18 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
   const duz = gruplar.flatMap(([, l]) => l.map((x) => x[0]))
+  const sayfaKisayolAcik = s.ayar.sayfaKisayol !== false
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) { const id = duz[+e.key - 1]; if (id) { e.preventDefault(); git({ sayfa: id }) } } }
+    if (!sayfaKisayolAcik) return
+    const f = (e: KeyboardEvent) => {
+      if (document.body.dataset.kisayolKayit === '1') return
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) { const id = duz[+e.key - 1]; if (id) { e.preventDefault(); git({ sayfa: id }) } }
+    }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
   })
+  const yanKisayol = kisayolYazi(kisayolAl(s.ayar.kisayollar, 'yan'))
+  const araKisayol = kisayolYazi(kisayolAl(s.ayar.kisayollar, 'ara'))
+  const ayarKisayol = kisayolYazi(kisayolAl(s.ayar.kisayollar, 'ayarlar'))
 
   const okunmamis = (id: string) => {
     const son = s.okunanKanal[id] ?? 0
@@ -182,7 +193,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
 
   return (
     <aside className="yan" onMouseEnter={uzerinde} onMouseLeave={ayrildi}>
-      <button className="yan-gizle-btn" onClick={gizliDegis} data-ipucu={s.ayar.yanGizli ? `Kenar çubuğunu sabitle (${KMD}S)` : `Kenar çubuğunu gizle (${KMD}S)`}><I n={s.ayar.yanGizli ? 'panel-left-open' : 'panel-left'} s={16} /></button>
+      <button className="yan-gizle-btn" onClick={gizliDegis} data-ipucu={s.ayar.yanGizli ? `Kenar çubuğunu sabitle${yanKisayol ? ` (${yanKisayol})` : ''}` : `Kenar çubuğunu gizle${yanKisayol ? ` (${yanKisayol})` : ''}`}><I n={s.ayar.yanGizli ? 'panel-left-open' : 'panel-left'} s={16} /></button>
       {kanalEkle && <KanalAyar kapat={() => setKanalEkle(false)} />}
       <div className="tepe" data-tauri-drag-region>
         <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><TakimLogo alt="Alfa Eta" /></button>
@@ -212,7 +223,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı` : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
-      {!mezun && <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}<kbd>{KMD}K</kbd></button>}
+      {!mezun && <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}{araKisayol && <kbd>{araKisayol}</kbd>}</button>}
       {mezun && <div className="arsiv-not"><I n="graduation-cap" s={14} /><span style={{ flex: 1 }}>Mezun · Arşiv ve profil</span></div>}
       {!aktif && (
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
@@ -226,7 +237,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
             {g && <button className={`bolum katla ${kapali.includes(g) ? "kapali" : ""}`} onClick={() => katla(g)}>{t(g)}<I n={kapali.includes(g) ? 'chevron-right' : 'chevron-down'} s={13} /></button>}
             {!kapali.includes(g) && l.map(([id, ik, ad, n, nokta]) => {
               const sira = duz.indexOf(id) + 1
-              return <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={sira <= 9 ? `${t(ad)} · ${KMD}${sira}` : t(ad)}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
+              return <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={sayfaKisayolAcik && sira <= 9 ? `${t(ad)} · ${KMD}${sira}` : t(ad)}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
             })}
           </div>
         ))}
@@ -264,7 +275,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}><b>{ben!.ad}</b><div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{DURUM[ben!.durum][0]}</div></div>
         </button>
         <button className="ikon-btn tur-yardim" data-ipucu="Bu sayfanın eğitimini başlat" onClick={() => { const k = sayfaTurAnahtari(konum.sayfa, konum.kanal); if (SAYFA_TURLARI[k]) s.turTekrar(`${ben!.id}:${k}`) }}><I n="help" s={16} /></button>
-        <button className="ikon-btn" onClick={() => katmanAc('ayarlar')} title={`${t('Ayarlar')} (${KMD},)`}><I n="settings" s={16} /></button>
+        <button className="ikon-btn" onClick={() => katmanAc('ayarlar')} title={ayarKisayol ? `${t('Ayarlar')} (${ayarKisayol})` : t('Ayarlar')}><I n="settings" s={16} /></button>
       </div>
     </aside>
   )

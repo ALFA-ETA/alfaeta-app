@@ -11,8 +11,9 @@ import { GTU_FAKULTELER } from '../data/gtu'
 import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
 import { TakimLogo } from '../ozelGun'
 import GorselKirp from '../GorselKirp'
+import { KISAYOLLAR, kisayolAl, kisayolTuslar, kisayolYazi, KMD, olaydanKisayol, VARSAYILAN_KISAYOLLAR, type KisayolId } from '../kisayol'
 
-type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'hakkinda'
+type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'kisayollar' | 'hakkinda'
 const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
 
 export default function AyarlarPenceresi() {
@@ -20,7 +21,7 @@ export default function AyarlarPenceresi() {
   const { katman, katmanAc, t } = s
   const ilk = (katman?.split(':')[1] as Bolum) || 'profil'
   const [bolum, setBolum] = useState<Bolum>(ilk)
-  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['hakkinda', t('Hakkında'), 'info']]
+  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['hakkinda', t('Hakkında'), 'info']]
   return (
     <Pencere kapat={() => katmanAc(null)} genislik={820} style={{ padding: 0, display: 'flex', height: 600, overflow: 'hidden' }}>
       <div style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
@@ -31,6 +32,7 @@ export default function AyarlarPenceresi() {
         {bolum === 'profil' && <Profil />}
         {bolum === 'gorunum' && <Gorunum />}
         {bolum === 'bildirim' && <Bildirim />}
+        {bolum === 'kisayollar' && <Kisayollar />}
         {bolum === 'hesap' && <Hesap />}
         {bolum === 'etkinlik' && <Etkinlik />}
         {bolum === 'hakkinda' && <Hakkinda />}
@@ -491,6 +493,130 @@ function Hakkinda() {
         <button className="btn ince kucuk" onClick={() => s.sifirdanBasla()}><I n="sparkles" s={13} /> Sıfırdan kurulumu dene</button>
         <button className="btn ince kucuk" onClick={() => s.sifirla()}><I n="rotate" s={13} /> Örnek veriye dön</button>
       </div>}
+    </>
+  )
+}
+
+function Kisayollar() {
+  const s = useS()
+  const { ayar, ayarla } = s
+  const [kayit, setKayit] = useState<KisayolId | null>(null)
+  const ozel = ayar.kisayollar ?? {}
+  const degisti = KISAYOLLAR.some((k) => kisayolAl(ozel, k.id) !== k.varsayilan) || ayar.sayfaKisayol === false
+
+  useEffect(() => {
+    if (!kayit) {
+      delete document.body.dataset.kisayolKayit
+      return
+    }
+    document.body.dataset.kisayolKayit = '1'
+    const dinle = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') { setKayit(null); return }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        ayarla({ kisayollar: { ...ozel, [kayit]: '' } })
+        s.tost('Kısayol temizlendi')
+        setKayit(null)
+        return
+      }
+      const yeni = olaydanKisayol(e)
+      if (!yeni) return
+      const cakisan = KISAYOLLAR.find((k) => k.id !== kayit && kisayolAl(ozel, k.id) === yeni)
+      if (cakisan) {
+        s.tost(`Bu kısayol zaten "${cakisan.ad}" için kullanılıyor`)
+        return
+      }
+      ayarla({ kisayollar: { ...ozel, [kayit]: yeni } })
+      s.tost(`Kısayol güncellendi: ${kisayolYazi(yeni)}`)
+      setKayit(null)
+    }
+    window.addEventListener('keydown', dinle, true)
+    return () => {
+      window.removeEventListener('keydown', dinle, true)
+      delete document.body.dataset.kisayolKayit
+    }
+  }, [kayit, ozel, ayarla, s])
+
+  const tekSifirla = (id: KisayolId) => {
+    const sonraki = { ...ozel }
+    delete sonraki[id]
+    ayarla({ kisayollar: sonraki })
+  }
+  const tumunuSifirla = () => {
+    ayarla({ kisayollar: undefined, sayfaKisayol: true })
+    setKayit(null)
+    s.tost('Tüm kısayollar varsayılana döndürüldü')
+  }
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h2 style={{ margin: 0 }}>Kısayollar</h2>
+        {degisti && (
+          <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={tumunuSifirla}>
+            <I n="rotate" s={12} /> Varsayılana sıfırla
+          </button>
+        )}
+      </div>
+      <div className="etk" style={{ margin: '4px 0 18px' }}>
+        Değiştirmek istediğin kısayola tıkla ve yeni tuş kombinasyonuna bas. Silmek için <kbd className="ks-kbd">Backspace</kbd>, iptal için <kbd className="ks-kbd">Esc</kbd>.
+      </div>
+
+      <div className="form-baslik" style={{ marginBottom: 6 }}>Uygulama kısayolları</div>
+      {KISAYOLLAR.map((k) => {
+        const combo = kisayolAl(ozel, k.id)
+        const tuslar = kisayolTuslar(combo)
+        const kayitta = kayit === k.id
+        const farkli = combo !== VARSAYILAN_KISAYOLLAR[k.id]
+        return (
+          <div key={k.id} className="satir kisayol-satir">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ fontWeight: 550 }}>{k.ad}</b>
+              <div className="etk">{k.aciklama}</div>
+            </div>
+            {farkli && !kayitta && (
+              <button type="button" className="ikon-btn" title="Varsayılana döndür" onClick={() => tekSifirla(k.id)}>
+                <I n="rotate" s={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              className={`kisayol-tus-btn ${kayitta ? 'kayit' : ''} ${!combo && !kayitta ? 'bos' : ''}`}
+              onClick={() => setKayit(kayitta ? null : k.id)}
+            >
+              {kayitta ? (
+                <span>Tuşlara bas…</span>
+              ) : tuslar.length ? (
+                tuslar.map((t, i) => <kbd key={i} className="ks-kbd">{t}</kbd>)
+              ) : (
+                <span>Atanmadı</span>
+              )}
+            </button>
+          </div>
+        )
+      })}
+
+      <div className="form-baslik" style={{ margin: '20px 0 6px' }}>Gezinme ve sohbet</div>
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Sayı tuşlarıyla sayfa değiştir ({KMD}1 – {KMD}9)</b>
+          <div className="etk">Sol menüdeki ilk 9 sayfaya sayı tuşlarıyla hızlı geç.</div>
+        </div>
+        <Anahtar acik={ayar.sayfaKisayol !== false} degis={(v) => ayarla({ sayfaKisayol: v })} />
+      </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>Açık pencereyi kapat</b></div>
+        <kbd className="ks-kbd">Esc</kbd>
+      </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>Arama sonuçlarında gezin</b></div>
+        <span style={{ display: 'inline-flex', gap: 4 }}><kbd className="ks-kbd">↑</kbd><kbd className="ks-kbd">↓</kbd><kbd className="ks-kbd">Enter</kbd></span>
+      </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>Sohbette yeni satır</b><div className="etk">Enter gönderir, Shift+Enter alt satıra geçer.</div></div>
+        <span style={{ display: 'inline-flex', gap: 4 }}><kbd className="ks-kbd">Shift</kbd><kbd className="ks-kbd">Enter</kbd></span>
+      </div>
     </>
   )
 }

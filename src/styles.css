@@ -202,6 +202,12 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .galeri-kare > span.galeri-yukleyen { bottom: auto; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 7px 2px 3px; max-width: calc(48% - 10px); }
 .galeri-yukleyen-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .galeri-duzenle { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--cizgi); }
+.kisayol-satir { gap: 8px; }
+.kisayol-tus-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--cizgi); background: var(--panel2); color: var(--yazi); font-size: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.kisayol-tus-btn:hover { border-color: color-mix(in srgb, var(--ton) 45%, var(--cizgi)); background: var(--panel); }
+.kisayol-tus-btn.kayit { border-color: var(--ton); background: color-mix(in srgb, var(--ton) 10%, var(--panel)); color: var(--ton-yazi); font-weight: 550; }
+.kisayol-tus-btn.bos { color: var(--soluk); }
+.ks-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--cizgi); background: var(--panel); color: var(--yazi); font-family: inherit; font-size: 11.5px; font-weight: 600; box-shadow: 0 1px 0 var(--cizgi); }
 .agac-kart { display: flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; padding: 7px 10px; min-width: 0; text-align: left; width: 100%; }
 .agac-kart:hover { border-color: var(--c); }
 .agac-kart b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
