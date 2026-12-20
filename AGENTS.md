@@ -55,3 +55,12 @@ Otomatik test paketi yok. Değişikliği tip kontrolü ve uygulamayı açıp bak
 - Sürüm çıkarmak (etiket itmek), hesap açmak, veritabanında kalıcı değişiklik ve eski Supabase projesini silmek gibi geri alınamayan adımlardan önce sorumlu öğrenciye sor.
 - Sürüm numarası iki yerde: `package.json` ve `src-tauri/tauri.conf.json` (ikisi aynı olmalı).
 - İş bitince `DURUM.md`'yi güncelle: bir sonraki kişi (ya da yapay zeka) oradan devam eder.
+
+## Eşzamanlı Yayın Kuralı (Bilgisayar + Telefon + Tablet — KESİN KURAL)
+- **Tüm platformlar her zaman aynı sürümde olur:** Bilgisayar (Mac, Windows, Linux — Tauri) ile telefon ve tablet (iOS, iPadOS, Android — Cloudflare Workers Web/PWA) arasında sürüm farkı bırakılmaz.
+- Bir güncelleme yayınlanacağı zaman **hepsi aynı anda güncellenir**:
+  1. `package.json` ve `src-tauri/tauri.conf.json` içindeki sürüm numarası birlikte artırılır (`vX.Y.Z`) ve değişiklikler `main`'e birleştirilir (Web/PWA otomatik yayınlanır).
+  2. Hemen ardından aynı commit için `vX.Y.Z` etiketi itilir (`git tag vX.Y.Z && git push origin vX.Y.Z`); `.github/workflows/derleme.yml` Mac/Windows/Linux paketlerini derler.
+  3. Derleme biter bitmez `ALFA-ETA/alfaeta-indir` üzerindeki taslak sürüm yayınlanır (`draft: false`, `make_latest: true`), böylece masaüstü uygulaması da otomatik güncellemeyi anında alır.
+  4. Supabase Edge Function veya veritabanı migration değişikliği varsa aynı yayınla birlikte canlıya alınır.
+- Sadece web/mobil güncellenip masaüstü eski sürümde bırakılmaz; "güncelleme yayınlandı" denildiğinde bilgisayar, telefon ve tabletin tamamı aynı sürümü çalıştırır.
