@@ -998,7 +998,8 @@ textarea, textarea.alan { resize: none !important; }
 
 /* ===== Araç Modu (örnek tasarım): her zaman koyu kokpit ===== */
 .am-yatay-sar { position: fixed; inset: 0; z-index: 2500; overflow: hidden; background: #07090f; }
-.am-yatay-sar > .am { position: absolute; inset: 0; width: 100%; height: 100%; }
+.am-yatay-sar > .am { position: absolute; inset: 0; width: 100%; height: 100%; padding-top: calc(12px + var(--ust-bosluk) + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.am-yatay-sar .at-pano { max-height: 100%; overflow-y: auto; }
 @media (max-width: 900px) and (orientation: portrait) {
   .am-yatay-sar {
     top: 50%;
@@ -1011,7 +1012,7 @@ textarea, textarea.alan { resize: none !important; }
     transform-origin: center center;
   }
   .am-yatay-sar > .am {
-    padding: 8px calc(12px + env(safe-area-inset-bottom)) 10px calc(12px + env(safe-area-inset-top));
+    padding: calc(10px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom)) 10px calc(12px + env(safe-area-inset-top));
     gap: 8px;
   }
   .am-yatay-sar .am-btn kbd { display: none; }
@@ -1019,7 +1020,7 @@ textarea, textarea.alan { resize: none !important; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .am-yatay-sar > .am {
-    padding: 8px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));
+    padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
     gap: 8px;
   }
   .am-yatay-sar .am-btn kbd { display: none; }
