@@ -188,6 +188,18 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .mesaj .metin { line-height: 1.5; white-space: pre-wrap; user-select: text; }
 .ayrac { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; color: var(--soluk); font-size: 12px; }
 .ayrac i { flex: 1; height: 1px; background: var(--cizgi); }
+.ayrac.yeni { color: #E5484D; font-weight: 700; letter-spacing: .04em; }
+.ayrac.yeni i { background: color-mix(in srgb, #E5484D 55%, transparent); }
+.ayrac.yeni span { padding: 1px 7px; border-radius: 99px; background: #E5484D; color: #fff; font-size: 10px; }
+.mesaj.vurgulu { background: color-mix(in srgb, var(--ton) 16%, transparent); border-radius: 8px; transition: background .35s ease; }
+.mesaj-alinti { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-bottom: 3px; padding: 2px 8px 2px 6px; border-left: 2px solid var(--ton); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--dolgu) 70%, transparent); font-size: 12px; color: var(--soluk); text-align: left; cursor: pointer; }
+.mesaj-alinti:hover { background: var(--dolgu); color: var(--yazi); }
+.mesaj-alinti b { flex-shrink: 0; font-weight: 650; }
+.mesaj-alinti span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yanit-cubuk { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; padding: 6px 10px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--cizgi); border-left: 3px solid var(--ton); font-size: 12px; color: var(--soluk); }
+.yanit-cubuk > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yanit-cubuk b { color: var(--yazi); font-weight: 650; }
+.yanit-cubuk em { font-style: normal; opacity: .88; }
 .yazma { display: flex; align-items: center; gap: 10px; border: 1px solid var(--cizgi); border-radius: 12px; padding: 8px 10px; background: var(--panel); }
 .yazma input:not(.alan) { flex: 1; border: 0; outline: none; background: none; padding: 4px 0; }
 .uye-panel { width: 250px; border-left: 1px solid var(--cizgi); background: var(--panel2); padding: 14px 10px; overflow-y: auto; flex-shrink: 0; }
