@@ -263,9 +263,12 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     if (ev) setTarih(ev.tarih)
   }
 
+  const alanGerekli = ekler.length > 0 && alanlar.length > 0 && !alan
+
   const gonder = () => {
     if (!metin.trim()) return s.tost('Önce ne yaptığını yaz')
     if (yukleniyor) return s.tost('Dosyalar yükleniyor, birazdan tekrar dene')
+    if (alanGerekli) return s.tost('Eklenen dosyaların doğru klasöre gitmesi için alt sistem seç')
     const id = yeniId('r')
     const kayitTarih = tarih || b
     s.guncelle((v) => ({
@@ -295,13 +298,13 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
           <span>{tr.kisaGun(tarih)} {tr.kisa(tarih)}</span>
         </button>
         {alanlar.length > 0 && (
-          <div style={{ flex: 1, minWidth: 150 }}>
+          <div style={{ flex: 1, minWidth: 150, ...(alanGerekli ? { outline: '1.5px solid #D93838', borderRadius: 10 } : {}) }}>
             <Secici<string>
               genislik="100%"
               deger={alan}
               degis={setAlan}
               secenekler={[
-                { id: '', ad: 'Alt sistem seç…', alt: 'Genel birim klasörü' },
+                { id: '', ad: alanGerekli ? 'Alt sistem seç (zorunlu)' : 'Alt sistem seç…', alt: alanGerekli ? 'Dosya arşivi klasörü için gerekli' : 'Genel birim klasörü' },
                 ...alanlar.map((a) => ({ id: a, ad: a, alt: `${birim(ben!.birim).kisa} › ${a}`, ikon: <I n="folder" s={13} /> })),
               ]}
             />
