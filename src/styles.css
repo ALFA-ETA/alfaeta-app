@@ -1007,7 +1007,9 @@ textarea, textarea.alan { resize: none !important; }
 .pc-btn.pc-kapat:hover { background: #C42B1C; color: #fff; }
 
 /* ===== Araç Modu (örnek tasarım): her zaman koyu kokpit ===== */
-.am-yatay-sar { position: fixed; inset: 0; z-index: 2500; overflow: hidden; background: #07090f; }
+.am-kok { position: fixed; inset: 0; z-index: 2500; overflow: hidden; background: #07090f; }
+.am-kok:has(.am-cik) { opacity: 0; transition: opacity .22s ease-in; pointer-events: none; }
+.am-yatay-sar { position: absolute; inset: 0; overflow: hidden; background: #07090f; }
 .am-yatay-sar > .am { position: absolute; inset: 0; width: 100%; height: 100%; padding-top: calc(12px + var(--ust-bosluk) + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .am-yatay-sar .at-pano { max-height: 100%; overflow-y: auto; }
 @media (max-width: 900px) and (orientation: portrait) {
@@ -1016,8 +1018,10 @@ textarea, textarea.alan { resize: none !important; }
     left: 50%;
     right: auto;
     bottom: auto;
-    width: 100dvh;
-    height: 100dvw;
+    width: 100vh;
+    width: 100svh;
+    height: 100vw;
+    height: 100svw;
     transform: translate(-50%, -50%) rotate(90deg);
     transform-origin: center center;
   }

@@ -48,14 +48,15 @@ function useTelemetri(ariza: boolean) {
 export default function AracModu() {
   const s = useS()
   const k = aktifSezon(s.veri).aracModu
-  useEffect(() => {
-    const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }
-    void ori?.lock?.('landscape').catch(() => { /* iOS/masaüstü desteklemez, CSS yatay döndürme devreye girer */ })
-    return () => { try { ori?.unlock?.() } catch { /* */ } }
+  useEffect(() => () => {
+    sesDurdur()
+    window.scrollTo(0, 0)
   }, [])
   return (
-    <div className="am-yatay-sar">
-      {k?.durum === 'hazir' ? <Kokpit k={k} /> : <Atolye k={k} />}
+    <div className="am-kok">
+      <div className="am-yatay-sar">
+        {k?.durum === 'hazir' ? <Kokpit k={k} /> : <Atolye k={k} />}
+      </div>
     </div>
   )
 }
@@ -72,7 +73,7 @@ function Atolye({ k }: { k?: AracKurulum }) {
   const [selamSay, setSelamSay] = useState(0)
   const girisBitti = (erken = true) => { setGiris(false); if (erken) { setAtla(true); sesDurdur() } }
   const sesDegis = () => { const y = !ses; sesAyarla(y); setSes(y); if (!y) sesDurdur() }
-  const kapat = () => { setCikis(true); setTimeout(() => s.katmanAc(null), 260) }
+  const kapat = () => { if (cikis) return; sesDurdur(); setCikis(true); setTimeout(() => s.katmanAc(null), 220) }
   const aracaTikla = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('.am-ust, .at-pano, .gg, button')) return
     const r = document.querySelector('.at-garaj-sahne')?.getBoundingClientRect()
@@ -164,7 +165,7 @@ function Kokpit({ k }: { k: AracKurulum }) {
     { id: 3, saat: '14:09:02', tur: 'uyari', metin: 'Modül 7 diğerlerinden 4 °C sıcak. Fan devrede, izlemeye aldım.' },
   ])
   const nid = useRef(10)
-  const kapat = () => { setCikis(true); setTimeout(() => s.katmanAc(null), 260) }
+  const kapat = () => { if (cikis) return; sesDurdur(); setCikis(true); setTimeout(() => s.katmanAc(null), 220) }
 
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (giris) girisBitti(); else kapat() } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setGecmis((g) => [...g.slice(-119), { t: d.t, hiz: d.hiz, akim: d.akimSol + d.akimSag }]) }, [d.t]) // eslint-disable-line react-hooks/exhaustive-deps
