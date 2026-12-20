@@ -3,7 +3,7 @@ import { aktifSezon, birim, type Uye } from '../data/demo'
 import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '../store'
 import { buCihazId, cihazBilgisiAl, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
 import { Anahtar, Av, BirimRozet, DepoImg, I, Pencere, Rozet, Secici, Sekme } from '../ui'
-import { resimYukle } from '../depo'
+import { dosyaYukle, resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
@@ -48,8 +48,27 @@ function Profil() {
   const [bio, setBio] = useState(ben!.bio ?? '')
   const [kirp, setKirp] = useState<{ kaynak: string; tur: 'foto' | 'banner' } | null>(null)
   const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
-  const dosyaAc = (tur: 'foto' | 'banner', f?: File) => {
+  const dosyaAc = async (tur: 'foto' | 'banner', f?: File) => {
     if (!f) return
+    const gifMi = f.type === 'image/gif' || /\.gif$/i.test(f.name)
+    if (gifMi) {
+      if (tur !== 'banner') {
+        s.tost('Hareketli GIF şimdilik yalnızca profil bannerında destekleniyor (fotoğraf için JPG veya PNG seç)')
+        return
+      }
+      if (f.size > 10 * 1024 * 1024) {
+        s.tost('GIF dosyası en fazla 10 MB olabilir')
+        return
+      }
+      try {
+        const ref = await dosyaYukle(f, 'profil-banner.gif', `profil/${ben!.id}`)
+        guncelle({ banner: ref })
+        s.tost('Hareketli profil bannerı güncellendi')
+      } catch (er) {
+        s.tost(er instanceof Error ? er.message : String(er))
+      }
+      return
+    }
     const r = new FileReader()
     r.onload = () => setKirp({ kaynak: String(r.result), tur })
     r.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
@@ -89,7 +108,7 @@ function Profil() {
         </div>
       </div>
       <div className="gorunum-banner">
-        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. Yükledikten sonra konum, yakınlaştırma ve açıyı ayarlayabilirsin.</div></div>
+        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. JPG/PNG görsellerde kırpma ve yakınlaştırma yapabilir, hareketli GIF de yükleyebilirsin.</div></div>
         <div className="gorunum-banner-onizleme">{ben?.banner ? <DepoImg src={ben.banner} alt="Profil bannerı" /> : <Banner tur={bannerTuru(ben!)} yukseklik={88} />}</div>
         <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('banner', e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
       </div>
