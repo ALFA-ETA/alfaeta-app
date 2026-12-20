@@ -2,7 +2,7 @@
 export const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent)
 export const KMD = MAC ? '⌘' : 'Ctrl+'
 
-export type KisayolId = 'ara' | 'zeta' | 'zetaProje' | 'yan' | 'ayarlar'
+export type KisayolId = 'ara' | 'zeta' | 'yan' | 'ayarlar'
 
 export interface KisayolTanimi {
   id: KisayolId
@@ -14,7 +14,6 @@ export interface KisayolTanimi {
 export const KISAYOLLAR: KisayolTanimi[] = [
   { id: 'ara', ad: 'Hızlı arama', aciklama: 'Sayfa, kişi, görev, dosya ve mesaj ara', varsayilan: 'mod+k' },
   { id: 'zeta', ad: 'ZETA AI Asistanı', aciklama: 'Yan ZETA sohbet panelini aç / kapat', varsayilan: 'mod+j' },
-  { id: 'zetaProje', ad: 'ZETA Proje Stüdyosu', aciklama: 'Tam ekran ZETA Proje modunu aç / kapat', varsayilan: 'mod+shift+j' },
   { id: 'yan', ad: 'Kenar çubuğu', aciklama: 'Sol menüyü gizle veya göster', varsayilan: 'mod+s' },
   { id: 'ayarlar', ad: 'Ayarlar', aciklama: 'Uygulama ayarları penceresini aç', varsayilan: 'mod+,' },
 ]
