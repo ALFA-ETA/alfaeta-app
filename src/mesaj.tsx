@@ -57,12 +57,13 @@ export function Tepkiler({ m, emojiler, ekle }: { m: Mesaj; emojiler: TakimEmoji
 }
 
 /** Mesajın üstüne gelince sağ üstte çıkan araç çubuğu */
-export function MesajArac({ m, emojiler, secici, menu, duzenle }: { m: Mesaj; emojiler: TakimEmoji[]; secici: (x: number, y: number) => void; menu: (x: number, y: number) => void; duzenle?: () => void }) {
+export function MesajArac({ m, emojiler, secici, menu, duzenle, yanitla }: { m: Mesaj; emojiler: TakimEmoji[]; secici: (x: number, y: number) => void; menu: (x: number, y: number) => void; duzenle?: () => void; yanitla?: () => void }) {
   const { tepki } = useMesajIslem()
   return (
     <div className="mesaj-arac">
       {HIZLI.slice(0, 4).map((e) => <button key={e} className="ma-btn emoji" data-ipucu={`${e} ile tepki ver`} onClick={() => tepki(m.id, e)}><Emj e={e} emojiler={emojiler} s={18} /></button>)}
       <span className="ma-ayrac" />
+      {yanitla && <button className="ma-btn" data-ipucu="Yanıtla" onClick={yanitla}><I n="reply" s={16} /></button>}
       <button className="ma-btn" data-ipucu="Tepki ekle" onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); secici(r.right, r.bottom) }}><I n="smile-plus" s={17} /></button>
       {duzenle && <button className="ma-btn" data-ipucu="Düzenle" onClick={duzenle}><I n="pencil" s={16} /></button>}
       <button className="ma-btn" data-ipucu="Diğer" onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); menu(r.right - 220, r.bottom + 4) }}><I n="more" s={17} /></button>
@@ -71,7 +72,7 @@ export function MesajArac({ m, emojiler, secici, menu, duzenle }: { m: Mesaj; em
 }
 
 /** Mesaja sağ tık (ya da ... ) menüsü */
-export function MesajMenu({ m, x, y, kapat, secici, duzenle }: { m: Mesaj; x: number; y: number; kapat: () => void; secici: () => void; duzenle?: () => void }) {
+export function MesajMenu({ m, x, y, kapat, secici, duzenle, yanitla }: { m: Mesaj; x: number; y: number; kapat: () => void; secici: () => void; duzenle?: () => void; yanitla?: () => void }) {
   const s = useS()
   const { tepki, sabitle, sil, kIzin } = useMesajIslem()
   const [silOnay, setSilOnay] = useState(false)
@@ -86,6 +87,7 @@ export function MesajMenu({ m, x, y, kapat, secici, duzenle }: { m: Mesaj; x: nu
   return (
     <SagMenu x={x} y={y} kapat={kapat} genislik={220}>
       <div className="mm-hizli">{HIZLI.slice(0, 5).map((e) => <button key={e} onClick={() => { tepki(m.id, e); kapat() }}>{e}</button>)}</div>
+      {yanitla && <MenuOge ad="Yanıtla" ikon="reply" onClick={() => { kapat(); yanitla() }} />}
       <MenuOge ad="Tepki ekle" ikon="smile-plus" onClick={() => { kapat(); secici() }} />
       {duzenle && <MenuOge ad="Mesajı düzenle" ikon="pencil" onClick={() => { kapat(); duzenle() }} />}
       {m.metin && <MenuOge ad="Metni kopyala" ikon="copy" onClick={() => { void navigator.clipboard?.writeText(m.metin); s.tost('Metin kopyalandı'); kapat() }} />}
