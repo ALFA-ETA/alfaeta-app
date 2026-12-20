@@ -30,6 +30,8 @@ export interface Uye {
   rozetOzet?: Record<string, number>
   /** Kullanıcının cihazlar arası eşitlenen görünüm tercihleri (tema, vurgu rengi, yazı boyutu, dil…) */
   gorunum?: UyeGorunum
+  /** Yalnızca çalışma anında Realtime Presence ile doldurulur: en son etkin cihaz telefon/tablet mi? */
+  mobil?: boolean
   /** Mezun / eski üye hesabı: yalnızca arşiv, sezonlar, ekip ve kendi profilini görür */
   mezun?: boolean
 }
