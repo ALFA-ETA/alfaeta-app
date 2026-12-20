@@ -180,7 +180,10 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [zetaYaziyor, setZetaYaziyor] = useState(false)
   const okunduAnahtar = `alfaeta-kanal-okundu:${ben!.id}:${kanalId}`
   const [ilkOkundu, setIlkOkundu] = useState<string>(() => {
-    try { return localStorage.getItem(`alfaeta-kanal-okundu:${ben!.id}:${kanalId}`) ?? '' } catch { return '' }
+    const bulut = s.okunanKanalZaman[kanalId] ?? ''
+    let yerel = ''
+    try { yerel = localStorage.getItem(`alfaeta-kanal-okundu:${ben!.id}:${kanalId}`) ?? '' } catch { /* */ }
+    return bulut > yerel ? bulut : yerel
   })
   const yeniRef = useRef<HTMLDivElement>(null)
   const duzenlenebilir = (m: Mesaj) => m.yazar === ben!.id && m.yazar !== 'alfaeta' && !m.hosGeldin && !m.dogumGunu && !m.kuralGuncelleme && !m.anket && !m.ses
@@ -224,8 +227,16 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   })
   useEffect(() => {
     setYanit(null)
-    try { setIlkOkundu(localStorage.getItem(okunduAnahtar) ?? '') } catch { setIlkOkundu('') }
-  }, [okunduAnahtar])
+    const bulut = s.okunanKanalZaman[kanalId] ?? ''
+    let yerel = ''
+    try { yerel = localStorage.getItem(okunduAnahtar) ?? '' } catch { /* */ }
+    setIlkOkundu(bulut > yerel ? bulut : yerel)
+  }, [okunduAnahtar]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Başka cihazda bu kanal okunursa YENİ çizgisi de güncellensin
+  const bulutOkundu = s.okunanKanalZaman[kanalId] ?? ''
+  useEffect(() => {
+    if (bulutOkundu && bulutOkundu > ilkOkundu) setIlkOkundu(bulutOkundu)
+  }, [bulutOkundu]) // eslint-disable-line react-hooks/exhaustive-deps
   const ilkYeniId = ilkOkundu ? mesajlar.find((m) => m.zaman > ilkOkundu && m.yazar !== ben!.id)?.id : undefined
   useEffect(() => {
     if (ilkYeniId && yeniRef.current) yeniRef.current.scrollIntoView({ block: 'center' })
@@ -234,9 +245,12 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   useEffect(() => {
     const son = mesajlar[mesajlar.length - 1]?.zaman
     if (!son) return
-    const t = window.setTimeout(() => { try { localStorage.setItem(okunduAnahtar, son) } catch { /* */ } }, 1200)
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem(okunduAnahtar, son) } catch { /* */ }
+      s.kanalZamanOku(kanalId, son)
+    }, 1200)
     return () => window.clearTimeout(t)
-  }, [okunduAnahtar, mesajlar.length])
+  }, [okunduAnahtar, kanalId, mesajlar.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!yanit) return
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setYanit(null) }

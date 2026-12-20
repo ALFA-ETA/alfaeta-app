@@ -18,8 +18,8 @@ export default function Bugun() {
   const b = bugunStr()
   const hafta = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(7) && etkinlikGorur(e, ben!))).slice(0, 5)
   const sonDuyuru = veri.duyurular.filter((d) => duyuruGorur(d, ben!)).sort((a, c) => c.zaman.localeCompare(a.zaman))[0]
-  const [okunan, setOkunan] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`alfaeta-bildirim-${ben!.id}`) || '[]') } catch { return [] } })
-  const okundu = (ids: string[]) => { const y = [...new Set([...okunan, ...ids])]; setOkunan(y); try { localStorage.setItem(`alfaeta-bildirim-${ben!.id}`, JSON.stringify(y)) } catch { /* */ } }
+  const okunan = s.okunanBildirim
+  const okundu = s.bildirimOku
   const bt = s.ayar.bildirim
   const tumBildirim = [
     ...veri.mesajlar.filter((m) => m.yazar !== ben!.id && beniEtiketliyor(m.metin, ben!) && s.kanalGorunur(m.kanal)).map((m) => ({ id: `m-${m.id}`, ik: 'message-square', u: s.uye(m.yazar), baslik: `${m.yazar === 'alfaeta' || m.hosGeldin ? 'ZETA' : s.uye(m.yazar)?.ad} seni etiketledi`, alt: `#${m.kanal} · ${m.metin.replace(/@herkes |@[^\s]+ /g, '').slice(0, 60)}`, zaman: m.zaman, git: () => s.git({ sayfa: 'kanal', kanal: m.kanal }) })),

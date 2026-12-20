@@ -3,7 +3,11 @@
 
 const ANAHTAR = 'alfaeta-ses'
 export const sesAcik = () => { try { return localStorage.getItem(ANAHTAR) !== 'kapali' } catch { return true } }
-export const sesAyarla = (acik: boolean) => { try { localStorage.setItem(ANAHTAR, acik ? 'acik' : 'kapali') } catch { /* yok */ } }
+export const sesEsitle = (acik: boolean) => { try { localStorage.setItem(ANAHTAR, acik ? 'acik' : 'kapali') } catch { /* yok */ } }
+export const sesAyarla = (acik: boolean) => {
+  sesEsitle(acik)
+  try { dispatchEvent(new Event('alfaeta-tercih-degisti')) } catch { /* */ }
+}
 
 let ctx: AudioContext | null = null
 let ana: GainNode | null = null
