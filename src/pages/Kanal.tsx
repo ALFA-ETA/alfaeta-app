@@ -13,6 +13,7 @@ import { sessizMi, sessizYazi, useKanalTercih, type BildirimSecim } from '../kan
 import { AnketKart, ArtiMenu, MesajArac, MesajMenu, SeciciKatman, SesKart, SesKayit, simdiStr, Tepkiler, useMesajIslem } from '../mesaj'
 import TaahhutnameImza from '../TaahhutnameImza'
 import { KuralGuncellemeKarti, KuralKarsilastirmaModal } from '../KuralKarsilastirmaModal'
+import { zetaSor } from '../zeta'
 
 export const yazarRenk = (u?: Uye) => isimRengi(u)
 
@@ -111,12 +112,33 @@ function DuyuruKart({ d, tr }: { d: Duyuru; tr: ReturnType<typeof useTarih> }) {
 
 export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
   const s = useS()
-  const { ben, ana } = s
+  const { ben, ana, veri } = s
   const [baslik, setBaslik] = useState('')
   const [metin, setMetin] = useState('')
+  const [ozetYukleniyor, setOzetYukleniyor] = useState(false)
   const hedefler: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ['genel', ben!.birim]
   const [hedef, setHedef] = useState<BirimId>(ana ? 'genel' : ben!.birim)
   const c = yazarRenk(ben!)
+  const zetaOzetHazirla = async () => {
+    if (ozetYukleniyor) return
+    setOzetYukleniyor(true)
+    try {
+      const kapsam = hedef === 'genel' ? 'tüm takım' : `${birim(hedef).ad} birimi`
+      const r = await zetaSor(
+        `${kapsam} için son haftalık raporları, açık/çözülen test-arıza kayıtlarını, yaklaşan takvimi ve bekleyen TTR maddelerini 5 kısa, net madde halinde haftalık duyuru taslağı olarak özetle.`,
+        'genel',
+        veri,
+        hedef,
+        [],
+        ben?.id,
+      )
+      if (!baslik.trim()) setBaslik(`Haftalık Özet · ${bugunStr().split('-').reverse().join('.')}`)
+      setMetin(r.cevap)
+      s.tost('ZETA haftalık özet taslağını hazırladı, düzenleyip yayınlayabilirsin')
+    } finally {
+      setOzetYukleniyor(false)
+    }
+  }
   const gonder = () => {
     if (!baslik.trim() || !metin.trim()) return s.tost('Başlık ve metin yaz')
     const now = new Date(); const z = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
@@ -131,7 +153,12 @@ export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
       </div>
       <input className="alan" placeholder="Başlık" value={baslik} onChange={(e) => setBaslik(e.target.value)} style={{ marginBottom: 8 }} />
       <textarea className="alan" placeholder="Duyuru metni" value={metin} onChange={(e) => setMetin(e.target.value)} style={{ minHeight: 70 }} />
-      <div style={{ display: 'flex', marginTop: 8 }}><button className="btn sag" onClick={gonder}><I n="megaphone" s={14} /> Yayınla</button></div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+        <button type="button" className="btn ince kucuk" disabled={ozetYukleniyor} onClick={() => void zetaOzetHazirla()}>
+          <I n="sparkles" s={13} c="var(--ton)" /> {ozetYukleniyor ? 'ZETA hazırlıyor…' : 'ZETA ile haftalık özet'}
+        </button>
+        <button className="btn sag" onClick={gonder}><I n="megaphone" s={14} /> Yayınla</button>
+      </div>
     </div>
   )
 }

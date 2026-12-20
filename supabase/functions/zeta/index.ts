@@ -21,6 +21,7 @@ const CORS = {
 }
 
 const GUNLUK_LIMIT = Number(Deno.env.get('ZETA_GUNLUK_LIMIT') ?? '20')
+const TAKIM_GUNLUK_LIMIT = Number(Deno.env.get('ZETA_TAKIM_LIMIT') ?? '300')
 const DAKIKA_LIMIT = Number(Deno.env.get('ZETA_DAKIKA_LIMIT') ?? '4')
 const sayac = new Map<string, { gun: string; n: number }>()
 const hizSayac = new Map<string, number[]>()
@@ -390,9 +391,29 @@ Deno.serve(async (req) => {
     return json({ hata: `Çok hızlı soru gönderdin. ${hiz.bekleSn} saniye sonra tekrar deneyebilirsin.` }, 429)
   }
 
-  const kota = kotaKontrol(uid)
+  // Önce kalıcı veritabanı kotasını dene (soğuk başlangıçta sıfırlanmaz + takım geneli tavanı korur), yoksa bellek kotasına düş
+  let kota: { ok: boolean; kalan: number; sebep?: string } = { ok: true, kalan: GUNLUK_LIMIT }
+  try {
+    const { data: dbKota, error: dbKotaErr } = await sb.rpc('zeta_kota_artir', {
+      p_gun: bugun,
+      p_kisi_limit: GUNLUK_LIMIT,
+      p_takim_limit: TAKIM_GUNLUK_LIMIT,
+      p_model: body.seviye ?? 'hizli',
+    })
+    const satir = Array.isArray(dbKota) ? dbKota[0] : dbKota
+    if (!dbKotaErr && satir && typeof satir.ok === 'boolean') {
+      kota = { ok: satir.ok, kalan: Number(satir.kalan ?? 0), sebep: String(satir.sebep ?? '') }
+    } else {
+      kota = kotaKontrol(uid)
+    }
+  } catch {
+    kota = kotaKontrol(uid)
+  }
   if (!kota.ok) {
-    return json({ hata: `Günlük ZETA soru limitine (${GUNLUK_LIMIT}) ulaştın. Yarın tekrar sorabilirsin.`, kalan: 0 }, 429)
+    const mesaj = kota.sebep === 'takim'
+      ? `Takımın günlük ZETA soru tavanına (${TAKIM_GUNLUK_LIMIT}) ulaşıldı. Gece 00:00'da yenilenecek.`
+      : `Günlük ZETA soru limitine (${GUNLUK_LIMIT}) ulaştın. Gece 00:00'da yenilenecek.`
+    return json({ hata: mesaj, kalan: kota.kalan, limit: GUNLUK_LIMIT }, 429)
   }
 
   const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim() || ''
