@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye } from './data/demo'
+import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
@@ -27,6 +27,13 @@ const RENK_SURUM = 2
 const VARSAYILAN_AYAR: Ayarlar = {
   tema: 'acik', ton: TAKIM_TON, canlilik: 0, renkSurum: RENK_SURUM, yazi: 'normal', yan: 'sol', renkliYan: true, dil: 'tr',
   bildirim: { duyuru: true, gorev: true, toplanti: true, mesaj: false, ses: true }, uygulamaDurumu: true, projeGoster: false,
+}
+const GORUNUM_ANAHTARLAR: (keyof Ayarlar)[] = ['tema', 'ton', 'canlilik', 'yazi', 'yan', 'renkliYan', 'dil']
+function gorunumCikar(a: Ayarlar, guncelleme: number): UyeGorunum {
+  return {
+    tema: a.tema, ton: a.ton, canlilik: a.canlilik ?? 0, renkSurum: a.renkSurum ?? RENK_SURUM,
+    yazi: a.yazi, yan: a.yan, renkliYan: a.renkliYan, dil: a.dil, guncelleme,
+  }
 }
 
 /** Kayıtlı ayarı tamamlar. Renk sürümü eskiyse: eski varsayılan mercan kırmızısı yeni takım rengine geçer, kişinin kendi seçtiği renk korunur */
@@ -324,6 +331,74 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const [acik, setAcik] = useState<Record<string, boolean> | null>(null)   // online'da uygulaması açık olanlar: id -> boşta mı
   const benSecim = veri.uyeler.find((u) => u.id === oturum)?.durum
   const hazirOnline = ONLINE && baglanti === 'hazir' && !!oturum
+  const ayarRef = useRef(ayar); ayarRef.current = ayar
+  const sonGorunumRef = useRef(0)
+  const gorunumIlkYuklendiRef = useRef<string | null>(null)
+  const gorunumZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current) }, [])
+
+  // Cihazlar arası görünüm eşitleme: buluttaki tercih yerel sürümden yeniyse uygula; ilk kez bağlanıyorsa mevcut özelleştirmeyi buluta yaz
+  useEffect(() => {
+    if (!hazirOnline || !oturum) {
+      sonGorunumRef.current = 0
+      gorunumIlkYuklendiRef.current = null
+      return
+    }
+    const kendim = veri.uyeler.find((u) => u.id === oturum)
+    if (!kendim) return
+    const g = kendim.gorunum
+    if (g) {
+      const ts = g.guncelleme ?? 1
+      if (ts > sonGorunumRef.current) {
+        sonGorunumRef.current = ts
+        gorunumIlkYuklendiRef.current = oturum
+        setAyar((a) => ({
+          ...a,
+          ...(g.tema ? { tema: g.tema } : {}),
+          ...(g.ton ? { ton: g.ton } : {}),
+          ...(g.canlilik !== undefined ? { canlilik: g.canlilik } : {}),
+          ...(g.renkSurum !== undefined ? { renkSurum: g.renkSurum } : {}),
+          ...(g.yazi ? { yazi: g.yazi } : {}),
+          ...(g.yan ? { yan: g.yan } : {}),
+          ...(g.renkliYan !== undefined ? { renkliYan: g.renkliYan } : {}),
+          ...(g.dil ? { dil: g.dil } : {}),
+        }))
+      }
+      return
+    }
+    if (gorunumIlkYuklendiRef.current === oturum) return
+    gorunumIlkYuklendiRef.current = oturum
+    const a = ayarRef.current
+    const ozellestirilmis =
+      a.tema !== VARSAYILAN_AYAR.tema ||
+      a.ton.toUpperCase() !== VARSAYILAN_AYAR.ton.toUpperCase() ||
+      (a.canlilik ?? 0) !== (VARSAYILAN_AYAR.canlilik ?? 0) ||
+      a.yazi !== VARSAYILAN_AYAR.yazi ||
+      a.yan !== VARSAYILAN_AYAR.yan ||
+      a.renkliYan !== VARSAYILAN_AYAR.renkliYan ||
+      a.dil !== VARSAYILAN_AYAR.dil
+    if (!ozellestirilmis) return
+    const ts = Date.now()
+    sonGorunumRef.current = ts
+    const yeniGorunum = gorunumCikar(a, ts)
+    degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
+  }, [hazirOnline, oturum, veri.uyeler, degistir])
+
+  const ayarla = useCallback((p: Partial<Ayarlar>) => {
+    const yeni = { ...ayarRef.current, ...p }
+    ayarRef.current = yeni
+    setAyar(yeni)
+    if (hazirOnline && oturum && GORUNUM_ANAHTARLAR.some((k) => k in p)) {
+      const ts = Date.now()
+      sonGorunumRef.current = ts
+      const yeniGorunum = gorunumCikar(yeni, ts)
+      if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current)
+      gorunumZamanlayiciRef.current = setTimeout(() => {
+        gorunumZamanlayiciRef.current = null
+        degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
+      }, 300)
+    }
+  }, [hazirOnline, oturum, degistir])
   useEffect(() => {
     if (!hazirOnline) { setAcik(null); return }
     void cihazKaydet(oturum!)
@@ -374,7 +449,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const kapsam: BirimId[] = ana ? ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal'] : ben ? [ben.birim] : []
 
   const deger = useMemo<Durum>(() => ({
-    ayar, ayarla: (p) => setAyar((a) => ({ ...a, ...p })),
+    ayar, ayarla,
     veri: veriG, guncelle: degistir,
     ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
     kaptan, ana, kapsam,
@@ -400,7 +475,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       degistir((v) => ({ ...v, kayitlar: [{ id: `k${Date.now()}${Math.random()}`, kisi: oturum, tur, metin, zaman: z, detay }, ...(v.kayitlar ?? [])] }))
     },
     durumSec: (d) => degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, durum: d } : u)) })),
-  }), [ayar, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
+  }), [ayar, ayarla, veri, veriG, aktifSezonId, ben, kaptan, ana, kapsam, konum, sezon, tost, tostlar, katman, turGoruldu, okunanKanal, oturum, koyuMu, baglanti, yenile, degistir, setVeri])
 
   return <Baglam.Provider value={deger}>{children}</Baglam.Provider>
 }

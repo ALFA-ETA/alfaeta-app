@@ -9,6 +9,17 @@ export type Durum = 'on' | 'idle' | 'dnd' | 'off'
 
 export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
 export interface BannerKonum { x: number; y: number; olcek: number; aci?: number }
+export interface UyeGorunum {
+  tema?: 'acik' | 'koyu' | 'sistem'
+  ton?: string
+  canlilik?: number
+  renkSurum?: number
+  yazi?: 'kucuk' | 'normal' | 'buyuk'
+  yan?: 'sol' | 'sag'
+  renkliYan?: boolean
+  dil?: 'tr' | 'en'
+  guncelleme?: number
+}
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
   durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; ayrilisDurum?: KadroDurum; ayrilisNot?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; bannerKonum?: BannerKonum; dogum?: string; okul?: { fakulte: string; bolum: string }
@@ -17,6 +28,8 @@ export interface Uye {
   sezonRozetler?: Record<string, string[]>
   /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
   rozetOzet?: Record<string, number>
+  /** Kullanıcının cihazlar arası eşitlenen görünüm tercihleri (tema, vurgu rengi, yazı boyutu, dil…) */
+  gorunum?: UyeGorunum
   /** Mezun / eski üye hesabı: yalnızca arşiv, sezonlar, ekip ve kendi profilini görür */
   mezun?: boolean
 }
