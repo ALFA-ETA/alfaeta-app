@@ -177,6 +177,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [duzenleMetin, setDuzenleMetin] = useState('')
   const [yanit, setYanit] = useState<Mesaj | null>(null)
   const [vurguId, setVurguId] = useState<string | null>(null)
+  const [zetaYaziyor, setZetaYaziyor] = useState(false)
   const okunduAnahtar = `alfaeta-kanal-okundu:${ben!.id}:${kanalId}`
   const [ilkOkundu, setIlkOkundu] = useState<string>(() => {
     try { return localStorage.getItem(`alfaeta-kanal-okundu:${ben!.id}:${kanalId}`) ?? '' } catch { return '' }
@@ -234,12 +235,17 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, [yanit])
-  const ekle = (p: Partial<Mesaj>) => s.guncelle((v) => ({ ...v, mesajlar: [...v.mesajlar, { id: yeniId('m'), kanal: kanalId, yazar: ben!.id, zaman: simdiStr(), metin: '', ...p }] }))
+  const ekle = (p: Partial<Mesaj>) => {
+    const id = yeniId('m')
+    s.guncelle((v) => ({ ...v, mesajlar: [...v.mesajlar, { id, kanal: kanalId, yazar: ben!.id, zaman: simdiStr(), metin: '', ...p }] }))
+    return id
+  }
   const gonder = () => {
-    if (!metin.trim() && !ek) return
-    if (!kanalIzin(k, ben, 'herkes') && (/@(herkes|everyone)\b/i.test(metin) || roller().some((r) => metin.includes(`@${r.ad}`)))) return s.tost('Bu kanalda @herkes ve rol etiketi kullanma iznin yok')
-    ekle({
-      metin: metin.trim(),
+    const temiz = metin.trim()
+    if (!temiz && !ek) return
+    if (!kanalIzin(k, ben, 'herkes') && (/@(herkes|everyone)\b/i.test(temiz) || roller().some((r) => temiz.includes(`@${r.ad}`)))) return s.tost('Bu kanalda @herkes ve rol etiketi kullanma iznin yok')
+    const gonderilenId = ekle({
+      metin: temiz,
       ek,
       ...(yanit ? { yanit: { id: yanit.id, yazar: yanit.yazar, metin: yanitOzet(yanit) } } : {}),
     })
@@ -250,6 +256,39 @@ function Sohbet({ kanalId }: { kanalId: string }) {
       s.guncelle((v) => ({ ...v, dosyalar: [{ id: yeniId('f'), ad: e.ad, klasor: kb, tur: e.tur, boyut: e.boyut, ref: e.ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: aktifSezon(v).id }, ...v.dosyalar] }))
     }
     setMetin(''); setEk(undefined); setYanit(null)
+
+    // Mesajda @ZETA geçiyorsa ZETA kanalın son bağlamıyla yanıt verip mesaja alıntı olarak cevap yazar
+    if (/(^|\s)@zeta(?![\p{L}\d])/iu.test(temiz) && !zetaYaziyor) {
+      const soruMetni = temiz.replace(/(^|\s)@zeta(?![\p{L}\d])/giu, ' ').replace(/\s+/g, ' ').trim() || 'Kanaldaki son konuşmayı özetleyip yardımcı olur musun?'
+      const kanalGecmis = mesajlar.slice(-6).filter((x) => x.metin).map((x) => ({
+        rol: (x.yazar === 'alfaeta' ? 'assistant' : 'user') as 'user' | 'assistant',
+        metin: x.yazar === 'alfaeta' ? x.metin : `${s.uye(x.yazar)?.ad ?? 'Üye'}: ${x.metin}`,
+      }))
+      setZetaYaziyor(true)
+      void zetaSor(
+        `(#${k.ad} kanalından ${ben!.ad} soruyor) ${soruMetni}`,
+        'genel',
+        veri,
+        kBirim ?? ben?.birim,
+        kanalGecmis,
+        ben?.id,
+      ).then((r) => {
+        s.guncelle((v) => ({
+          ...v,
+          mesajlar: [
+            ...v.mesajlar,
+            {
+              id: yeniId('m'),
+              kanal: kanalId,
+              yazar: 'alfaeta',
+              zaman: simdiStr(),
+              metin: r.cevap,
+              yanit: { id: gonderilenId, yazar: ben!.id, metin: temiz.slice(0, 110) },
+            },
+          ],
+        }))
+      }).finally(() => setZetaYaziyor(false))
+    }
   }
   const iptalEt = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.filter((x) => x.id !== m.id) })); s.tost('Zamanlanmış mesaj iptal edildi') }
   const hemenGonder = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.map((x) => (x.id === m.id ? { ...x, zaman: simdiStr(), zamanli: undefined } : x)) })); s.tost('Mesaj gönderildi') }
@@ -388,6 +427,12 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             <div ref={alt} />
           </div>
           <div style={{ padding: '0 26px 18px' }}>
+            {zetaYaziyor && (
+              <div className="yanit-cubuk" style={{ borderLeftColor: '#E0313B' }}>
+                <span className="av bot-av" style={{ width: 18, height: 18 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
+                <span><b>ZETA</b> #{k.ad} kanalı için yanıt hazırlıyor…</span>
+              </div>
+            )}
             {yanit && (
               <div className="yanit-cubuk">
                 <I n="reply" s={13} c="var(--ton)" />

@@ -5,7 +5,7 @@ import { emojiAra, emojiliMetin } from './emoji'
 import { Av, DepoImg, I } from './ui'
 
 // Discord benzeri etiketleme: @kişi, @rol, @herkes / @everyone
-export interface Secenek { etiket: string; tur: 'herkes' | 'rol' | 'kisi'; renk: string; alt: string; uye?: Uye; birim?: BirimId | 'kaptanlar'; rolId?: string; emoji?: string }
+export interface Secenek { etiket: string; tur: 'herkes' | 'rol' | 'kisi' | 'bot'; renk: string; alt: string; uye?: Uye; birim?: BirimId | 'kaptanlar'; rolId?: string; emoji?: string }
 
 export const HERKES_RENK = '#E5A11B'
 const ROLLER: [string, BirimId | 'kaptanlar', string][] = [
@@ -15,6 +15,7 @@ const ROLLER: [string, BirimId | 'kaptanlar', string][] = [
 
 export function secenekler(uyeler: Uye[]): Secenek[] {
   return [
+    { etiket: 'ZETA', tur: 'bot', renk: '#E0313B', alt: 'Takım AI Asistanı · kanalda yanıtlar' },
     { etiket: 'herkes', tur: 'herkes', renk: HERKES_RENK, alt: 'Kanaldaki herkese bildirim' },
     { etiket: 'everyone', tur: 'herkes', renk: HERKES_RENK, alt: 'Kanaldaki herkese bildirim' },
     ...ROLLER.map(([e, b, r]): Secenek => ({ etiket: e, tur: 'rol', renk: r, alt: b === 'kaptanlar' ? 'Tüm kaptanlar' : `${birim(b).kisa} birimi`, birim: b })),
@@ -106,7 +107,7 @@ export function EtiketGirdi({ deger, degis, gonder, uyeler, yer, emojiler = [], 
           <div className="etk" style={{ fontWeight: 600, padding: '4px 8px' }}>ETİKETLE · Tab ya da Enter ile seç</div>
           {liste.map((x, i) => (
             <button key={x.etiket} className={`oge ${i === sec2 ? 'secili' : ''}`} onMouseEnter={() => setSec(i)} onMouseDown={(e) => { e.preventDefault(); uygula(x) }}>
-              {x.uye ? <Av u={x.uye} s={24} /> : <span style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${x.renk} 18%, var(--panel))`, color: x.renk }}><I n={x.tur === 'herkes' ? 'megaphone' : 'users'} s={13} /></span>}
+              {x.uye ? <Av u={x.uye} s={24} /> : x.tur === 'bot' ? <span className="av bot-av" style={{ width: 24, height: 24 }}><img src="/zeta-logo.webp" alt="ZETA" /></span> : <span style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${x.renk} 18%, var(--panel))`, color: x.renk }}><I n={x.tur === 'herkes' ? 'megaphone' : 'users'} s={13} /></span>}
               <span style={{ fontWeight: 600, color: x.tur === 'kisi' ? undefined : x.renk }}>{x.tur === 'kisi' ? x.etiket : '@' + x.etiket}</span>
               <span className="etk" style={{ marginLeft: 'auto' }}>{x.alt}</span>
             </button>
