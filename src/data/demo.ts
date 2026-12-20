@@ -14,6 +14,8 @@ export interface Uye {
   gecmis?: { sezon: string; birim: string; rol: string }[]
   /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
   sezonRozetler?: Record<string, string[]>
+  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
+  rozetOzet?: Record<string, number>
   /** Mezun / eski üye hesabı: yalnızca arşiv, sezonlar, ekip ve kendi profilini görür */
   mezun?: boolean
 }

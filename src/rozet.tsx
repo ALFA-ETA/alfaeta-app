@@ -18,14 +18,22 @@ const sezonSayisi = (v: DemoVeri, u: Uye) => {
   return Math.max(kidem(u), arsiv + (u.ayrildi || mezunMu(u) ? 0 : 1))
 }
 
+const raporSayisi = (v: DemoVeri, u: Uye) => {
+  const raporIdler = new Set(v.raporlar.filter((r) => r.uye === u.id).map((r) => r.id))
+  for (const d of v.dosyalar) {
+    if (d.rapor && d.yukleyen === u.id) raporIdler.add(d.rapor)
+  }
+  return raporIdler.size
+}
+
 export const ROZETLER: Tanim[] = [
   { id: 'gorev', ad: 'Anahtar Teslim', olcu: 'biten görev', esik: [3, 10, 25, 50], hesap: (v, u) => v.gorevler.filter((g) => g.atanan === u.id && gorevBittiMi(v, g)).length },
-  { id: 'rapor', ad: 'Kayıt Defteri', olcu: 'yazılan rapor', esik: [3, 10, 25, 50], hesap: (v, u) => v.raporlar.filter((r) => r.uye === u.id).length },
+  { id: 'rapor', ad: 'Kayıt Defteri', olcu: 'yazılan rapor', esik: [3, 10, 25, 50], hesap: raporSayisi },
   { id: 'katilim', ad: 'Tam Vaktinde', olcu: 'katıldığı çalışma', esik: [5, 15, 40, 80], hesap: (v, u) => Object.values(v.yoklama).filter((l) => l.includes(u.id)).length },
   { id: 'test', ad: 'Test Pilotu', olcu: 'katıldığı test ve arıza kaydı', esik: [2, 5, 12, 25], hesap: (v, u) => v.testler.filter((t) => t.yapanlar.includes(u.id)).length },
   { id: 'envanter', ad: 'Alet Çantası', olcu: 'malzeme listesinde yaptığı işlem', esik: [5, 20, 50, 100], hesap: (v, u) => (v.malzemeler ?? []).reduce((n, m) => n + m.gecmis.filter((h) => h.kisi === u.id).length, 0) },
   { id: 'kidem', ad: 'Direksiyon Başında', olcu: 'sezon', esik: [1, 2, 3, 4, 5], hesap: sezonSayisi },
-  { id: 'ilk-rapor', ad: 'İlk Tur', olcu: 'ilk raporunu yazdı', esik: [1], sezonluk: true, hesap: (v, u) => Math.min(1, v.raporlar.filter((r) => r.uye === u.id).length) },
+  { id: 'ilk-rapor', ad: 'İlk Tur', olcu: 'ilk raporunu yazdı', esik: [1], sezonluk: true, hesap: (v, u) => Math.min(1, raporSayisi(v, u)) },
   { id: 'sohbet', ad: 'Telsiz Açık', olcu: 'kanallara yazdığı mesaj', esik: [100], sezonluk: true, hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id).length },
   { id: 'gece', ad: 'Gece Vardiyası', olcu: 'gece 00.00 ile 05.00 arası yazdığı mesaj', esik: [5], sezonluk: true, hesap: (v, u) => v.mesajlar.filter((m) => m.yazar === u.id && Number(m.zaman.slice(11, 13)) < 5 && m.zaman.length > 12).length },
   {
@@ -41,12 +49,24 @@ export function aktifSezonRozetleri(v: DemoVeri, u: Uye): string[] {
   return ROZETLER.filter((t) => t.sezonluk && t.hesap(v, u) >= t.esik[0]).map((t) => t.id)
 }
 
+/** Kişinin kendi cihazında hesaplayıp profiline yazdığı özet sayaçlar (diğer birimlerin göremediği rapor/görev rozetleri için) */
+export function kendiRozetOzeti(v: DemoVeri, u: Uye): Record<string, number> {
+  const o: Record<string, number> = {}
+  for (const t of ROZETLER) {
+    if (t.id === 'kidem') continue
+    const n = t.hesap(v, u)
+    if (n > 0) o[t.id] = n
+  }
+  return o
+}
+
 /** Bir üyenin tüm rozetleri; kademe 0 = henüz kazanılmadı */
 export function rozetDurumu(v: DemoVeri, u: Uye): RozetDurum[] {
   const aktifAd = aktifSezon(v).ad
   const arsiv = u.sezonRozetler ?? {}
   return ROZETLER.map((t) => {
-    const deger = t.hesap(v, u)
+    const canli = t.hesap(v, u)
+    const deger = t.id === 'kidem' ? canli : Math.max(canli, u.rozetOzet?.[t.id] ?? 0)
     if (t.sezonluk) {
       const gecmisSezonlar = Object.entries(arsiv).filter(([, ids]) => ids.includes(t.id)).map(([ad]) => ad)
       const aktifKazandi = deger >= t.esik[0]
