@@ -42,18 +42,57 @@ async function yerelOku(id: string): Promise<Blob | undefined> {
 }
 
 const adresler = new Map<string, { url: string; bitis: number }>()
-/** Gösterilebilir/oynatılabilir adres. sb: için 1 saatlik imzalı adres üretilir ve önbelleğe alınır. */
+const bekleyen = new Map<string, Promise<string | null>>()
+const IMZA_SURE_SN = 86400 // 24 saat
+const ONBELLEK_MS = 23 * 60 * 60 * 1000
+
+/** Süresi dolan veya hata veren imzalı adresi önbellekten temizler (yeniden imzalamak için) */
+export function depoSifirla(ref: string) {
+  adresler.delete(ref)
+  bekleyen.delete(ref)
+}
+
+/** Birden fazla sb: referansını tek toplu istekte önceden imzalar (profil foto/banner gecikmesini önler) */
+export async function depoOnHazirla(refs: (string | undefined | null)[]): Promise<void> {
+  if (!ONLINE || !sb) return
+  const simdi = Date.now()
+  const eksik = [...new Set(refs.filter((r): r is string => !!r && r.startsWith('sb:')))]
+    .filter((r) => { const v = adresler.get(r); return !v || v.bitis <= simdi })
+  if (!eksik.length) return
+  try {
+    const yollar = eksik.map((r) => r.slice(3))
+    const { data, error } = await sb.storage.from(KOVA).createSignedUrls(yollar, IMZA_SURE_SN)
+    if (error || !data) return
+    const bitis = Date.now() + ONBELLEK_MS
+    for (let i = 0; i < data.length; i++) {
+      const signed = data[i]?.signedUrl
+      if (signed && eksik[i]) adresler.set(eksik[i], { url: signed, bitis })
+    }
+  } catch { /* sessizce geç, tekil istek yine çalışır */ }
+}
+
+/** Gösterilebilir/oynatılabilir adres. sb: için 24 saatlik imzalı adres üretilir, eşzamanlı istekler tekilleştirilir. */
 export async function dosyaUrl(ref: string): Promise<string | null> {
   if (!ref.startsWith('idb:') && !ref.startsWith('sb:')) return ref
   const v = adresler.get(ref); if (v && v.bitis > Date.now()) return v.url
-  if (ref.startsWith('idb:')) {
-    const b = await yerelOku(ref.slice(4)); if (!b) return null
-    const url = URL.createObjectURL(b); adresler.set(ref, { url, bitis: Infinity }); return url
-  }
-  if (!sb) return null
-  const { data, error } = await sb.storage.from(KOVA).createSignedUrl(ref.slice(3), 3600)
-  if (error || !data) return null
-  adresler.set(ref, { url: data.signedUrl, bitis: Date.now() + 55 * 60 * 1000 }); return data.signedUrl
+  const suruyor = bekleyen.get(ref); if (suruyor) return suruyor
+  const istek = (async (): Promise<string | null> => {
+    try {
+      if (ref.startsWith('idb:')) {
+        const b = await yerelOku(ref.slice(4)); if (!b) return null
+        const url = URL.createObjectURL(b); adresler.set(ref, { url, bitis: Infinity }); return url
+      }
+      if (!sb) return null
+      const { data, error } = await sb.storage.from(KOVA).createSignedUrl(ref.slice(3), IMZA_SURE_SN)
+      if (error || !data) return null
+      adresler.set(ref, { url: data.signedUrl, bitis: Date.now() + ONBELLEK_MS })
+      return data.signedUrl
+    } finally {
+      bekleyen.delete(ref)
+    }
+  })()
+  bekleyen.set(ref, istek)
+  return istek
 }
 
 /** Önbellekte hazır adres varsa hemen döndürür (resim titremesin diye) */

@@ -2010,3 +2010,9 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .rt-secenek { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--cizgi); background: var(--panel); text-align: left; transition: border-color .12s, background .12s; }
 .rt-secenek:hover { background: var(--panel2); border-color: color-mix(in srgb, var(--ton) 40%, var(--cizgi)); }
 .rt-secenek.secili { border-color: var(--ton); background: color-mix(in srgb, var(--ton) 7%, var(--panel)); }
+
+/* Dosya Arşivi sürükle-bırak ve taşıma */
+.ar-dugum.birak { background: color-mix(in srgb, var(--ton) 14%, var(--panel2)); outline: 1.5px dashed var(--ton); border-radius: 7px; }
+.dosya-tasi-btn { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--panel); border: 1px solid var(--cizgi); color: var(--yazi); opacity: 0; transition: opacity .12s, border-color .12s; }
+.dosya-kart:hover .dosya-tasi-btn, .dosya-tasi-btn:focus-visible { opacity: 1; }
+.dosya-tasi-btn:hover { border-color: var(--ton); color: var(--ton-yazi); }
