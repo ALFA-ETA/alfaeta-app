@@ -103,7 +103,7 @@ export default function Shell() {
       {katman?.startsWith('sezon-ayar') && <SezonAyar />}
       {katman === 'ara' && <AraPenceresi />}
       {!katman && !mezunMu(ben) && s.konum.sayfa !== 'kanal' && (
-        <button type="button" className="zeta-fab" data-ipucu="ZETA'ya sor" aria-label="ZETA AI Asistanı" onClick={() => s.katmanAc('zeta')}>
+        <button type="button" className={`zeta-fab ${ayar.yan === 'sag' ? 'sol' : ''}`} data-ipucu="ZETA'ya sor" aria-label="ZETA AI Asistanı" onClick={() => s.katmanAc('zeta')}>
           <img src="/zeta-logo.webp" alt="ZETA" />
         </button>
       )}

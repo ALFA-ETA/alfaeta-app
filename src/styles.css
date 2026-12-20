@@ -294,6 +294,9 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .us-alt { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Açılır profil kartı */
+.uyg.sag-yan .kanal-govde { flex-direction: row-reverse; }
+.uyg.sag-yan .uye-panel { border-left: 0; border-right: 1px solid var(--cizgi); }
+.uyg.sag-yan .profil-pop { right: auto; left: 268px; }
 .profil-pop { position: fixed; right: 262px; width: 320px; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 14px; box-shadow: 0 18px 60px rgba(0,0,0,.28); z-index: 92; overflow: visible; animation: yuksel .13s; }
 .profil-pop > img:first-child { border-radius: 13px 13px 0 0; }
 .pp-av { margin: -46px 0 0 14px; border: 5px solid var(--panel); border-radius: 50%; display: inline-flex; position: relative; }
@@ -1628,6 +1631,8 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-fab { position: fixed; right: 22px; bottom: 22px; z-index: 65; width: 46px; height: 46px; border-radius: 50%; padding: 0; border: 1.5px solid var(--cizgi); background: #141418; box-shadow: 0 8px 24px rgba(0,0,0,.22); display: grid; place-items: center; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .zeta-fab:hover { transform: translateY(-2px) scale(1.05); border-color: #E0313B; box-shadow: 0 12px 28px rgba(224,49,59,.28); }
 .zeta-fab[data-ipucu]:hover::after { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; transform: none; }
+.zeta-fab.sol { right: auto; left: 22px; }
+.zeta-fab.sol[data-ipucu]:hover::after { right: auto; left: 0; }
 .zeta-fab img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .uyg.zeta-acik .ana { margin-right: 0; }
 .uyg.sag-yan.zeta-acik .ana { margin-right: 10px; margin-left: 0; }

@@ -233,7 +233,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
       <KanalUst id={kanalId}>
         <KanalAraclari kanalId={kanalId} kanalAd={k.ad} mesajlar={mesajlar} uyeAcik={uyeAcik} uyeDegis={uyeDegis} />
       </KanalUst>
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      <div className="kanal-govde" style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div className="icerik" style={{ paddingBottom: 8 }}>
             {mesajlar.length === 0 && <div className="bos">Henüz mesaj yok. İlk mesajı sen yaz.</div>}
