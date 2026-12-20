@@ -1,4 +1,5 @@
--- 0011: İmzalı sezon taahhütnameleri (yalnızca kaptanlar tümünü görür; üye yalnızca kendi imzaladığını görür)
+-- 0011: İmzalı sezon taahhütnameleri (kaptan onaylı + geri gönderilebilir + onaylanınca kilitli)
+-- Durum akışı: bekliyor (üye imzaladı) → reddedildi (kaptan geri gönderdi, üye tekrar imzalar) → onayli (kilitli, değiştirilemez)
 
 create table if not exists taahhutnameler (
   id text primary key,
@@ -8,6 +9,10 @@ create table if not exists taahhutnameler (
   dosya_adi text not null,
   ref text not null,
   belge_hash text not null,
+  durum text not null default 'bekliyor' check (durum in ('bekliyor', 'onayli', 'reddedildi')),
+  onaylayan text,
+  onay_tarihi timestamptz,
+  red_notu text,
   imza_tarihi timestamptz not null default now(),
   veri jsonb not null default '{}'::jsonb
 );
@@ -26,9 +31,27 @@ create policy taahhutname_oku on taahhutnameler
 
 drop policy if exists taahhutname_ekle on taahhutnameler;
 create policy taahhutname_ekle on taahhutnameler
-  for insert with check (ben_uye() and benim(uye_id));
+  for insert with check (ben_uye() and benim(uye_id) and durum = 'bekliyor');
 
--- İmzalanan taahhütname değiştirilemez ve silinemez (update/delete politikası bilerek yok).
+-- Kaptan onaylamadığı sürece güncellenebilir:
+--   1) Kaptan: 'bekliyor' veya 'reddedildi' kaydını 'onayli' veya 'reddedildi' yapabilir.
+--   2) Üye: yalnızca kendi 'reddedildi' kaydını yeniden imzalayıp 'bekliyor' yapabilir.
+-- Onaylanmış ('onayli') kayıt kilitlidir; ne üye ne kaptan değiştirebilir veya silebilir.
+drop policy if exists taahhutname_guncelle on taahhutnameler;
+create policy taahhutname_guncelle on taahhutnameler
+  for update
+  using (
+    durum <> 'onayli' and (
+      ben_kaptan()
+      or (benim(uye_id) and durum = 'reddedildi')
+    )
+  )
+  with check (
+    (ben_kaptan() and durum in ('onayli', 'reddedildi'))
+    or (benim(uye_id) and durum = 'bekliyor')
+  );
+
+-- Silme politikası bilerek yok.
 
 -- Storage erişimi: taahhutnameler/<sezon>/<uye_id>/... dosyalarını yalnızca kaptanlar veya dosyanın sahibi okuyabilir.
 drop policy if exists "dosyalar okuma" on storage.objects;

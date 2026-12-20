@@ -99,9 +99,11 @@ export default function TaahhutnameImza() {
     return () => { iptal = true }
   }, [sablon?.ref])
 
+  const imzalayabilir = !mevcut || mevcut.durum === 'reddedildi'
+
   useEffect(() => {
     const cv = cvRef.current
-    if (!cv || mevcut) return
+    if (!cv || !imzalayabilir) return
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     const rect = cv.getBoundingClientRect()
     const w = Math.max(300, Math.round(rect.width || 560))
@@ -116,7 +118,7 @@ export default function TaahhutnameImza() {
       ctx.lineWidth = 2.4
       ctx.strokeStyle = '#111827'
     }
-  }, [mevcut, yukleniyor])
+  }, [imzalayabilir, yukleniyor])
 
   const koordinat = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -233,14 +235,12 @@ export default function TaahhutnameImza() {
         okul: okulBilgi,
         ogrenciNo: ogrenciNo.trim() || undefined,
         boyut: boyutYaz(pdf.boyutBayt),
+        yenidenMi: mevcut?.durum === 'reddedildi',
       })
 
       setMevcut(kayit)
-      if (!veri.kurallarOkuyan.includes(ben.id)) {
-        s.guncelle((v) => ({ ...v, kurallarOkuyan: [...v.kurallarOkuyan, ben.id] }))
-      }
-      s.kaydet('kural', `${sezonSenesiStr(sezon.id)} taahhütnamesini imzaladı`, kayit.dosya_adi)
-      s.tost('Taahhütname imzalandı ve sezon arşivine kaydedildi')
+      s.kaydet('kural', `${sezonSenesiStr(sezon.id)} taahhütnamesini kaptan onayına gönderdi`, kayit.dosya_adi)
+      s.tost('Taahhütname kaptan onayına gönderildi')
     } catch (e) {
       s.tost(`İmzalama başarısız: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -321,10 +321,10 @@ export default function TaahhutnameImza() {
                 return (
                   <div
                     key={idx}
-                    style={{ position: 'relative', background: '#fff', borderRadius: 6, overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,.22)', cursor: sonSayfa && !mevcut ? 'crosshair' : undefined }}
-                    title={sonSayfa && !mevcut ? 'İmza konumunu ince ayarlamak için tıklayabilirsin' : undefined}
+                    style={{ position: 'relative', background: '#fff', borderRadius: 6, overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,.22)', cursor: sonSayfa && imzalayabilir ? 'crosshair' : undefined }}
+                    title={sonSayfa && imzalayabilir ? 'İmza konumunu ince ayarlamak için tıklayabilirsin' : undefined}
                     onClick={(e) => {
-                      if (!sonSayfa || mevcut) return
+                      if (!sonSayfa || !imzalayabilir) return
                       const r = e.currentTarget.getBoundingClientRect()
                       const x = Math.max(0.05, Math.min(0.75, (e.clientX - r.left) / r.width))
                       const y = Math.max(0.1, Math.min(0.92, (e.clientY - r.top) / r.height))
@@ -332,7 +332,7 @@ export default function TaahhutnameImza() {
                     }}
                   >
                     <img src={src} alt={`Sayfa ${idx + 1}`} style={{ width: '100%', display: 'block' }} />
-                    {sonSayfa && !mevcut && (tamAd.trim() || imzaOnizleme) && (
+                    {sonSayfa && imzalayabilir && (tamAd.trim() || imzaOnizleme) && (
                       <>
                         {tamAd.trim() && (
                           <div style={{
@@ -370,7 +370,7 @@ export default function TaahhutnameImza() {
               })}
             </div>
           )}
-          {!sablonOkunuyor && sablonSayfalar.length > 0 && !mevcut && (
+          {!sablonOkunuyor && sablonSayfalar.length > 0 && imzalayabilir && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
               <span className="etk" style={{ fontSize: 12 }}>İmza otomatik olarak son sayfadaki ÜYE BİLGİLERİ alanına yerleştirilir (istersen son sayfada istediğin yere tıklayıp kaydırabilirsin).</span>
               <button type="button" className="etk giris-link" onClick={() => setKonum(VARSAYILAN_KONUM)}>Varsayılan konum</button>
@@ -382,19 +382,20 @@ export default function TaahhutnameImza() {
       {/* İmza durumu veya imza kutusu */}
       {yukleniyor ? (
         <div className="blok etk">Taahhütname durumu kontrol ediliyor…</div>
-      ) : mevcut ? (
+      ) : mevcut && mevcut.durum === 'onayli' ? (
         <div className="blok" style={{ borderLeft: '3px solid #2E9E5B' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Rozet c="#2E9E5B" style={{ fontSize: 13, padding: '6px 12px' }}>
-              <I n="circle-check" s={14} /> {sezonSenesiStr(sezon.id)} Taahhütnamesi İmzalandı
+              <I n="circle-check" s={14} /> {sezonSenesiStr(sezon.id)} Taahhütnamesi Onaylandı ve Kilitlendi
             </Rozet>
             <span className="etk">
-              {new Date(mevcut.imza_tarihi).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              {mevcut.onaylayan ? `Onaylayan: ${mevcut.onaylayan} · ` : ''}
+              {new Date(mevcut.onay_tarihi ?? mevcut.imza_tarihi).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
             </span>
             <span className="etk" style={{ marginLeft: 'auto' }}>Doğrulama: {mevcut.belge_hash.slice(0, 12)}</span>
           </div>
           <div className="etk" style={{ marginTop: 8, fontSize: 12.5 }}>
-            Belge: <b>{mevcut.dosya_adi}</b> · Sezon arşivinde kaptanların erişebildiği korumalı alanda saklanır.
+            Belge: <b>{mevcut.dosya_adi}</b> · Sezon arşivinde kaptanların erişebildiği korumalı alanda kilitli olarak saklanır.
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
             <button type="button" className="btn ince kucuk" disabled={indiriyor} onClick={() => void kendiPdfIndir()}>
@@ -402,8 +403,35 @@ export default function TaahhutnameImza() {
             </button>
           </div>
         </div>
+      ) : mevcut && mevcut.durum === 'bekliyor' ? (
+        <div className="blok" style={{ borderLeft: '3px solid #E0782E' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Rozet c="#E0782E" style={{ fontSize: 13, padding: '6px 12px' }}>
+              <I n="clock-send" s={14} /> Kaptan Onayı Bekliyor
+            </Rozet>
+            <span className="etk">
+              Gönderildi: {new Date(mevcut.imza_tarihi).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+          <div className="etk" style={{ marginTop: 8, fontSize: 12.5, lineHeight: 1.5 }}>
+            Belge: <b>{mevcut.dosya_adi}</b> · Kaptan kontrol edip onayladığında belge kilitlenip sezon arşivine düşecek. Yanlış imzaladıysan kaptandan geri göndermesini isteyebilirsin.
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="btn ince kucuk" disabled={indiriyor} onClick={() => void kendiPdfIndir()}>
+              <I n="download" s={13} /> {indiriyor ? 'İndiriliyor…' : 'Gönderdiğim PDF\'i gör'}
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="blok" style={{ borderLeft: '3px solid var(--ton)' }}>
+          {mevcut?.durum === 'reddedildi' && (
+            <div className="blok" style={{ marginBottom: 12, padding: '9px 12px', borderLeft: '3px solid #D93838', background: 'color-mix(in srgb, #D93838 8%, var(--panel2))' }}>
+              <div style={{ fontWeight: 600, fontSize: 13, color: '#D93838', marginBottom: 2 }}>
+                <I n="alert" s={13} /> Taahhütname yeniden imzalaman için geri gönderildi
+              </div>
+              {mevcut.red_notu && <div className="etk" style={{ fontSize: 12.5 }}>{mevcut.red_notu}</div>}
+            </div>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
             <b style={{ fontSize: 15 }}>{sezonSenesiStr(sezon.id)} Sezonu Taahhütname İmzalama</b>
           </div>
