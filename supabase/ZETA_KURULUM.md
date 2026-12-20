@@ -33,3 +33,27 @@ supabase functions deploy zeta
 ```
 
 Bundan sonra uygulamadaki sağ alt **ZETA** çekmecesi ve **Malzeme Listesi > ZETA'ya sor** kutusu otomatik olarak canlı yapay zekaya bağlanır.
+
+## 3. TEKNOFEST Otomatik Kural Takibi (İsteğe Bağlı)
+
+Resmi TEKNOFEST sayfasını (`teknofest.org/tr/yarismalar/uluslararasi-elektrikli-arac-yarislari/`) günlük tarar, yeni sezon veya revizyon yakalandığında:
+- Eski ve yeni kitapçıkları Gemini (`ZETA_API_KEY`) ile karşılaştırır,
+- **Genel Sohbet** kanalına **"YENİ KURALLAR"** kartı ve *"Geçen seneye göre neler değişti?"* karşılaştırma butonu gönderir,
+- `ZETA_GITHUB_TOKEN` tanımlıysa `ALFA-ETA/alfaeta-elektronik` reposunda taslak PR açar.
+
+```bash
+# 1. Migration'ı uygula (0010_teknofest_kurallar.sql)
+supabase db push
+
+# 2. Cron güvenlik anahtarı belirle (rastgele uzun bir metin)
+supabase secrets set TEKNOFEST_TAKIP_SECRET="RASTGELE_GIZLI_ANAHTAR"
+
+# 3. Takip fonksiyonunu yayınla
+supabase functions deploy teknofest-kural-takip --no-verify-jwt
+```
+
+Ardından GitHub'da `ALFA-ETA/alfaeta-app` → **Settings → Secrets and variables → Actions** altına iki secret ekle:
+- `SUPABASE_URL`: `https://<proje-ref>.supabase.co`
+- `TEKNOFEST_TAKIP_SECRET`: yukarıda belirlediğin aynı değer
+
+İlk çalıştırmayı **Actions → TEKNOFEST Kural Takip → Run workflow** ile yapabilirsin (ilk çalıştırma mevcut 2026 kitapçıklarını temel referans olarak kaydeder, sohbete gereksiz mesaj atmaz; sonraki her güncellemede otomatik duyuru ve karşılaştırma üretir).

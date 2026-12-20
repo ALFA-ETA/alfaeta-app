@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
   const repoAktif = mod === 'genel' && elektronikYetki && !!ghToken
 
   // Canlı takım verilerini Supabase RLS yetkisiyle (ve yetkiliyse elektronik GitHub reposuyla) paralel çek
-  const [malzemeRes, raporRes, testRes, ttrRes, dosyaRes, etkinlikRes, gorevRes, ghOzet, ekipReadme, kurallar, hatlar, dtcYaml] = await Promise.all([
+  const [malzemeRes, raporRes, testRes, ttrRes, dosyaRes, etkinlikRes, gorevRes, ghOzet, ekipReadme, kurallar, hatlar, dtcYaml, kuralGuncRes, kuralBelgeRes] = await Promise.all([
     sb.from('malzemeler').select('veri').eq('arsiv', false).limit(500),
     mod === 'genel' ? sb.from('raporlar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(40) : Promise.resolve({ data: [] }),
     mod === 'genel' ? sb.from('testler').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(35) : Promise.resolve({ data: [] }),
@@ -374,6 +374,8 @@ Deno.serve(async (req) => {
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'kurallar/2026/elektrik-kurallari.md', ghToken) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ortak/haberlesme/hatlar.yaml', ghToken) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ortak/dtc/dtc.yaml', ghToken) : Promise.resolve(null),
+    mod === 'genel' ? sb.from('teknofest_kural_guncellemeleri').select('sezon, onceki_sezon, baslik, ozet, degisiklikler, olusturma').order('olusturma', { ascending: false }).limit(2) : Promise.resolve({ data: [] }),
+    mod === 'genel' ? sb.from('teknofest_kural_belgeleri').select('sezon, baslik, url, metin_ozeti').order('bolum_no', { ascending: true }).limit(10) : Promise.resolve({ data: [] }),
   ])
 
   let repoKadro: { bolumler: string[]; ekipKaptani: boolean; tumBolumler: string[] } | null = null
@@ -450,6 +452,24 @@ Deno.serve(async (req) => {
       bolumler.push('DOSYA ARŞİVİ:\n' + dosyalar.map((d) =>
         `- ${d.ad} (${d.klasor}${d.alan ? `/${d.alan}` : ''}, ${d.tarih}, ${d.boyut})${d.ozet ? ` | İçerik: ${String(d.ozet).slice(0, 260)}` : ''}`
       ).join('\n'))
+    }
+    const kuralGuncellemeleri = (kuralGuncRes.data ?? []) as { sezon?: string; onceki_sezon?: string; baslik?: string; ozet?: string; degisiklikler?: { kategori?: string; onem?: string; baslik?: string; eski?: string; yeni?: string; etki?: string }[] }[]
+    if (kuralGuncellemeleri.length) {
+      const kMetin = kuralGuncellemeleri.map((g) => {
+        const satirlar = (g.degisiklikler ?? []).slice(0, 12).map((d) =>
+          `  - [${d.kategori}/${d.onem}] ${d.baslik}: Eski="${d.eski}" -> Yeni="${d.yeni}" (${d.etki})`
+        ).join('\n')
+        return `- ${g.baslik} (${g.onceki_sezon ? `${g.onceki_sezon}→` : ''}${g.sezon}): ${g.ozet}${satirlar ? `\n${satirlar}` : ''}`
+      }).join('\n')
+      bolumler.push(`SON TEKNOFEST KURAL DEĞİŞİKLİKLERİ:\n${kMetin}`)
+    }
+    const kuralBelgeleri = (kuralBelgeRes.data ?? []) as { sezon?: string; baslik?: string; metin_ozeti?: string }[]
+    if (kuralBelgeleri.length && /kural|teknofest|kitap|b[öo]l[üu]m|sartname|şartname|değiş|degis|limit|sigorta|gerilim|ağırlık|agirlik/i.test(soru)) {
+      const bMetin = kuralBelgeleri
+        .filter((b) => b.metin_ozeti)
+        .map((b) => `=== ${b.baslik} (${b.sezon}) ===\n${String(b.metin_ozeti).slice(0, 1600)}`)
+        .join('\n\n')
+      if (bMetin) bolumler.push(`GÜNCEL TEKNOFEST KURAL ÖZETLERİ:\n${bMetin}`)
     }
     if (ghOzet) bolumler.push(ghOzet)
     if (repoBaglam) bolumler.push(repoBaglam)

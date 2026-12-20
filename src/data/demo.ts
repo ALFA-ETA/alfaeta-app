@@ -46,7 +46,18 @@ export interface Etkinlik {
   hatirlat?: { simdi: boolean; onbes: boolean; baslarken: boolean }
 }
 export interface Duyuru { id: string; yazar: string; zaman: string; baslik: string; metin: string; hedef: BirimId; gordum: string[] }
-export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; duzenlendi?: boolean; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; hosGeldin?: string; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
+export interface KuralGuncellemeOzet {
+  id: string
+  sezon: string
+  oncekiSezon?: string
+  baslik: string
+  ozet: string
+  degisiklikSayisi: number
+  kritikSayisi: number
+  belgeSayisi?: number
+  elektronikPrUrl?: string
+}
+export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; duzenlendi?: boolean; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; hosGeldin?: string; kuralGuncelleme?: KuralGuncellemeOzet; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
 export interface Anket { soru: string; secenekler: { ad: string; oy: string[] }[] }
 export interface RolTanim { id: string; ad: string; renk: string; emoji?: string; ayri: boolean; izinler: string[]; kilitli?: boolean; oto?: { rol: Rol; birim?: BirimId }; uyeler?: string[]; /** Çalışma alanı rolü (BMS, Fren Sistemi…): üyelik kişinin alan etiketinden gelir */ alan?: BirimId }
 export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme' | 'sezon' | 'arac' | 'ttr' | 'test' | 'dosya'

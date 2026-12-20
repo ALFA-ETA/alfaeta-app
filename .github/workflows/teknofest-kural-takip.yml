@@ -1,0 +1,43 @@
+# Her gün 09:00 (Türkiye) TEKNOFEST Uluslararası Elektrikli Araç Yarışları sayfasını kontrol eder.
+# Yeni kitapçık veya revizyon varsa ZETA karşılaştırma üretir, Genel Sohbet'e duyuru atar
+# ve ALFA-ETA/alfaeta-elektronik reposunda taslak PR açar.
+#
+# Gerekli GitHub Actions secret'ları (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL            (ör. https://<proje-ref>.supabase.co)
+#   TEKNOFEST_TAKIP_SECRET  (Supabase Edge Function'daki TEKNOFEST_TAKIP_SECRET ile aynı değer)
+name: TEKNOFEST Kural Takip
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      zorla:
+        description: "Değişiklik olmasa bile tüm belgeleri yeniden tara"
+        type: boolean
+        default: false
+      duyur:
+        description: "İlk kurulumda bile Genel Sohbet'e duyuru ve karşılaştırma üret"
+        type: boolean
+        default: false
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - name: TEKNOFEST kural takibini tetikle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          TEKNOFEST_TAKIP_SECRET: ${{ secrets.TEKNOFEST_TAKIP_SECRET }}
+          ZORLA: ${{ inputs.zorla || 'false' }}
+          DUYUR: ${{ inputs.duyur || 'false' }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$TEKNOFEST_TAKIP_SECRET" ]; then
+            echo "SUPABASE_URL veya TEKNOFEST_TAKIP_SECRET tanımlı değil."
+            exit 1
+          fi
+          curl -fsS -X POST "${SUPABASE_URL%/}/functions/v1/teknofest-kural-takip" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: ${TEKNOFEST_TAKIP_SECRET}" \
+            -d "{\"zorla\": ${ZORLA}, \"duyur\": ${DUYUR}}"
+          echo ""
