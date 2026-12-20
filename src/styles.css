@@ -1634,10 +1634,11 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-ayirici { width: 14px; margin: 10px 0; flex-shrink: 0; cursor: col-resize; display: grid; place-items: center; touch-action: none; }
 .zeta-ayirici span { width: 4px; height: 48px; border-radius: 99px; background: color-mix(in srgb, var(--soluk) 32%, transparent); transition: background .15s, height .15s, width .15s; }
 .zeta-ayirici:hover span, .zeta-ayirici.surukleniyor span { height: 76px; background: color-mix(in srgb, var(--yazi) 60%, transparent); }
-.zeta-cekmece { margin: 10px 10px 10px 0; flex-shrink: 0; min-width: 310px; background: var(--panel); border-radius: 14px; box-shadow: var(--golge); border: 1px solid var(--cizgi); display: flex; flex-direction: column; overflow: hidden; animation: zeta-ac .16s cubic-bezier(.2,.8,.2,1); }
-.uyg.sag-yan .zeta-cekmece { margin: 10px 0 10px 10px; }
+.zeta-cekmece { margin: 10px 10px 10px 0; flex-shrink: 0; min-width: 310px; background: var(--panel); border-radius: 14px; box-shadow: var(--golge); border: 1px solid var(--cizgi); display: flex; flex-direction: column; overflow: hidden; animation: zeta-ac .34s cubic-bezier(.16, 1, .3, 1); }
+.uyg.sag-yan .zeta-cekmece { margin: 10px 0 10px 10px; animation-name: zeta-ac-sol; }
 .zeta-cekmece.surukleniyor { animation: none; }
-@keyframes zeta-ac { from { opacity: .6; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes zeta-ac { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes zeta-ac-sol { from { opacity: 0; transform: translateX(-56px); } to { opacity: 1; transform: translateX(0); } }
 .zeta-ust { display: flex; align-items: center; gap: 6px; padding: 12px 12px 12px 10px; min-height: 64px; border-bottom: 1px solid var(--cizgi); flex-shrink: 0; }
 .zeta-ust-btn { width: 32px; height: 32px; border-radius: 50%; }
 .zeta-ust-btn.aktif { background: var(--dolgu); color: var(--yazi); }
