@@ -216,7 +216,7 @@ export default function Giris() {
   return (
     <div className="giris-ekran">
       <div className="giris-kart">
-        <div style={{ background: '#1d2346', color: '#fff', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
+        <div className="giris-kapak" style={{ background: '#1d2346', color: '#fff', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
           <img src={s.veri.takim?.girisGorsel ?? '/giris.webp'} alt="" data-tauri-drag-region style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
           <div data-tauri-drag-region style={{ position: 'relative', padding: 26, background: 'linear-gradient(transparent, rgba(10,12,30,.85))' }}>
             <div style={{ fontSize: 26, fontWeight: 800 }}>Alfa Eta</div>

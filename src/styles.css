@@ -1979,3 +1979,13 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .zeta-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   .mesaj-alan { padding: 10px 12px; }
 }
+
+@media (max-width: 760px) {
+  .giris-ekran { padding: 0; place-items: stretch; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .giris-kart { grid-template-columns: 1fr; grid-template-rows: auto 1fr; width: 100%; min-height: 100dvh; border-radius: 0; box-shadow: none; overflow: visible; }
+  .giris-kapak { min-height: 180px; padding-top: env(safe-area-inset-top); }
+  .giris-kapak > div { padding: 18px 20px !important; }
+  .giris-form { justify-content: flex-start; padding: 24px 20px calc(28px + env(safe-area-inset-bottom)); }
+  .giris-form .alan { font-size: 16px; }
+  .giris-tema { top: 18px; right: 18px; }
+}
