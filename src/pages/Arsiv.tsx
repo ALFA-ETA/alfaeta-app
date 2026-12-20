@@ -8,6 +8,7 @@ import { yeniId } from '../hesap'
 import { dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
 import { useS } from '../store'
 import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Pencere, Secici, Sekme, Ust, useTarih } from '../ui'
+import TaahhutnameArsiv from '../TaahhutnameArsiv'
 
 const BIRIM_SIRA: BirimId[] = ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal']
 const KISA: Record<string, string> = { genel: 'Genel', elektronik: 'Elektronik', mekanik: 'Mekanik', kompozit: 'Kompozit', sosyal: 'Sosyal Medya', ttr: 'TTR ve resmi belgeler' }
@@ -30,7 +31,12 @@ export default function Arsiv() {
   const { ben, veri, t, ana, kaptan } = s
   const tr = useTarih()
   const aktif = aktifSezon(veri)
-  const [yol, setYol] = useState<Yol>({ sezon: aktif.id, birim: null, alan: null, kisi: null })
+  const [yol, setYol] = useState<Yol>(() => ({
+    sezon: aktif.id,
+    birim: s.konum.sekme === 'taahhutname' && kaptan ? 'taahhutname' : null,
+    alan: null,
+    kisi: null,
+  }))
   const [acik, setAcik] = useState<string[]>([aktif.id])
   const [ara, setAra] = useState('')
   const [gorunum, setGorunum] = useState<'izgara' | 'liste'>('izgara')
@@ -74,7 +80,7 @@ export default function Arsiv() {
   const sezonAd = (id: string) => veri.sezonlar.find((z) => z.id === id)?.ad ?? id
   const yolYazi = (d: Dosya) => { const w = yerler.get(d.id)!; return [sezonAd(w.sezon), KISA[w.birim] ?? w.birim, w.alan, w.kisi ? kisiAdi(w.kisi, d).split(' ')[0] : ''].filter(Boolean).join(' › ') }
   // Yükleme: bir birim (ya da alan/kişi) klasörü seçiliyken. Geçmiş sezonlara sadece takım kaptanı yükler.
-  const yuklenebilir = !!yol.sezon && !!yol.birim && (ana || ((yol.birim === ben!.birim || yol.birim === 'genel') && yol.sezon === aktif.id))
+  const yuklenebilir = !!yol.sezon && !!yol.birim && yol.birim !== 'taahhutname' && (ana || ((yol.birim === ben!.birim || yol.birim === 'genel') && yol.sezon === aktif.id))
   const tasiyabilir = (d: Dosya) => {
     if (!kaptan) return false
     if (ana) return true
@@ -181,7 +187,7 @@ export default function Arsiv() {
     )
   }
   const yolParca: [string, Yol][] = yol.sezon ? [[sezonAd(yol.sezon), { sezon: yol.sezon, birim: null, alan: null, kisi: null }]] : []
-  if (yol.sezon && yol.birim) yolParca.push([KISA[yol.birim] ?? yol.birim, { sezon: yol.sezon, birim: yol.birim, alan: null, kisi: null }])
+  if (yol.sezon && yol.birim) yolParca.push([yol.birim === 'taahhutname' ? 'Taahhütnameler' : (KISA[yol.birim] ?? yol.birim), { sezon: yol.sezon, birim: yol.birim, alan: null, kisi: null }])
   if (yol.alan) yolParca.push([yol.alan, { sezon: yol.sezon, birim: yol.birim, alan: yol.alan, kisi: null }])
   if (yol.kisi) yolParca.push([kisiAdi(yol.kisi), yol])
   return (
@@ -221,6 +227,9 @@ export default function Arsiv() {
                       </div>
                     )
                   })}
+                  {acik.includes(z.id) && kaptan && (
+                    <Dugum y={{ sezon: z.id, birim: 'taahhutname', alan: null, kisi: null }} ad="Taahhütnameler" ikon="lock" renk="#E0313B" derinlik={1} />
+                  )}
                 </div>
               ))}
             </div>
@@ -237,6 +246,10 @@ export default function Arsiv() {
                   {yolParca.map(([a, y]) => <span key={a} style={{ display: 'contents' }}><I n="chevron-right" s={13} c="var(--soluk)" /><button onClick={() => git(y)}>{a}</button></span>)}</>
               )}
             </div>
+            {yol.birim === 'taahhutname' && yol.sezon && kaptan ? (
+              <TaahhutnameArsiv sezonId={yol.sezon} sezonAd={sezonAd(yol.sezon)} />
+            ) : (
+              <>
             {liste.length === 0 && <div className="blok bos">{q ? 'Eşleşen dosya yok.' : yuklenebilir ? 'Bu klasör boş. Yükle düğmesiyle dosya ekleyebilirsin.' : 'Bu klasörde dosya yok.'}</div>}
             {gorunum === 'izgara' ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: 10 }}>
@@ -307,6 +320,8 @@ export default function Arsiv() {
                     )
                   })}</tbody></table>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>
