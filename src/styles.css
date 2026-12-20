@@ -1682,6 +1682,18 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-kota-bar { height: 5px; border-radius: 99px; background: var(--dolgu); overflow: hidden; }
 .zeta-kota-bar > div { height: 100%; border-radius: 99px; transition: width .25s ease; }
 .zeta-kota-alt-not { font-size: 11px; color: var(--soluk); }
+.rapor-durum-pil { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+.rapor-durum-pil.ok { background: color-mix(in srgb, #2E9E5B 14%, transparent); color: #2E9E5B; }
+.rapor-durum-pil.bekle { background: color-mix(in srgb, #E07B39 16%, transparent); color: #C96424; }
+.pist-kontrol-btn { margin-top: 10px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--cizgi); background: var(--panel2); font-size: 12px; font-weight: 600; color: var(--yazi); transition: background .12s, border-color .12s; }
+.pist-kontrol-btn:hover { background: var(--dolgu); border-color: color-mix(in srgb, var(--ton) 40%, var(--cizgi)); }
+.pist-kontrol-btn b { margin-left: 2px; font-variant-numeric: tabular-nums; color: var(--ton); }
+.pist-kontrol-liste { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+.pist-kontrol-satir { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--cizgi); background: var(--panel2); font-size: 13px; cursor: pointer; transition: background .12s; }
+.pist-kontrol-satir:hover { background: var(--dolgu); }
+.pist-kontrol-satir.tamam { opacity: .72; }
+.pist-kontrol-satir.tamam > div > div:first-child { text-decoration: line-through; }
+.pist-birim-nokta { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
 .zeta-gecmis-bas { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 6px 6px; border-bottom: 1px solid var(--cizgi); font-size: 13px; }
 .zeta-govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 16px; }
 .zeta-bos { margin: auto 0; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
