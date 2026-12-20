@@ -1649,7 +1649,8 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-ust-btn.aktif { background: var(--dolgu); color: var(--yazi); }
 .zeta-ust [data-ipucu]:hover::after { left: auto; right: 0; transform: none; }
 .zeta-ust > [data-ipucu]:first-child:hover::after { left: 0; right: auto; }
-.zeta-gecmis-katman { position: absolute; inset: 0; z-index: 10; background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.zeta-orta { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.zeta-gecmis-katman { position: absolute; inset: 0; z-index: 10; background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .zeta-gecmis-bas { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 6px 6px; border-bottom: 1px solid var(--cizgi); font-size: 13px; }
 .zeta-govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 16px; }
 .zeta-bos { margin: auto 0; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }

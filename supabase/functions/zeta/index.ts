@@ -256,22 +256,42 @@ async function githubOzeti(soru: string): Promise<string | null> {
   return temiz ? `GITHUB REPOLARI:\n${temiz}` : null
 }
 
-async function aiCagir(url: string, key: string, model: string, messages: { role: string; content: string }[]) {
-  const payload: Record<string, unknown> = { model, temperature: 0.25, max_tokens: 2500, messages }
-  if (url.includes('generativelanguage.googleapis.com') && /2\.5-flash/.test(model)) {
-    payload.reasoning_effort = 'none'
+let calisanModel: string | null = null
+
+async function aiCagir(
+  url: string,
+  key: string,
+  model: string,
+  messages: { role: string; content: string }[],
+  opts?: { dusun?: boolean; maxTokens?: number },
+) {
+  const geminiMi = url.includes('generativelanguage.googleapis.com')
+  const hizliFlashMi = geminiMi && /(2\.5|3\.\d)-flash/i.test(model)
+  const yap = async (dusunmeKapali: boolean) => {
+    const payload: Record<string, unknown> = {
+      model,
+      temperature: 0.25,
+      max_tokens: opts?.maxTokens ?? 1100,
+      messages,
+    }
+    if (dusunmeKapali) payload.reasoning_effort = 'none'
+    const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '')
+      return { ok: false as const, status: res.status, detay: errText.slice(0, 200) }
+    }
+    const data = await res.json() as { choices?: { message?: { content?: string } }[] }
+    return { ok: true as const, cevap: data.choices?.[0]?.message?.content?.trim() || 'Şu an yanıt üretemedim, tekrar dener misin?' }
   }
-  const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '')
-    return { ok: false as const, status: res.status, detay: errText.slice(0, 200) }
-  }
-  const data = await res.json() as { choices?: { message?: { content?: string } }[] }
-  return { ok: true as const, cevap: data.choices?.[0]?.message?.content?.trim() || 'Şu an yanıt üretemedim, tekrar dener misin?' }
+  const dusunmeKapat = hizliFlashMi && !opts?.dusun
+  const ilk = await yap(dusunmeKapat)
+  // Sağlayıcı reasoning_effort parametresini bu modelde 400 ile reddederse parametresiz tek seferde yeniden dene
+  if (!ilk.ok && dusunmeKapat && ilk.status === 400) return yap(false)
+  return ilk
 }
 
 Deno.serve(async (req) => {
@@ -362,27 +382,41 @@ Deno.serve(async (req) => {
   }
 
   const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim() || ''
-  const repoAktif = mod === 'genel' && elektronikYetki && !!ghToken
+  const ekVar = (body.ekler ?? []).some((e) => e?.ad && e?.icerik)
+  const sonBaglamMetin = [
+    soru,
+    ...(body.gecmis ?? []).slice(-2).map((m) => String(m.metin ?? '')),
+  ].join(' ')
+  const sadeSelam = !ekVar && mod === 'genel' && /^(selam+|merhaba+|slm|mrb|sa|s\.a\.?|selamun aleyk[üu]m|selam[ıi]n aleyk[üu]m|g[üu]nayd[ıi]n|iyi ak[şs]amlar|iyi geceler|naber|nas[ıi]ls[ıi]n|te[şs]ekk[üu]r(ler)?|sa[ğg]\s?ol|eyvallah|tamam(d[ıi]r)?|ok|olur)[\s!?.]*(\szeta)?[\s!?.]*$/i.test(soru)
+  const ozetIstegi = /(durum|özet|ozet|ne var|neler oluyor|genel durum|bu hafta|yaklaşan|yaklasan)/i.test(sonBaglamMetin)
+  const malzemeLazim = mod === 'malzeme' || /(malzeme|stok|parça|parca|eksik|dolap|raf|adet|kablo|soket|sigorta|röle|role|sensör|sensor|vida|somun|kart|pcb|mikro|stm|esp|konnektör|konnektor|tedarik|atölye|atolye|depo|envanter|var m[ıi]|kald[ıi]|nerede|kritik)/i.test(sonBaglamMetin)
+  const takvimGorevLazim = !sadeSelam && mod === 'genel' && (ozetIstegi || /(takvim|etkinlik|toplant[ıi]|g[öo]rev|duyuru|hafta|bug[üu]n|yar[ıi]n|plan|tarih|son g[üu]n)/i.test(sonBaglamMetin))
+  const teknikKayitLazim = !sadeSelam && mod === 'genel' && (ozetIstegi || /(rapor|test|ar[ıi]za|hata|sorun|ttr|ilerleme|bms|bys|aks|telemetri|motor|s[üu]r[üu]c[üu]|şasi|sasi|batarya|fren|s[üu]spansiyon|suspansiyon|kompozit|mekanik|elektronik|ara[çc])/i.test(sonBaglamMetin))
+  const dosyaLazim = !sadeSelam && mod === 'genel' && /(dosya|ar[şs]iv|pdf|belge|d[öo]k[üu]man|dokuman|[çc]izim|cad|step|[şs]ema|sema|rapor|y[üu]kle)/i.test(sonBaglamMetin)
+  const kuralLazim = !sadeSelam && mod === 'genel' && /(kural|teknofest|kitap|b[öo]l[üu]m|[şs]artname|sartname|de[ğg]i[şs]|degis|limit|sigorta|gerilim|a[ğg][ıi]rl[ıi]k|agirlik|yar[ıi][şs]|pist|teknik kontrol)/i.test(sonBaglamMetin)
+  const repoLazim = !sadeSelam && mod === 'genel' && elektronikYetki && !!ghToken && /(github|repo|durum\.md|\bpr\b|pull|hatlar|dtc|can\b|firmware|kod|yaz[ıi]l[ıi]m|stm32|bms|aks|telemetri|elektrik kural)/i.test(sonBaglamMetin)
+  const repoAktif = repoLazim
 
-  // Canlı takım verilerini Supabase RLS yetkisiyle (ve yetkiliyse elektronik GitHub reposuyla) paralel çek
+  // Yalnızca soruyla ilgili tabloları paralel çek (basit sorularda gereksiz 15 tablo ve binlerce token yüklenmesin)
+  const bos = Promise.resolve({ data: [] as Record<string, unknown>[] })
   const [malzemeRes, uyelerRes, sezonRes, duyuruRes, raporRes, testRes, ttrRes, dosyaRes, etkinlikRes, gorevRes, ghOzet, ekipReadme, kurallar, hatlar, dtcYaml, kuralGuncRes, kuralBelgeRes] = await Promise.all([
-    sb.from('malzemeler').select('veri').eq('arsiv', false).limit(500),
-    mod === 'genel' ? sb.from('uyeler').select('veri').eq('arsiv', false).limit(150) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('sezonlar').select('veri').eq('arsiv', false).limit(20) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('duyurular').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(10) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('raporlar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(40) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('testler').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(35) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('ttr').select('veri').eq('arsiv', false).limit(60) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('dosyalar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(60) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('etkinlikler').select('veri').eq('arsiv', false).limit(60) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('gorevler').select('veri').eq('arsiv', false).limit(80) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? githubOzeti(soru) : Promise.resolve(null),
+    malzemeLazim ? sb.from('malzemeler').select('veri').eq('arsiv', false).limit(500) : bos,
+    !sadeSelam && mod === 'genel' ? sb.from('uyeler').select('veri').eq('arsiv', false).limit(150) : bos,
+    !sadeSelam && mod === 'genel' ? sb.from('sezonlar').select('veri').eq('arsiv', false).limit(20) : bos,
+    takvimGorevLazim ? sb.from('duyurular').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(8) : bos,
+    teknikKayitLazim ? sb.from('raporlar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(25) : bos,
+    teknikKayitLazim ? sb.from('testler').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(25) : bos,
+    teknikKayitLazim ? sb.from('ttr').select('veri').eq('arsiv', false).limit(50) : bos,
+    dosyaLazim ? sb.from('dosyalar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(40) : bos,
+    takvimGorevLazim ? sb.from('etkinlikler').select('veri').eq('arsiv', false).limit(40) : bos,
+    takvimGorevLazim ? sb.from('gorevler').select('veri').eq('arsiv', false).limit(60) : bos,
+    !sadeSelam && mod === 'genel' ? githubOzeti(soru) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ekip/README.md', ghToken) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'kurallar/2026/elektrik-kurallari.md', ghToken) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ortak/haberlesme/hatlar.yaml', ghToken) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ortak/dtc/dtc.yaml', ghToken) : Promise.resolve(null),
-    mod === 'genel' ? sb.from('teknofest_kural_guncellemeleri').select('sezon, onceki_sezon, baslik, ozet, degisiklikler, olusturma').order('olusturma', { ascending: false }).limit(2) : Promise.resolve({ data: [] }),
-    mod === 'genel' ? sb.from('teknofest_kural_belgeleri').select('sezon, baslik, url, metin_ozeti').order('bolum_no', { ascending: true }).limit(10) : Promise.resolve({ data: [] }),
+    kuralLazim ? sb.from('teknofest_kural_guncellemeleri').select('sezon, onceki_sezon, baslik, ozet, degisiklikler, olusturma').order('olusturma', { ascending: false }).limit(2) : bos,
+    kuralLazim ? sb.from('teknofest_kural_belgeleri').select('sezon, baslik, url, metin_ozeti').order('bolum_no', { ascending: true }).limit(10) : bos,
   ])
 
   let repoKadro: { bolumler: string[]; ekipKaptani: boolean; tumBolumler: string[] } | null = null
@@ -412,16 +446,17 @@ Deno.serve(async (req) => {
   }
 
   const malzemeler = (malzemeRes.data ?? []).map((r) => r.veri as Record<string, unknown>).filter((m) => !m.arsiv)
-  const malzemeMetin = malzemeler.length
-    ? malzemeler.map((m) =>
-        `- [${m.birim}] ${m.ad}${m.kod ? ` (Kod: ${m.kod})` : ''}${m.takmaAd ? ` (Takma: "${m.takmaAd}")` : ''} | ${m.kategori} | ${m.miktar} ${m.olcu} (eşik: ${m.min})${m.yer ? ` | Yer: ${m.yer}` : ''}${m.tedarikci ? ` | Tedarikçi: ${m.tedarikci}` : ''}${m.not ? ` | Not: ${m.not}` : ''}`
-      ).join('\n')
-    : '(Malzeme listesi boş)'
-
   const bolumler: string[] = [
     `BUGÜN: ${bugun} | SORUYU SORAN: ${uye.ad ?? 'Üye'} (Birim: ${uye.birim ?? 'genel'}${body.birim ? `, Şu an baktığı birim: ${body.birim}` : ''})`,
-    `MALZEME LİSTESİ (${malzemeler.length} kalem):\n${malzemeMetin}`,
   ]
+  if (malzemeLazim) {
+    const malzemeMetin = malzemeler.length
+      ? malzemeler.map((m) =>
+          `- [${m.birim}] ${m.ad}${m.kod ? ` (Kod: ${m.kod})` : ''}${m.takmaAd ? ` (Takma: "${m.takmaAd}")` : ''} | ${m.kategori} | ${m.miktar} ${m.olcu} (eşik: ${m.min})${m.yer ? ` | Yer: ${m.yer}` : ''}${m.tedarikci ? ` | Tedarikçi: ${m.tedarikci}` : ''}${m.not ? ` | Not: ${m.not}` : ''}`
+        ).join('\n')
+      : '(Malzeme listesi boş)'
+    bolumler.push(`MALZEME LİSTESİ (${malzemeler.length} kalem):\n${malzemeMetin}`)
+  }
 
   if (mod === 'genel') {
     const tumUyeler = (uyelerRes.data ?? []).map((r) => r.veri as Record<string, unknown>)
@@ -516,8 +551,17 @@ Deno.serve(async (req) => {
   const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash-lite'
   const geminiMi = baseUrl.includes('generativelanguage.googleapis.com')
   const modelListesi = geminiMi
-    ? [...new Set([model, 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'])]
+    ? [...new Set([
+        ...(calisanModel ? [calisanModel] : []),
+        model,
+        'gemini-2.5-flash-lite',
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+      ])]
     : [model]
+  const derinAnaliz = ekVar || /(detayl[ıi]|analiz|hesapla|tasarla|kar[şs][ıi]la[şs]t[ıi]r|rapor haz[ıi]rla|\bpr\s*(a[çc]|olu[şs]tur))/i.test(soru)
+  const cagirOpts = { dusun: derinAnaliz, maxTokens: derinAnaliz ? 2400 : 1000 }
   const gecmis = (body.gecmis ?? []).slice(-6).map((m) => ({
     role: m.rol === 'assistant' ? 'assistant' : 'user',
     content: String(m.metin ?? '').slice(0, 800),
@@ -533,18 +577,19 @@ Deno.serve(async (req) => {
 
   try {
     let kullanilanModel = modelListesi[0]
-    let sonuc = await aiCagir(baseUrl, apiKey, kullanilanModel, messages)
+    let sonuc = await aiCagir(baseUrl, apiKey, kullanilanModel, messages, cagirOpts)
     // Google model 404/429/5xx verirse diğer geçerli Gemini modellerini sırayla dene
     for (let i = 1; i < modelListesi.length && !sonuc.ok && (sonuc.status === 404 || sonuc.status === 429 || sonuc.status >= 500); i++) {
       kullanilanModel = modelListesi[i]
-      sonuc = await aiCagir(baseUrl, apiKey, kullanilanModel, messages)
+      sonuc = await aiCagir(baseUrl, apiKey, kullanilanModel, messages, cagirOpts)
     }
+    if (sonuc.ok && geminiMi) calisanModel = kullanilanModel
     // Birincil sağlayıcı limit (429), bulunamadı (404) veya sunucu hatası (5xx) verirse yedek sağlayıcıya otomatik düş
     const yedekKey = Deno.env.get('ZETA_YEDEK_API_KEY')?.trim()
     if (!sonuc.ok && yedekKey && (sonuc.status === 404 || sonuc.status === 429 || sonuc.status >= 500)) {
       const yedekUrl = Deno.env.get('ZETA_YEDEK_API_URL') ?? 'https://integrate.api.nvidia.com/v1'
       kullanilanModel = Deno.env.get('ZETA_YEDEK_MODEL') ?? 'meta/llama-3.3-70b-instruct'
-      sonuc = await aiCagir(yedekUrl, yedekKey, kullanilanModel, messages)
+      sonuc = await aiCagir(yedekUrl, yedekKey, kullanilanModel, messages, cagirOpts)
     }
     if (!sonuc.ok) {
       return json({ hata: `AI sağlayıcı hatası (${sonuc.status})`, detay: sonuc.detay, kalan: kota.kalan }, 502)
