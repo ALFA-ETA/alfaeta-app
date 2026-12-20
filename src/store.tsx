@@ -3,7 +3,7 @@ import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVer
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar } from './online'
+import { canliBirak, canliDinle, farkGonder, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazKaydet } from './cihaz'
@@ -329,7 +329,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const t = setInterval(() => { if (Date.now() - son >= BOSTA_DK * 60_000) setBosta(true) }, 30_000)
     return () => { olaylar.forEach((o) => window.removeEventListener(o, hareket)); clearInterval(t) }
   }, [])
-  const [acik, setAcik] = useState<Record<string, boolean> | null>(null)   // online'da uygulaması açık olanlar: id -> boşta mı
+  const [acik, setAcik] = useState<Record<string, VarlikBilgi> | null>(null)   // online'da uygulaması açık olanlar: id -> { bosta, mobil }
   const benSecim = veri.uyeler.find((u) => u.id === oturum)?.durum
   const hazirOnline = ONLINE && baglanti === 'hazir' && !!oturum
   const ayarRef = useRef(ayar); ayarRef.current = ayar
@@ -424,6 +424,14 @@ export function Saglayici({ children }: { children: ReactNode }) {
     degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, rozetOzet: birlesik } : u)) }))
   }, [hazirOnline, oturum, veri, degistir])
   useEffect(() => { if (hazirOnline) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off') }, [hazirOnline, bosta, benSecim])
+  // Cihazlar arası geçişte (PC ↔ telefon/tablet) son odaklanılan cihazın aktif görünmesi için zaman damgasını yenile
+  useEffect(() => {
+    if (!hazirOnline) return
+    const odak = () => { if (!document.hidden) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off', true) }
+    window.addEventListener('focus', odak)
+    document.addEventListener('visibilitychange', odak)
+    return () => { window.removeEventListener('focus', odak); document.removeEventListener('visibilitychange', odak) }
+  }, [hazirOnline, bosta, benSecim])
   // Son görülme: online'da açılışta ve etkin kaldıkça 10 dakikada bir kendi kaydına yazılır (kapanınca son değer kalır)
   useEffect(() => {
     if (!hazirOnline || bosta) return
@@ -431,12 +439,16 @@ export function Saglayici({ children }: { children: ReactNode }) {
     yaz(); const t = setInterval(yaz, BOSTA_DK * 60_000)
     return () => clearInterval(t)
   }, [hazirOnline, bosta, oturum, degistir])
-  /** Ekranda görünen veri: kişinin seçtiği durum, gerçekte açık olup olmamasıyla birleşir (seçim sunucuda değişmez) */
+  /** Ekranda görünen veri: kişinin seçtiği durum, gerçekte açık olup olmamasıyla ve son etkin cihazla (mobil/masaüstü) birleşir */
   const veriG = useMemo<DemoVeri>(() => {
-    if (!oturum || (!bosta && !acik)) return veri
+    const yerMobil = mobilCihazMi()
+    if (!oturum || (!bosta && !acik && !yerMobil)) return veri
+    const benMobil = acik?.[oturum]?.mobil ?? yerMobil
     return { ...veri, uyeler: veri.uyeler.map((u) => {
-      const d = gorunenDurum(u.durum, u.id === oturum ? bosta : acik?.[u.id], u.id === oturum || !acik)
-      return d === u.durum ? u : { ...u, durum: d }
+      const info = acik?.[u.id]
+      const d = gorunenDurum(u.durum, u.id === oturum ? bosta : info?.bosta, u.id === oturum || !acik)
+      const mobil = d !== 'off' && (u.id === oturum ? benMobil : Boolean(info?.mobil))
+      return d === u.durum && Boolean(u.mobil) === mobil ? u : { ...u, durum: d, mobil }
     }) }
   }, [veri, oturum, bosta, acik])
 

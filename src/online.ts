@@ -299,26 +299,39 @@ export function canliBirak() {
 // Uygulaması açık olan herkes 'alfaeta-varlik' kanalına kendi id'siyle katılır; kapatınca kanaldan düşer ve
 // diğerleri onu çevrim dışı görür. bosta: 10 dakikadır klavye/fare hareketi yok. Görünmez (durum 'off') seçen
 // kişi kanala yazılmaz, sadece dinler. Veritabanına yazılmaz, kota dostu.
+export interface VarlikBilgi { bosta: boolean; mobil: boolean }
+export function mobilCihazMi(): boolean {
+  if (typeof navigator === 'undefined') return false
+  if ('__TAURI_INTERNALS__' in window) return false
+  return /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
 let varlik: RealtimeChannel | null = null
 let varlikDurum: { bosta: boolean; gorunur: boolean } = { bosta: false, gorunur: true }
-export function varlikBaglan(id: string, degisti: (l: Record<string, boolean>) => void, gorunur: boolean) {
+export function varlikBaglan(id: string, degisti: (l: Record<string, VarlikBilgi>) => void, gorunur: boolean) {
   varlikBirak()
   if (!sb) return
   varlikDurum = { bosta: false, gorunur }
+  const mobil = mobilCihazMi()
   const c = sb.channel('alfaeta-varlik', { config: { presence: { key: id } } })
   c.on('presence', { event: 'sync' }, () => {
-    const st = c.presenceState<{ bosta?: boolean }>()
-    const l: Record<string, boolean> = {}
-    for (const [k, metalar] of Object.entries(st)) l[k] = metalar.every((m) => m.bosta)   // birden çok cihazdan biri etkinse etkin
+    const st = c.presenceState<{ bosta?: boolean; mobil?: boolean; ts?: number }>()
+    const l: Record<string, VarlikBilgi> = {}
+    for (const [k, metalar] of Object.entries(st)) {
+      if (!metalar.length) continue
+      const aktifler = metalar.filter((m) => !m.bosta)
+      const adaylar = aktifler.length ? aktifler : metalar
+      const enSon = adaylar.reduce((a, b) => ((b.ts ?? 0) >= (a.ts ?? 0) ? b : a), adaylar[0])
+      l[k] = { bosta: aktifler.length === 0, mobil: Boolean(enSon?.mobil) }
+    }
     degisti(l)
   })
-  c.subscribe((d) => { if (d === 'SUBSCRIBED' && varlikDurum.gorunur) void c.track({ bosta: varlikDurum.bosta }) })
+  c.subscribe((d) => { if (d === 'SUBSCRIBED' && varlikDurum.gorunur) void c.track({ bosta: varlikDurum.bosta, mobil, ts: Date.now() }) })
   varlik = c
 }
-export function varlikGuncelle(bosta: boolean, gorunur: boolean) {
+export function varlikGuncelle(bosta: boolean, gorunur: boolean, zorla = false) {
   const once = varlikDurum; varlikDurum = { bosta, gorunur }
-  if (!varlik || (once.bosta === bosta && once.gorunur === gorunur)) return
+  if (!varlik || (!zorla && once.bosta === bosta && once.gorunur === gorunur)) return
   if (!gorunur) void varlik.untrack()
-  else void varlik.track({ bosta })
+  else void varlik.track({ bosta, mobil: mobilCihazMi(), ts: Date.now() })
 }
 export function varlikBirak() { if (varlik && sb) void sb.removeChannel(varlik); varlik = null }

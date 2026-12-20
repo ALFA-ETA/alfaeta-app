@@ -42,11 +42,23 @@ export function basEmoji(ad: string): [string, string] {
 export const basHarf = (ad: string) => ad.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toLocaleUpperCase('tr')
 
 export const DURUM: Record<Uye['durum'], [string, string]> = { on: ['Çevrimiçi', '#2EB65E'], idle: ['Boşta', '#E5A11B'], dnd: ['Rahatsız etmeyin', '#E5484D'], off: ['Çevrim dışı', '#8E8E93'] }
-/** Discord gibi durum simgesi: yeşil nokta, sarı ay, kırmızı eksi, gri halka */
-export function DurumIkon({ d, s = 10, kenar = 'var(--panel2)' }: { d: Uye['durum']; s?: number; kenar?: string }) {
+/** Discord gibi durum simgesi: masaüstünde nokta/ay/eksi/halka, mobil cihazda durum renginde telefon simgesi */
+export function DurumIkon({ d, s = 10, kenar = 'var(--panel2)', mobil }: { d: Uye['durum']; s?: number; kenar?: string; mobil?: boolean }) {
   const c = DURUM[d][1]
+  const halka = Math.max(2, s * 0.22)
+  if (mobil && d !== 'off') {
+    const w = Math.max(8, Math.round(s * 0.86))
+    const h = Math.max(11, Math.round(s * 1.18))
+    return (
+      <svg width={w} height={h} viewBox="0 0 10 14" style={{ display: 'block', borderRadius: Math.max(2, s * 0.22), background: kenar, boxShadow: `0 0 0 ${halka}px ${kenar}` }}>
+        <rect x="0.4" y="0.4" width="9.2" height="13.2" rx="2.1" fill={c} />
+        <rect x="2.1" y="2.3" width="5.8" height="7.4" rx="0.7" fill={kenar} />
+        <circle cx="5" cy="11.5" r="0.95" fill={kenar} />
+      </svg>
+    )
+  }
   return (
-    <svg width={s} height={s} viewBox="0 0 10 10" style={{ display: 'block', borderRadius: '50%', background: kenar, boxShadow: `0 0 0 ${Math.max(2, s * 0.22)}px ${kenar}` }}>
+    <svg width={s} height={s} viewBox="0 0 10 10" style={{ display: 'block', borderRadius: '50%', background: kenar, boxShadow: `0 0 0 ${halka}px ${kenar}` }}>
       {d === 'on' && <circle cx="5" cy="5" r="5" fill={c} />}
       {d === 'idle' && <><circle cx="5" cy="5" r="5" fill={c} /><circle cx="2.6" cy="2.9" r="3.4" fill={kenar} /></>}
       {d === 'dnd' && <><circle cx="5" cy="5" r="5" fill={c} /><rect x="2" y="4" width="6" height="2" rx="1" fill={kenar} /></>}
@@ -64,7 +76,7 @@ export function Av({ u, s = 32, durum, kenar }: { u?: Uye; s?: number; durum?: b
         {basHarf(u.ad)}
         {u.foto && <DepoImg src={u.foto} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </span>
-      {durum && <span style={{ position: 'absolute', right: -1, bottom: -1 }}><DurumIkon d={u.durum} s={Math.round(s * 0.3)} kenar={kenar} /></span>}
+      {durum && <span style={{ position: 'absolute', right: -1, bottom: -1 }}><DurumIkon d={u.durum} mobil={u.mobil} s={Math.round(s * 0.3)} kenar={kenar} /></span>}
     </span>
   )
 }
