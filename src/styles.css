@@ -1707,7 +1707,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-ek-rozet { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--panel); border: 1px solid var(--cizgi); color: var(--soluk); }
 
 /* ZETA zengin Markdown, kod blokları, tablolar ve sohbet aksiyonları */
-.zeta-md { display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+.zeta-md { display: flex; flex-direction: column; gap: 8px; white-space: normal; user-select: text; -webkit-user-select: text; }
 .zeta-p { margin: 0; line-height: 1.58; }
 .zeta-h { font-weight: 700; letter-spacing: -.015em; margin-top: 4px; line-height: 1.3; }
 .zeta-h1 { font-size: 16.5px; }
@@ -1761,7 +1761,7 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .zeta-akis { display: flex; flex-direction: column; gap: 12px; }
 .zeta-balon { display: flex; gap: 8px; align-items: flex-start; }
 .zeta-balon.user { justify-content: flex-end; }
-.zeta-balon-ic { font-size: 13.5px; line-height: 1.5; white-space: pre-line; word-break: break-word; }
+.zeta-balon-ic { font-size: 13.5px; line-height: 1.5; white-space: pre-line; word-break: break-word; user-select: text; -webkit-user-select: text; }
 .zeta-balon.user .zeta-balon-ic { max-width: 84%; padding: 8px 12px; border-radius: 13px 13px 4px 13px; background: var(--dolgu); color: var(--yazi); }
 .zeta-balon.assistant .zeta-balon-ic { flex: 1; min-width: 0; padding-top: 2px; }
 .zeta-alt { padding: 10px 14px 14px; flex-shrink: 0; }
