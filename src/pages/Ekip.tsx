@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { aktifSezon, birim, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
-import { sonGorulmeYazi, useS } from '../store'
-import { Av, DepoImg, DURUM, I, Pencere, Rozet, Ust } from '../ui'
+import { useS } from '../store'
+import { Av, DepoImg, I, Pencere, Rozet, Ust } from '../ui'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
-import { RolCubugu } from '../profil'
+import { etkinlikFiltre, RolCubugu } from '../profil'
 
 export default function Ekip() {
   const s = useS()
@@ -63,10 +63,9 @@ export default function Ekip() {
 
 export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const s = useS()
-  const { veri } = s
-  const u = veri.uyeler.find((x) => x.id === ilk.id) ?? ilk
+  const { veri, ben } = s
+  const u = etkinlikFiltre(veri.uyeler.find((x) => x.id === ilk.id) ?? ilk, ben?.id, s.ayar)
   const [fotoBuyuk, setFotoBuyuk] = useState(false)
-  const durum = DURUM[u.durum]
   useEffect(() => {
     if (!fotoBuyuk) return
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setFotoBuyuk(false) } }
@@ -79,8 +78,8 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} konum={u.bannerKonum} />
         <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
           {u.foto
-            ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} /></button>
-            : <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} /></div>}
+            ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} durum kenar="var(--panel)" /></button>
+            : <div style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={u} s={68} durum kenar="var(--panel)" /></div>}
         <h2 style={{ margin: '6px 0 2px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {u.ad}
           {u.ayrildi && <Rozet c="#E07B39">{u.ayrilisDurum && u.ayrilisDurum !== 'tam' ? KADRO_DURUM[u.ayrilisDurum] : 'Takımdan ayrıldı'}</Rozet>}
@@ -89,10 +88,6 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
         <RolCubugu u={u} stil={{ margin: '10px 0 12px' }} />
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>
-          <i style={{ width: 9, height: 9, borderRadius: 9, background: durum[1] }} />{durum[0]}{u.durum !== 'on' && <span className="etk">· {sonGorulmeYazi(u.sonGorulme)}</span>}
-          {u.uygulama && u.durum === 'on' && <span className="etk">· {u.uygulama} kullanıyor</span>}
-        </div>
         <RozetBolum v={veri} u={u} />
         {(() => {
           const arsivGecmis = veri.sezonlar
