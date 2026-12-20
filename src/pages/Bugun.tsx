@@ -284,10 +284,12 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     if (alanGerekli) return s.tost('Eklenen dosyaların doğru klasöre gitmesi için alt sistem seç')
     const id = yeniId('r')
     const kayitTarih = tarih || b
+    const simdiN = new Date()
+    const kayitSaat = `${String(simdiN.getHours()).padStart(2, '0')}:${String(simdiN.getMinutes()).padStart(2, '0')}`
     s.guncelle((v) => ({
       ...v,
       raporlar: [{ id, uye: ben!.id, tarih: kayitTarih, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, yukleyenAd: ben!.ad, tarih: kayitTarih, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, yukleyenAd: ben!.ad, tarih: kayitTarih, saat: kayitSaat, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)

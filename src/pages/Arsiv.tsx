@@ -123,7 +123,9 @@ export default function Arsiv() {
           try { ozet = (await x.text()).replace(/\s+/g, ' ').trim().slice(0, 1200) || undefined } catch { /* okunamadı */ }
         }
         const kisiId = kaptan && y.kisi ? y.kisi : ben!.id
-        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: kisiId, yukleyenAd: kisiAdi(kisiId), tarih: bugunStr(), sezon: y.sezon!, alan: y.alan ?? undefined, ...(ozet ? { ozet } : {}) })
+        const simdiN = new Date()
+        const simdiSaat = `${String(simdiN.getHours()).padStart(2, '0')}:${String(simdiN.getMinutes()).padStart(2, '0')}`
+        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: kisiId, yukleyenAd: kisiAdi(kisiId), tarih: bugunStr(), saat: simdiSaat, sezon: y.sezon!, alan: y.alan ?? undefined, ...(ozet ? { ozet } : {}) })
       } catch (e) { s.tost(`${x.name}: ${e instanceof Error ? e.message : String(e)}`) }
       setYukleniyor(dosyalar.length - i - 1)
     }
@@ -284,7 +286,7 @@ export default function Arsiv() {
                         )}
                       </div>
                       <b style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
-                      <div className="etk" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Av u={s.uye(d.yukleyen)} s={16} />{kisiAdi(d.yukleyen, d).split(' ')[0]} · {tr.kisa(d.tarih)}<span style={{ marginLeft: 'auto' }}>{d.boyut}</span></div>
+                      <div className="etk" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Av u={s.uye(d.yukleyen)} s={16} />{kisiAdi(d.yukleyen, d).split(' ')[0]} · {tr.kisa(d.tarih)}{d.saat ? ` ${d.saat}` : ''}<span style={{ marginLeft: 'auto' }}>{d.boyut}</span></div>
                       {(q || !yol.birim || !yol.alan) && <div className="etk" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><I n="folder" s={11} /> {yolYazi(d)}</div>}
                       {d.rapor && <div className="etk" style={{ color: '#8E6BD6' }}><I n="file-text" s={11} /> Rapordan</div>}
                     </div>
@@ -309,7 +311,7 @@ export default function Arsiv() {
                         <td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b>{d.etiket && <span className={`dosya-etiket-satir ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}</span></td>
                         <td className="etk">{yolYazi(d)}</td>
                         <td>{kisiAdi(d.yukleyen, d)}</td>
-                        <td className="etk">{tr.kisa(d.tarih)}</td>
+                        <td className="etk">{tr.kisa(d.tarih)}{d.saat ? ` ${d.saat}` : ''}</td>
                         <td className="etk">{d.boyut}</td>
                         {kaptan && (
                           <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
@@ -466,7 +468,7 @@ function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir
         <div style={{ minWidth: 0, flex: 1 }}>
           <b style={{ display: 'block', fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
           <div className="etk" style={{ fontSize: 12 }}>
-            {s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)} · {d.boyut}
+            {d.yukleyenAd ?? s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)}{d.saat ? ` ${d.saat}` : ''} · {d.boyut}
           </div>
         </div>
         {d.tur !== 'pdf' && (

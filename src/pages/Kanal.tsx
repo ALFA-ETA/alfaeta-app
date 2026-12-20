@@ -253,7 +253,9 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     if (ek?.ref) {
       const g = kanalGorenleri(k); const kb = g?.length === 1 && g[0] !== 'kaptanlar' ? g[0] : 'genel'
       const e = ek
-      s.guncelle((v) => ({ ...v, dosyalar: [{ id: yeniId('f'), ad: e.ad, klasor: kb, tur: e.tur, boyut: e.boyut, ref: e.ref, yukleyen: ben!.id, tarih: bugunStr(), sezon: aktifSezon(v).id }, ...v.dosyalar] }))
+      const simdiN = new Date()
+      const simdiSaat = `${String(simdiN.getHours()).padStart(2, '0')}:${String(simdiN.getMinutes()).padStart(2, '0')}`
+      s.guncelle((v) => ({ ...v, dosyalar: [{ id: yeniId('f'), ad: e.ad, klasor: kb, tur: e.tur, boyut: e.boyut, ref: e.ref, yukleyen: ben!.id, yukleyenAd: ben!.ad, tarih: bugunStr(), saat: simdiSaat, sezon: aktifSezon(v).id }, ...v.dosyalar] }))
     }
     setMetin(''); setEk(undefined); setYanit(null)
 
