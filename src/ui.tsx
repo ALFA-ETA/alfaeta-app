@@ -432,11 +432,24 @@ export function useDepoUrl(ref?: string | null, deneme = 0): string | null {
 export function DepoImg({ src, onError, onLoad, style, ...p }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src?: string | null }) {
   const [deneme, setDeneme] = useState(0)
   const [yuklendi, setYuklendi] = useState(false)
+  const imgRef = useRef<HTMLImageElement>(null)
+  const oncekiSrc = useRef(src)
   const u = useDepoUrl(src, deneme)
-  useEffect(() => { setDeneme(0); setYuklendi(false) }, [src])
+  useEffect(() => {
+    if (oncekiSrc.current !== src) {
+      oncekiSrc.current = src
+      setDeneme(0)
+      setYuklendi(false)
+    }
+  }, [src])
+  useEffect(() => {
+    const el = imgRef.current
+    if (u && el && el.complete && el.naturalWidth > 0) setYuklendi(true)
+  }, [u])
   if (!u) return null
   return (
     <img
+      ref={imgRef}
       src={u}
       {...p}
       style={{ ...style, opacity: yuklendi ? (style?.opacity ?? 1) : 0, transition: 'opacity .15s ease' }}

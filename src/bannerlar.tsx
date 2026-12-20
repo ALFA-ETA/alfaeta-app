@@ -43,7 +43,11 @@ export function Banner({ tur, yukseklik = 150, ozel, konum }: { tur: BannerTur; 
         </div>
       )
     }
-    return <DepoImg src={ozel} alt="" draggable={false} style={style} />
+    return (
+      <div style={{ width: '100%', height: yukseklik, overflow: 'hidden', background: '#111', position: 'relative' }}>
+        <DepoImg src={ozel} alt="" draggable={false} style={{ ...style, height: '100%' }} />
+      </div>
+    )
   }
   return (
     <img
