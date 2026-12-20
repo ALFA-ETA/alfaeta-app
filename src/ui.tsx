@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
-import { depoOnbellek, depoRef, dosyaUrl } from './depo'
+import { depoOnbellek, depoRef, depoSifirla, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
 import { birim, ETKINLIK_RENK, sezonYili, TOPLANTI_RENK, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
@@ -60,7 +60,10 @@ export function Av({ u, s = 32, durum, kenar }: { u?: Uye; s?: number; durum?: b
   const c = u.rol === 'ana' ? '#E0313B' : birim(u.birim).renk
   return (
     <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0, opacity: u.donduruldu ? 0.5 : 1 }}>
-      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36 }}>{u.foto ? <DepoImg src={u.foto} alt="" /> : basHarf(u.ad)}</span>
+      <span className="av" style={{ ['--c' as string]: c, width: s, height: s, fontSize: s * 0.36, position: 'relative' }}>
+        {basHarf(u.ad)}
+        {u.foto && <DepoImg src={u.foto} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      </span>
       {durum && <span style={{ position: 'absolute', right: -1, bottom: -1 }}><DurumIkon d={u.durum} s={Math.round(s * 0.3)} kenar={kenar} /></span>}
     </span>
   )
@@ -400,19 +403,40 @@ export function SaatSecici({ deger, degis, genislik = 120 }: { deger: string; de
 
 // ---------- Depodaki resimler ----------
 /** "sb:" / "idb:" referansını gösterilebilir adrese çevirir; data:, http ve /yol olduğu gibi döner */
-export function useDepoUrl(ref?: string | null): string | null {
-  const [st, setSt] = useState<{ r?: string | null; url: string | null }>({ r: undefined, url: null })
+export function useDepoUrl(ref?: string | null, deneme = 0): string | null {
+  const [st, setSt] = useState<{ r?: string | null; d: number; url: string | null }>({ r: undefined, d: 0, url: null })
   useEffect(() => {
     if (!depoRef(ref)) return
+    const hazir = deneme === 0 ? depoOnbellek(ref!) : null
+    if (hazir) { setSt({ r: ref, d: deneme, url: hazir }); return }
     let canli = true
-    void dosyaUrl(ref!).then((url) => { if (canli) setSt({ r: ref, url }) })
+    void dosyaUrl(ref!).then((url) => { if (canli) setSt({ r: ref, d: deneme, url }) })
     return () => { canli = false }
-  }, [ref])
+  }, [ref, deneme])
   if (!depoRef(ref)) return ref ?? null
-  return st.r === ref ? st.url : depoOnbellek(ref!)
+  return st.r === ref && st.d === deneme ? st.url : (deneme === 0 ? depoOnbellek(ref!) : null)
 }
-/** img gibi, ama src depo referansı da olabilir */
-export function DepoImg({ src, ...p }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src?: string | null }) {
-  const u = useDepoUrl(src)
-  return u ? <img src={u} {...p} /> : <img {...p} alt={p.alt ?? ''} style={{ ...p.style, visibility: 'hidden' }} />
+/** img gibi, ama src depo referansı da olabilir; imzalı adres düşerse bir kez otomatik yeniler */
+export function DepoImg({ src, onError, onLoad, style, ...p }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src?: string | null }) {
+  const [deneme, setDeneme] = useState(0)
+  const [yuklendi, setYuklendi] = useState(false)
+  const u = useDepoUrl(src, deneme)
+  useEffect(() => { setDeneme(0); setYuklendi(false) }, [src])
+  if (!u) return null
+  return (
+    <img
+      src={u}
+      {...p}
+      style={{ ...style, opacity: yuklendi ? (style?.opacity ?? 1) : 0, transition: 'opacity .15s ease' }}
+      onLoad={(e) => { setYuklendi(true); onLoad?.(e) }}
+      onError={(e) => {
+        if (src && depoRef(src) && deneme === 0) {
+          depoSifirla(src)
+          setYuklendi(false)
+          setDeneme(1)
+        }
+        onError?.(e)
+      }}
+    />
+  )
 }

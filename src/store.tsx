@@ -7,6 +7,7 @@ import { canliBirak, canliDinle, farkGonder, ONLINE, onlineBaglan, sb, satirIsle
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazKaydet } from './cihaz'
+import { depoOnHazirla } from './depo'
 import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
@@ -328,6 +329,11 @@ export function Saglayici({ children }: { children: ReactNode }) {
     varlikBaglan(oturum!, setAcik, veriRef.current.uyeler.find((u) => u.id === oturum)?.durum !== 'off')
     return () => varlikBirak()
   }, [hazirOnline, oturum])
+  useEffect(() => {
+    if (!hazirOnline) return
+    const refs = veri.uyeler.flatMap((u) => [u.foto, u.banner])
+    if (refs.length) void depoOnHazirla(refs)
+  }, [hazirOnline, veri.uyeler])
   useEffect(() => { if (hazirOnline) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off') }, [hazirOnline, bosta, benSecim])
   // Son görülme: online'da açılışta ve etkin kaldıkça 10 dakikada bir kendi kaydına yazılır (kapanınca son değer kalır)
   useEffect(() => {
