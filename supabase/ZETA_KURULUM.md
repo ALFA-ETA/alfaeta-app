@@ -6,7 +6,7 @@ ZETA'nın API anahtarı asla uygulamanın içine konmaz; yalnızca Supabase Edge
 
 - **Google Gemini (önerilen — en iyi Türkçe + uzun bağlam):** `aistudio.google.com` → *Get API key*
   - `ZETA_API_URL`: `https://generativelanguage.googleapis.com/v1beta/openai` *(varsayılan)*
-  - `ZETA_MODEL`: `gemini-2.5-flash` *(varsayılan)*
+  - `ZETA_MODEL`: `gemini-3.5-flash-lite` *(varsayılan)*
 - **NVIDIA NIM (kredi kartısız, ~40 istek/dk):** `build.nvidia.com` → *Get API Key*
   - `ZETA_API_URL`: `https://integrate.api.nvidia.com/v1`
   - `ZETA_MODEL`: `meta/llama-3.3-70b-instruct`

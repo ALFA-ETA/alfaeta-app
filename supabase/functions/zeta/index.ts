@@ -479,7 +479,7 @@ Deno.serve(async (req) => {
     .filter((e) => e?.ad && e?.icerik)
     .map((e) => `=== EKLENEN DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 10000)}`)
   const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
-  const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash'
+  const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-3.5-flash-lite'
   const gecmis = (body.gecmis ?? []).slice(-6).map((m) => ({
     role: m.rol === 'assistant' ? 'assistant' : 'user',
     content: String(m.metin ?? '').slice(0, 800),
