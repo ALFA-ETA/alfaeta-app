@@ -4,7 +4,7 @@ import { botCevap } from './botEnvanter'
 import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri } from './data/demo'
 import { ONLINE, sb } from './online'
 
-export type ZetaMod = 'genel' | 'malzeme' | 'proje'
+export type ZetaMod = 'genel' | 'malzeme'
 export interface ZetaEk { ad: string; icerik: string; etiket?: string }
 export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string }
 export interface ZetaPrSonuc { url: string; no: number; dal: string }
@@ -107,13 +107,6 @@ export async function zetaSor(
       }
     } catch {
       // Edge Function henüz yayınlanmadıysa yerel aramaya düş
-    }
-  }
-
-  if (mod === 'proje') {
-    return {
-      cevap: 'Proje (GitHub) modu için Supabase üzerinde ZETA_API_KEY ve ZETA_GITHUB_TOKEN (ALFA-ETA/alfaeta-elektronik) tanımlı olmalıdır.',
-      kaynak: 'yerel',
     }
   }
 

@@ -267,9 +267,6 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         <b style={{ fontSize: 13.5 }}>ZETA</b>
         <span className="bot-rozet" style={{ marginLeft: 0 }}>AI</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="zeta-proje-hap" onClick={() => s.katmanAc('zeta-proje')}>
-          Proje <I n="arrow-up-right" s={12} />
-        </button>
         <button type="button" className="ikon-btn zeta-ust-btn" data-ipucu="Yeni sohbet" aria-label="Yeni sohbet" onClick={yeniSohbet}>
           <I n="square-pen" s={16} />
         </button>

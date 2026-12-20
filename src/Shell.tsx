@@ -9,7 +9,6 @@ import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
 import ZetaAsistan from './ZetaAsistan'
-import ZetaProje from './ZetaProje'
 import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
 import Gorevler from './pages/Gorevler'
@@ -55,7 +54,6 @@ export default function Shell() {
       const ks = ayar.kisayollar
       if (kisayolEslesir(e, kisayolAl(ks, 'ayarlar'))) { e.preventDefault(); katmanAc('ayarlar'); return }
       if (kisayolEslesir(e, kisayolAl(ks, 'ara')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc('ara'); return }
-      if (kisayolEslesir(e, kisayolAl(ks, 'zetaProje')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta-proje' ? null : 'zeta-proje'); return }
       if (kisayolEslesir(e, kisayolAl(ks, 'zeta')) && ben && !mezunMu(ben)) { e.preventDefault(); katmanAc(katman === 'zeta' ? null : 'zeta'); return }
       if (kisayolEslesir(e, kisayolAl(ks, 'yan'))) { e.preventDefault(); yanRef.current(); return }
     }
@@ -95,7 +93,6 @@ export default function Shell() {
       {katman === 'takim' && <TakimKarti />}
       {katman?.startsWith('sezon-ayar') && <SezonAyar />}
       {katman === 'ara' && <AraPenceresi />}
-      {katman === 'zeta-proje' && <ZetaProje kapat={() => s.katmanAc(null)} />}
       {!katman && !mezunMu(ben) && s.konum.sayfa !== 'kanal' && (
         <button type="button" className="zeta-fab" data-ipucu="ZETA'ya sor" aria-label="ZETA AI Asistanı" onClick={() => s.katmanAc('zeta')}>
           <img src="/zeta-logo.webp" alt="ZETA" />
