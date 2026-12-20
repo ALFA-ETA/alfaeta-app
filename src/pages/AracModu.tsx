@@ -48,7 +48,16 @@ function useTelemetri(ariza: boolean) {
 export default function AracModu() {
   const s = useS()
   const k = aktifSezon(s.veri).aracModu
-  return k?.durum === 'hazir' ? <Kokpit k={k} /> : <Atolye k={k} />
+  useEffect(() => {
+    const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }
+    void ori?.lock?.('landscape').catch(() => { /* iOS/masaüstü desteklemez, CSS yatay döndürme devreye girer */ })
+    return () => { try { ori?.unlock?.() } catch { /* */ } }
+  }, [])
+  return (
+    <div className="am-yatay-sar">
+      {k?.durum === 'hazir' ? <Kokpit k={k} /> : <Atolye k={k} />}
+    </div>
+  )
 }
 
 /** Araç hazır değilken: garaj kepengi açılır, atölye ortamı. Birimlerin parça ilerlemesi görünür; kaptan Araç ayarları'na gider. */
