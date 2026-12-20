@@ -236,6 +236,21 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             {mesajlar.length === 0 && <div className="bos">Henüz mesaj yok. İlk mesajı sen yaz.</div>}
             {mesajlar.map((m, index) => {
               const g = m.zaman.slice(0, 10); const ayr = g !== sonGun; sonGun = g
+              const [gy, gm, gd] = g.split('-').map(Number)
+              const gunEtiket = Number.isFinite(gy) && Number.isFinite(gm) && Number.isFinite(gd) ? `${gd} ${tr.ay(gm - 1)} ${gy}` : g
+              const goreli = tr.goreli(g)
+              const saat = m.zaman.slice(11, 16)
+              const mesajZaman = goreli === 'bugün'
+                ? `Bugün ${saat}`
+                : goreli === 'dün'
+                  ? `Dün ${saat}`
+                  : goreli === 'today'
+                    ? `Today ${saat}`
+                    : goreli === 'yesterday'
+                      ? `Yesterday ${saat}`
+                      : Number.isFinite(gd) && Number.isFinite(gm) && Number.isFinite(gy)
+                        ? `${gd}.${gm}.${gy} ${saat}`
+                        : saat
               const onceki = mesajlar[index - 1]
               const oncekiMs = onceki ? Date.parse(onceki.zaman) : NaN
               const simdikiMs = Date.parse(m.zaman)
@@ -247,13 +262,13 @@ function Sohbet({ kanalId }: { kanalId: string }) {
               const birlesik = !!onceki && !ayr && (botMu ? oncekiBot : !oncekiBot && onceki.yazar === m.yazar) && !m.hosGeldin && !onceki.hosGeldin && !bekliyor && !oncekiBekliyor && Number.isFinite(oncekiMs) && Number.isFinite(simdikiMs) && simdikiMs >= oncekiMs && simdikiMs - oncekiMs <= 7 * 60_000
               return (
                 <div key={m.id}>
-                  {ayr && <div className="ayrac"><i />{tr.goreli(g) === 'bugün' || tr.goreli(g) === 'dün' ? tr.goreli(g) : tr.uzun(g)}<i /></div>}
+                  {ayr && <div className="ayrac"><i />{gunEtiket}<i /></div>}
                   <div id={`m-${m.id}`} className={`mesaj ${birlesik ? 'mesaj-devam' : ''} ${beniEtiketliyor(m.metin, ben!) ? 'sana' : ''} ${bekliyor ? 'zamanli' : ''} ${menu?.m.id === m.id || secici?.id === m.id ? 'aktif' : ''}`} onContextMenu={(e) => { if (bekliyor) return; e.preventDefault(); setMenu({ m, x: e.clientX, y: e.clientY }) }}>
-                    {birlesik ? <div className="mesaj-devam-bos"><span>{m.zaman.slice(11, 16)}</span></div> : botMu ? <button type="button" onClick={() => setZetaAcik(true)} aria-label="ZETA profilini aç"><BotAv /></button> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
+                    {birlesik ? <div className="mesaj-devam-bos"><span title={`${gunEtiket} ${saat}`}>{saat}</span></div> : botMu ? <button type="button" onClick={() => setZetaAcik(true)} aria-label="ZETA profilini aç"><BotAv /></button> : <button onClick={() => u && setKart(u)}><Av u={u} s={36} /></button>}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       {!birlesik && (botMu
-                        ? <div><button type="button" className="mesaj-yazar" style={{ color: '#E0313B' }} onClick={() => setZetaAcik(true)}>ZETA</button><span className="bot-rozet">AI</span><span className="etk">{m.zaman.slice(11, 16)}</span></div>
-                        : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk">{m.zaman.slice(11, 16)}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
+                        ? <div><button type="button" className="mesaj-yazar" style={{ color: '#E0313B' }} onClick={() => setZetaAcik(true)}>ZETA</button><span className="bot-rozet">AI</span><span className="etk" title={`${gunEtiket} ${saat}`}>{mesajZaman}</span></div>
+                        : <div><button className="mesaj-yazar" style={{ color: u ? yazarRenk(u) : undefined }} onClick={() => u && setKart(u)}>{u?.ad}</button><span className="etk" title={`${gunEtiket} ${saat}`}>{mesajZaman}</span>{m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}</div>)}
                       {birlesik && m.sabit && <span className="mesaj-sabit" data-ipucu="Sabitlenmiş mesaj"><I n="pin" s={11} /></span>}
                       {bekliyor && <div className="zaman-serit"><I n="clock-send" s={13} /> {tr.goreli(m.zamanli!.slice(0, 10))} {m.zamanli!.slice(11, 16)}'da gönderilecek · sadece sen görüyorsun<button onClick={() => hemenGonder(m)}>Şimdi gönder</button><button onClick={() => iptalEt(m)}>İptal et</button></div>}
                       {duzenleId === m.id ? (
