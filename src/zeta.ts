@@ -101,9 +101,14 @@ export async function zetaSor(
         const d = data as { cevap: string; kalan?: number; limit?: number; prOneri?: ZetaPrOneri }
         return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, prOneri: d.prOneri }
       }
-      if (data && typeof data === 'object' && 'hata' in data && !('yapilandirilmadi' in data)) {
-        const d = data as { hata: string; kalan?: number }
-        return { cevap: d.hata, kaynak: 'ai', kalan: d.kalan, hata: d.hata }
+      let errData: Record<string, unknown> | null = (data && typeof data === 'object') ? data as Record<string, unknown> : null
+      if (!errData && error && 'context' in error && error.context instanceof Response) {
+        try { errData = await error.context.clone().json() as Record<string, unknown> } catch { /* JSON değil */ }
+      }
+      if (errData && 'hata' in errData && !('yapilandirilmadi' in errData)) {
+        const hata = String(errData.hata)
+        const kalan = typeof errData.kalan === 'number' ? errData.kalan : undefined
+        return { cevap: hata, kaynak: 'ai', kalan, hata }
       }
     } catch {
       // Edge Function henüz yayınlanmadıysa yerel aramaya düş
