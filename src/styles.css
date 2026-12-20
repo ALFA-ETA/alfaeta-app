@@ -45,7 +45,7 @@
 :root[data-win='evet'] h1, :root[data-win='evet'] h2, :root[data-win='evet'] h3 { font-weight: 620; }
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
+html, body, #root { height: 100%; height: 100dvh; margin: 0; }
 body {
   font: 14px/1.45 -apple-system, 'SF Pro Text', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--yazi);
@@ -1904,4 +1904,78 @@ button.pit-satir, button.pit-ad { text-align: left; }
 @media (prefers-reduced-motion: reduce) {
   .rk-ort, .rk-kart, .rk-rozet { animation: rk-sol .2s ease-out; }
   .rk-rozet::after, .rk-halka, .rk-parca { display: none; }
+}
+
+/* Mobil ve tablet uyumlu Notion tarzı sol çekmece + PWA güvenli alanlar */
+.mobil-menu-btn { display: none; width: 32px; height: 32px; margin-left: -4px; flex-shrink: 0; }
+.mobil-ortu { display: none; }
+
+@media (max-width: 900px) {
+  .mobil-menu-btn { display: grid; }
+  .mobil-ortu { display: block; position: fixed; inset: 0; z-index: 115; background: rgba(0,0,0,.38); backdrop-filter: blur(2px); }
+  .yan-gizle-btn, .yan-ac-btn, .yan-kenar { display: none !important; }
+  .uyg { flex-direction: row !important; }
+  .yan {
+    position: fixed !important;
+    top: 0; bottom: 0; left: 0;
+    width: min(290px, 84vw) !important;
+    z-index: 120;
+    background: var(--zemin);
+    border-right: 1px solid var(--cizgi);
+    box-shadow: 0 12px 44px rgba(0,0,0,.28);
+    padding: calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    transform: translateX(-105%);
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  }
+  .uyg.mobil-menu-acik .yan { transform: translateX(0); }
+  .ana {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ust { padding: 10px 14px; gap: 8px; flex-wrap: wrap; min-height: 52px; }
+  .ust h1 { font-size: 16px; }
+  .icerik { padding: 14px; }
+  .uye-panel { display: none; }
+  .zeta-ayirici { display: none !important; }
+  .zeta-cekmece {
+    position: fixed !important;
+    top: 0; right: 0; bottom: 0; left: auto;
+    width: min(440px, 92vw) !important;
+    z-index: 130;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: -8px 0 36px rgba(0,0,0,.24);
+  }
+  .izgara { grid-template-columns: 1fr !important; }
+  .galeri { grid-template-columns: repeat(3, 1fr); }
+  .pencere { max-width: calc(100vw - 20px) !important; max-height: calc(100dvh - 24px) !important; }
+  .tablo { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .pit-sayilar { grid-template-columns: repeat(2, 1fr); }
+  .pit-cekmece { width: min(380px, calc(100vw - 20px)); }
+}
+
+@media (max-width: 640px) {
+  .zeta-cekmece { left: 0 !important; width: 100% !important; }
+  .galeri { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .yan-yana { grid-template-columns: 1fr !important; flex-direction: column; }
+  .pencere:has(.ayar-sol) { flex-direction: column !important; height: min(88dvh, 680px) !important; }
+  .ayar-sol {
+    width: 100% !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--cizgi);
+    padding: 10px 44px 10px 10px !important;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .ayar-sol > .etk { display: none; }
+  .ayar-sol .oge { width: auto; flex-shrink: 0; padding: 6px 10px; font-size: 13px; }
+  .ayar-sag { padding: 16px !important; }
+  .zeta-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .mesaj-alan { padding: 10px 12px; }
 }

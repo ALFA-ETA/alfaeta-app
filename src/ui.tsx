@@ -108,7 +108,14 @@ export function Sekme<T extends string>({ secenek, deger, degis }: { secenek: [T
 }
 
 export function Ust({ baslik, alt, children, ikon }: { baslik: string; alt?: ReactNode; children?: ReactNode; ikon?: ReactNode }) {
-  return <div className="ust" data-tauri-drag-region>{ikon}<h1>{baslik}</h1>{alt && <span className="s" style={{ whiteSpace: 'nowrap' }}>{alt}</span>}{children}</div>
+  return (
+    <div className="ust" data-tauri-drag-region>
+      <button type="button" className="ikon-btn mobil-menu-btn" aria-label="Menüyü aç" onClick={() => window.dispatchEvent(new CustomEvent('alfaeta-mobil-menu'))}>
+        <I n="menu" s={18} />
+      </button>
+      {ikon}<h1>{baslik}</h1>{alt && <span className="s" style={{ whiteSpace: 'nowrap' }}>{alt}</span>}{children}
+    </div>
+  )
 }
 
 export const DOSYA_IKON: Record<Ek['tur'], [string, string]> = { pdf: ['file-text', '#D93838'], gorsel: ['image', '#3E7BE0'], tablo: ['sheet', '#2E9E5B'], cad: ['box', '#E0782E'], belge: ['file', '#6B7280'] }

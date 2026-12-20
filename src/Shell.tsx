@@ -61,12 +61,20 @@ export default function Shell() {
   }, [katman, katmanAc, ben, ayar.kisayollar]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gizlenebilir kenar çubuğu: ⌘S ya da düğme; gizliyken ekranın kenarına gelince kayarak açılır
   const [kayan, setKayan] = useState(false)
+  const [mobilMenu, setMobilMenu] = useState(false)
   const kayanZaman = useRef(0)
   const yanDegis = () => { s.ayarla({ yanGizli: !s.ayar.yanGizli }); setKayan(false) }
   const yanRef = useRef(yanDegis); yanRef.current = yanDegis
   const kaydirAc = () => { clearTimeout(kayanZaman.current); setKayan(true) }
   const [acilis, setAcilis] = useState(!acilisGosterildi)
   const kaydirKapat = () => { clearTimeout(kayanZaman.current); kayanZaman.current = window.setTimeout(() => setKayan(false), 350) }
+
+  useEffect(() => {
+    const f = () => setMobilMenu((v) => !v)
+    window.addEventListener('alfaeta-mobil-menu', f)
+    return () => window.removeEventListener('alfaeta-mobil-menu', f)
+  }, [])
+  useEffect(() => { setMobilMenu(false) }, [s.konum.sayfa, s.konum.kanal, katman])
 
   // Veri yüklenirken pencere olduğu gibi kalır; boyut sadece açılış/giriş ile uygulama arasında değişir
   const pencere = acilis || (s.baglanti !== 'yukleniyor' && (!ben || s.baglanti === 'giris')) ? 'kucuk' : s.baglanti === 'yukleniyor' ? null : 'buyuk'
@@ -82,7 +90,8 @@ export default function Shell() {
   return (
     <>
       <Surukle />
-      <div className={`uyg ${ayar.yan === 'sag' ? 'sag-yan' : ''} ${ayar.yanGizli ? 'yan-gizli' : ''} ${ayar.yanGizli && kayan ? 'yan-kayan' : ''} ${katman === 'zeta' ? 'zeta-acik' : ''}`} style={{ zoom }}>
+      <div className={`uyg ${ayar.yan === 'sag' ? 'sag-yan' : ''} ${ayar.yanGizli ? 'yan-gizli' : ''} ${ayar.yanGizli && kayan ? 'yan-kayan' : ''} ${katman === 'zeta' ? 'zeta-acik' : ''} ${mobilMenu ? 'mobil-menu-acik' : ''}`} style={{ zoom }}>
+        {mobilMenu && <div className="mobil-ortu" onClick={() => setMobilMenu(false)} />}
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
         {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={kisayolYazi(kisayolAl(ayar.kisayollar, 'yan')) ? `Kenar çubuğunu göster (${kisayolYazi(kisayolAl(ayar.kisayollar, 'yan'))})` : 'Kenar çubuğunu göster'}><I n="panel-left-open" s={17} /></button>}
         <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} />
