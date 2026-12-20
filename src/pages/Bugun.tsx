@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_PIST_KONTROL, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type PistKontrolOge } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -354,11 +354,9 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
 
 function PitDuvari() {
   const s = useS()
-  const { veri, ben, ana, kaptan, katmanAc } = s
+  const { veri, ana, katmanAc } = s
   const [yarisAcik, setYarisAcik] = useState(false)
   const [yarisTarih, setYarisTarih] = useState('')
-  const [kontrolAcik, setKontrolAcik] = useState(false)
-  const [yeniMadde, setYeniMadde] = useState('')
   const kalan = (t: string) => Math.ceil((new Date(t + 'T00:00').getTime() - new Date(bugunStr() + 'T00:00').getTime()) / 864e5)
   const sezon = aktifSezon(veri)
   const teslimler = [...sezonTeslimleri(sezon)].sort((x, y) => x.tarih.localeCompare(y.tarih))
@@ -367,21 +365,6 @@ function PitDuvari() {
   const sonraki = teslimler.filter((x) => kalan(x.tarih) >= 0).slice(0, 4)
   const ay = yarisT ? new Date(yarisT.tarih + 'T00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : ''
   const ac = () => { setYarisTarih(yarisT?.tarih ?? bugunStr()); setYarisAcik(true) }
-  const kontrolListe: PistKontrolOge[] = sezon?.pistKontrol?.length ? sezon.pistKontrol : VARSAYILAN_PIST_KONTROL
-  const tamamSay = kontrolListe.filter((x) => x.tamam).length
-  const kontrolGuncelle = (yeni: PistKontrolOge[]) => {
-    s.guncelle((v) => ({ ...v, sezonlar: aktifSezonGuncelle(v.sezonlar, (x) => ({ ...x, pistKontrol: yeni })) }))
-  }
-  const maddeDegis = (id: string) => {
-    const yeni = kontrolListe.map((x) => (x.id === id ? { ...x, tamam: !x.tamam, onaylayan: !x.tamam ? ben?.ad : undefined } : x))
-    kontrolGuncelle(yeni)
-  }
-  const maddeEkle = () => {
-    const ad = yeniMadde.trim()
-    if (!ad) return
-    kontrolGuncelle([...kontrolListe, { id: yeniId('pk'), ad, birim: ben?.birim ?? 'genel', tamam: false }])
-    setYeniMadde('')
-  }
   const kaydet = () => {
     if (!yarisTarih) return
     const liste = sezonTeslimleri(sezon).map((x) => ({ ...x }))
@@ -404,50 +387,12 @@ function PitDuvari() {
         </div>
         <div><span className="pit-sayi">{yaris}</span> <span style={{ fontWeight: 650 }}>gün</span></div>
         <div className="etk" style={{ fontSize: 12 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
-        <button type="button" className="pist-kontrol-btn" onClick={() => setKontrolAcik(true)}>
-          <I n="list-checks" s={14} c="var(--ton)" />
-          <span>Pist kontrol listesi</span>
-          <b>{tamamSay}/{kontrolListe.length}</b>
-        </button>
       </div>
       <div className="blok pit-teslim">
         <div className="pit-etiket"><I n="calendar" s={15} /> Teslim tarihleri{ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Teslim tarihlerini düzenle" onClick={() => katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /></button>}</div>
         <div>{sonraki.map((x) => <div key={x.id} className="teslim"><i style={{ background: x.renk }} />{x.ad}<b>{kalan(x.tarih)} gün</b></div>)}</div>
         <div className="etk" style={{ fontSize: 11.5 }}>{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>
       </div>
-      {kontrolAcik && (
-        <Pencere kapat={() => setKontrolAcik(false)} genislik={520}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <h2 style={{ margin: 0 }}>Pist & araç kontrol listesi</h2>
-            <span className="etk" style={{ fontWeight: 650 }}>{tamamSay} / {kontrolListe.length} tamam</span>
-          </div>
-          <div className="etk" style={{ margin: '4px 0 12px' }}>Piste çıkmadan veya teknik kontrolden önce araç hazırlığını buradan takip edin.</div>
-          <div className="pist-kontrol-liste">
-            {kontrolListe.map((m) => (
-              <label key={m.id} className={`pist-kontrol-satir ${m.tamam ? 'tamam' : ''}`}>
-                <input type="checkbox" checked={m.tamam} onChange={() => maddeDegis(m.id)} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div>{m.ad}</div>
-                  {m.tamam && m.onaylayan && <div className="etk" style={{ fontSize: 11 }}>Onaylayan: {m.onaylayan}</div>}
-                </div>
-                <span className="pist-birim-nokta" style={{ background: m.birim === 'genel' ? 'var(--soluk)' : birim(m.birim).renk }} title={birim(m.birim).ad} />
-              </label>
-            ))}
-          </div>
-          {kaptan && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-              <input className="alan" style={{ flex: 1 }} placeholder="Yeni kontrol maddesi ekle…" value={yeniMadde} onChange={(e) => setYeniMadde(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); maddeEkle() } }} />
-              <button type="button" className="btn ince" onClick={maddeEkle}><I n="plus" s={14} /> Ekle</button>
-            </div>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
-            {kaptan && tamamSay > 0
-              ? <button type="button" className="btn ince kucuk" onClick={() => kontrolGuncelle(kontrolListe.map((x) => ({ ...x, tamam: false, onaylayan: undefined })))}>Listeyi sıfırla</button>
-              : <span />}
-            <button type="button" className="btn" onClick={() => setKontrolAcik(false)}>Kapat</button>
-          </div>
-        </Pencere>
-      )}
       {yarisAcik && (
         <Pencere kapat={() => setYarisAcik(false)} genislik={380}>
           <h2>Yarış haftası tarihi</h2>
