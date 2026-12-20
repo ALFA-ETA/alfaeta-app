@@ -47,7 +47,11 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
     ;(async () => {
       const bas = Date.now()
       setD({ baglanti: 'suruyor', guncelleme: 'bekliyor', veri: 'bekliyor' })
-      const [var_] = await Promise.all([internetVar(), bekle(550)])
+      // Bağlantı ve asgari sürüm kontrolünü paralel çalıştır (yapay gecikme yok)
+      const [var_, eski] = await Promise.all([
+        internetVar(),
+        ONLINE ? eskiSurum() : Promise.resolve(null),
+      ])
       if (iptal) return
       if (!var_) { set('baglanti', 'hata'); return }
       set('baglanti', 'tamam'); set('guncelleme', 'suruyor')
@@ -56,25 +60,25 @@ export default function Acilis({ bitti }: { bitti: () => void }) {
       if (ONLINE && '__TAURI_INTERNALS__' in window) {
         try {
           const { check } = await import('@tauri-apps/plugin-updater')
-          const g = await check({ timeout: 8000 })
+          const g = await check({ timeout: 3500 })
           if (g && !iptal) {
             await g.downloadAndInstall()
             const { relaunch } = await import('@tauri-apps/plugin-process')
             await relaunch(); return
           }
         } catch (e) { console.warn('Güncelleme denetlenemedi', e) }
-      } else await bekle(600)
+      }
       if (iptal) return
       // Eski sürümle hesap kullanılamaz: sunucudaki asgari sürümden eskiysek burada dururuz (sunucu da RLS ile engeller)
-      const eski = ONLINE ? await eskiSurum() : null
-      if (iptal) return
       if (eski) { setAsgari(eski); set('guncelleme', 'hata'); return }
       set('guncelleme', 'tamam'); set('veri', 'suruyor')
-      while (!veriRef.current && !iptal) await bekle(120)
-      await bekle(Math.max(350, 1900 - (Date.now() - bas))); if (iptal) return
+      while (!veriRef.current && !iptal) await bekle(60)
+      const gecen = Date.now() - bas
+      if (gecen < 550) await bekle(550 - gecen)
+      if (iptal) return
       set('veri', 'tamam')
-      await bekle(450); if (iptal || bitirildi.current) return
-      bitirildi.current = true; setCikis(true); setTimeout(bitti, 380)
+      await bekle(160); if (iptal || bitirildi.current) return
+      bitirildi.current = true; setCikis(true); setTimeout(bitti, 220)
     })()
     return () => { iptal = true }
   }, [deneme]) // eslint-disable-line react-hooks/exhaustive-deps
