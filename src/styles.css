@@ -52,6 +52,8 @@ body {
   background: var(--zemin) linear-gradient(135deg, var(--zemin) 0%, var(--zemin2) 100%) fixed;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
   user-select: none;
 }
 input, textarea, select, button { font: inherit; color: inherit; }
