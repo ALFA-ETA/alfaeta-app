@@ -76,7 +76,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   return (
     <>
       <Pencere kapat={kapat} genislik={460} style={{ padding: 0, overflow: 'hidden' }}>
-        <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} />
+        <Banner tur={bannerTuru(u)} yukseklik={150} ozel={u.banner} konum={u.bannerKonum} />
         <div style={{ padding: '0 22px 20px', marginTop: -30 }}>
           {u.foto
             ? <button type="button" title="Fotoğrafı büyüt" aria-label="Fotoğrafı büyüt" onClick={() => setFotoBuyuk(true)} style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex', padding: 0, background: 'none', cursor: 'pointer' }}><Av u={u} s={68} /></button>

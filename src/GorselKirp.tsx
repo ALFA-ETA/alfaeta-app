@@ -4,19 +4,23 @@ import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { I, Pencere } from './ui'
 
+import type { BannerKonum } from './data/demo'
+
 interface Props {
   /** Data URL veya nesne URL'i */
   kaynak: string
   tur: 'foto' | 'banner'
+  /** true ise (ör. hareketli GIF banner) canvas'a basılmaz, orijinal animasyon korunur ve konum/yakınlaştırma döner */
+  animasyonlu?: boolean
   kapat: () => void
-  /** Kırpılmış JPEG data URL ile çağrılır */
-  uygula: (dataUrl: string) => void | Promise<void>
+  /** Kırpılmış JPEG data URL veya animasyonlu modda orijinal kaynak + konum bilgisiyle çağrılır */
+  uygula: (dataUrl: string, konum?: BannerKonum) => void | Promise<void>
 }
 
 const SAHNE_G = 468
 const SAHNE_Y = 290
 
-export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
+export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uygula }: Props) {
   const fotoMu = tur === 'foto'
   const kirpG = fotoMu ? 236 : 432
   const kirpY = fotoMu ? 236 : Math.round((432 * 390) / 1200) // 140 px (1200x390 oranı)
@@ -95,6 +99,19 @@ export default function GorselKirp({ kaynak, tur, kapat, uygula }: Props) {
     if (!img || kaydediyor) return
     setKaydediyor(true)
     try {
+      if (animasyonlu) {
+        const d = aci % 180 !== 0
+        const eg = d ? img.naturalHeight : img.naturalWidth
+        const ey = d ? img.naturalWidth : img.naturalHeight
+        const ol = Math.max(kirpG / eg, kirpY / ey) * yakin
+        const maxX = Math.max(0, (eg * ol - kirpG) / 2)
+        const maxY = Math.max(0, (ey * ol - kirpY) / 2)
+        const xPct = maxX > 0 ? Math.round((50 - (konum.x / maxX) * 50) * 10) / 10 : 50
+        const yPct = maxY > 0 ? Math.round((50 - (konum.y / maxY) * 50) * 10) / 10 : 50
+        await uygula(kaynak, { x: Math.max(0, Math.min(100, xPct)), y: Math.max(0, Math.min(100, yPct)), olcek: Math.round(yakin * 100) / 100, ...(aci ? { aci } : {}) })
+        kapat()
+        return
+      }
       const c = document.createElement('canvas')
       c.width = ciktiG
       c.height = ciktiY
