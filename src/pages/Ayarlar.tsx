@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, birim, type Uye } from '../data/demo'
+import { aktifSezon, birim, type BannerKonum, type Uye } from '../data/demo'
 import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '../store'
 import { buCihazId, cihazBilgisiAl, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
-import { Anahtar, Av, BirimRozet, DepoImg, I, Pencere, Rozet, Secici, Sekme } from '../ui'
+import { Anahtar, Av, BirimRozet, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { dosyaYukle, resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
@@ -46,9 +46,9 @@ function Profil() {
   const s = useS()
   const { ben, t } = s
   const [bio, setBio] = useState(ben!.bio ?? '')
-  const [kirp, setKirp] = useState<{ kaynak: string; tur: 'foto' | 'banner' } | null>(null)
+  const [kirp, setKirp] = useState<{ kaynak: string; tur: 'foto' | 'banner'; dosya?: File } | null>(null)
   const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === ben!.id ? { ...u, ...p } : u)) }))
-  const dosyaAc = async (tur: 'foto' | 'banner', f?: File) => {
+  const dosyaAc = (tur: 'foto' | 'banner', f?: File) => {
     if (!f) return
     const gifMi = f.type === 'image/gif' || /\.gif$/i.test(f.name)
     if (gifMi) {
@@ -60,30 +60,26 @@ function Profil() {
         s.tost('GIF dosyası en fazla 10 MB olabilir')
         return
       }
-      try {
-        const ref = await dosyaYukle(f, 'profil-banner.gif', `profil/${ben!.id}`)
-        guncelle({ banner: ref })
-        s.tost('Hareketli profil bannerı güncellendi')
-      } catch (er) {
-        s.tost(er instanceof Error ? er.message : String(er))
-      }
-      return
     }
     const r = new FileReader()
-    r.onload = () => setKirp({ kaynak: String(r.result), tur })
-    r.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
+    r.onload = () => setKirp({ kaynak: String(r.result), tur, dosya: gifMi ? f : undefined })
+    r.onerror = () => s.tost('Bu görsel açılamadı, JPG, PNG ya da GIF dene')
     r.readAsDataURL(f)
   }
-  const kirpUygula = async (dataUrl: string) => {
+  const kirpUygula = async (dataUrl: string, konum?: BannerKonum) => {
     if (!kirp) return
     try {
       if (kirp.tur === 'foto') {
         const ref = await resimYukle(dataUrl, 'profil', `profil/${ben!.id}`)
         guncelle({ foto: ref })
         s.tost('Profil fotoğrafı güncellendi')
+      } else if (kirp.dosya) {
+        const ref = await dosyaYukle(kirp.dosya, 'profil-banner.gif', `profil/${ben!.id}`)
+        guncelle({ banner: ref, bannerKonum: konum })
+        s.tost('Hareketli profil bannerı güncellendi')
       } else {
         const ref = await resimYukle(dataUrl, 'profil-banner', `profil/${ben!.id}`)
-        guncelle({ banner: ref })
+        guncelle({ banner: ref, bannerKonum: undefined })
         s.tost('Profil bannerı güncellendi')
       }
     } catch (er) {
@@ -108,9 +104,9 @@ function Profil() {
         </div>
       </div>
       <div className="gorunum-banner">
-        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. JPG/PNG görsellerde kırpma ve yakınlaştırma yapabilir, hareketli GIF de yükleyebilirsin.</div></div>
-        <div className="gorunum-banner-onizleme">{ben?.banner ? <DepoImg src={ben.banner} alt="Profil bannerı" /> : <Banner tur={bannerTuru(ben!)} yukseklik={88} />}</div>
-        <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('banner', e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined } : u) }))}>Varsayılana dön</button>}</div>
+        <div><b>Profil bannerı</b><div className="etk">Profil kartının arka planını değiştir. JPG, PNG ve hareketli GIF görsellerde konum, yakınlaştırma ve açıyı ayarlayabilirsin.</div></div>
+        <div className="gorunum-banner-onizleme"><Banner tur={bannerTuru(ben!)} yukseklik={88} ozel={ben?.banner} konum={ben?.bannerKonum} /></div>
+        <div style={{ display: 'flex', gap: 8 }}><label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> Banner seç<input type="file" accept="image/*" hidden onChange={(e) => { dosyaAc('banner', e.target.files?.[0]); e.target.value = '' }} /></label>{ben?.banner && <button className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((u) => u.id === ben.id ? { ...u, banner: undefined, bannerKonum: undefined } : u) }))}>Varsayılana dön</button>}</div>
       </div>
       <div className="form-satir"><label>Hakkımda</label><textarea className="alan" style={{ minHeight: 64 }} value={bio} onChange={(e) => setBio(e.target.value)} onBlur={() => guncelle({ bio: bio.trim() || undefined })} placeholder="Kendinden kısaca bahset…" /></div>
       <div className="form-satir"><label>Okuduğun bölüm</label>
@@ -122,7 +118,7 @@ function Profil() {
         <div className="etk" style={{ marginTop: 6, fontSize: 12 }}>Gebze Teknik Üniversitesi lisans bölümleri. Profil kartında görünür.</div>
       </div>
       <div className="form-satir"><label>Alanlarım</label><div className="etiket-satir">{ben!.etiketler.map((e) => <Rozet key={e} c={birim(ben!.birim).renk}>{e}</Rozet>)}<span className="etk">Alanlarını kaptanın düzenler.</span></div></div>
-      {kirp && <GorselKirp kaynak={kirp.kaynak} tur={kirp.tur} kapat={() => setKirp(null)} uygula={kirpUygula} />}
+      {kirp && <GorselKirp kaynak={kirp.kaynak} tur={kirp.tur} animasyonlu={!!kirp.dosya} kapat={() => setKirp(null)} uygula={kirpUygula} />}
     </>
   )
 }
@@ -262,7 +258,7 @@ function Hesap() {
     <>
       <h2>{t('Hesabım')}</h2>
       <div className="hesap-kart">
-        <Banner tur={bannerTuru(u)} yukseklik={92} ozel={u.banner} />
+        <Banner tur={bannerTuru(u)} yukseklik={92} ozel={u.banner} konum={u.bannerKonum} />
         <div className="hk-ust"><Av u={u} s={72} durum kenar="var(--panel2)" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 750 }}>{u.ad}</div><div className="etk">{rolAdi(u)}</div></div></div>
         <div className="hk-govde">
           <HesapSatir ad="Ad Soyad" deger={u.ad}><button className="btn ince kucuk" onClick={() => setPencere('ad')}>Düzenle</button></HesapSatir>

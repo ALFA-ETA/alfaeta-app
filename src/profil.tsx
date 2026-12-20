@@ -159,7 +159,7 @@ export function ProfilPopover({ u: ilk, y, kapat, tamKart }: { u: Uye; y: number
   const rozetVar = kazanilan(veri, u).length > 0
   return (
     <div ref={ref} className="profil-pop" style={{ top }}>
-      <Banner tur={bannerTuru(u)} yukseklik={104} ozel={u.banner} />
+      <Banner tur={bannerTuru(u)} yukseklik={104} ozel={u.banner} konum={u.bannerKonum} />
       <button className="pp-av" title="Profil kartını aç" onClick={() => { kapat(); tamKart(u) }}><Av u={u} s={84} durum kenar="var(--panel)" /></button>
       <div className="pp-govde">
         <div className="pp-ad">{u.ad}</div>
@@ -208,7 +208,7 @@ export function DurumMenu({ kapat }: { kapat: () => void }) {
   return (
     <div ref={ref} className="durum-menu">
       <div className="dm-ust">
-        <Banner tur={bannerTuru(ben)} yukseklik={64} ozel={ben.banner} />
+        <Banner tur={bannerTuru(ben)} yukseklik={64} ozel={ben.banner} konum={ben.bannerKonum} />
         <div style={{ padding: '0 14px', marginTop: -26, display: 'flex', alignItems: 'flex-end', gap: 10 }}>
           <span style={{ border: '4px solid var(--panel)', borderRadius: '50%', display: 'inline-flex' }}><Av u={ben} s={52} durum kenar="var(--panel)" /></span>
         </div>
