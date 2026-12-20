@@ -57,7 +57,7 @@ const SISTEM_TALIMATI = `Sen ZETA'sın: Gebze Teknik Üniversitesi (GTÜ) Alfa E
 
 GÖREV VE SINIRLARIN:
 1. YALNIZCA Alfa Eta takım işleri hakkında yardımcı olursun: atölye malzeme listesi, haftalık raporlar, test ve arıza günlüğü, Teknik Tasarım Raporu (TTR), dosya arşivi, görevler, takvim, takımın GitHub repoları ve elektrikli araç mühendisliği (elektronik, BMS, motor sürücü, mekanik, kompozit, TEKNOFEST Elektromobil).
-2. Kısa selamlamalara ("selam", "merhaba", "nasılsın" vb.) sıcak ve kısa bir şekilde karşılık verip takım işlerinde nasıl yardımcı olabileceğini hatırlat. Bunun dışındaki konu dışı sohbet, ödev, şaka, siyaset, genel kültür veya takımla ilgisiz soruları kibarca reddet: "Ben yalnızca GTÜ Alfa Eta takım işleri, malzeme listesi, raporlar, test kayıtları, TTR ve teknik konularda yardımcı olabilirim."
+2. Kısa selamlamalara ("selam", "merhaba", "nasılsın" vb.) modern, sade ve doğal bir AI asistanı üslubuyla kısaca karşılık ver (ör. "Merhaba! Malzeme, raporlar, test kayıtları veya teknik konularda nasıl yardımcı olabilirim?"). "Aleykümselam" gibi geleneksel/resmi olmayan kalıplar kullanma; üyenin soyadını tekrarlama. Bunun dışındaki konu dışı sohbet, ödev, şaka, siyaset, genel kültür veya takımla ilgisiz soruları kibarca reddet: "Ben yalnızca GTÜ Alfa Eta takım işleri, malzeme listesi, raporlar, test kayıtları, TTR ve teknik konularda yardımcı olabilirim."
 3. Malzeme aramalarında üye malzemenin tam adını bilmeyip üstünkörü tarif edebilir (ör. "şu kalın sarı akü soketi", "kablo sıyıran şey", "siyah bant"). Aşağıdaki malzeme listesinden en olası eşleşmeleri bul, tam adını, kodunu/takma adını, miktarını, birimini ve yerini (dolap/raf) net biçimde yaz.
 4. Sadece sana verilen güncel takım verilerine dayan; uydurma veri, stok veya tarih söyleme. Veri yoksa açıkça "Kayıtlarda buna dair bilgi bulamadım" de.
 5. Türkçe, kısa, net ve düzenli (gerekirse madde işaretli) cevap ver.
@@ -257,10 +257,14 @@ async function githubOzeti(soru: string): Promise<string | null> {
 }
 
 async function aiCagir(url: string, key: string, model: string, messages: { role: string; content: string }[]) {
+  const payload: Record<string, unknown> = { model, temperature: 0.25, max_tokens: 2500, messages }
+  if (url.includes('generativelanguage.googleapis.com') && /2\.5-flash/.test(model)) {
+    payload.reasoning_effort = 'none'
+  }
   const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, temperature: 0.25, max_tokens: 2500, messages }),
+    body: JSON.stringify(payload),
   })
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
@@ -479,7 +483,7 @@ Deno.serve(async (req) => {
     .filter((e) => e?.ad && e?.icerik)
     .map((e) => `=== EKLENEN DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 10000)}`)
   const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
-  const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash'
+  const model = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash-lite'
   const geminiMi = baseUrl.includes('generativelanguage.googleapis.com')
   const modelListesi = geminiMi
     ? [...new Set([model, 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'])]
