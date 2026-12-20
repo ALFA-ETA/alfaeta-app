@@ -328,15 +328,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         </button>
       </header>
 
-      <div
-        ref={govdeRef}
-        className="zeta-govde"
-        style={{ position: 'relative' }}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          setEnAltta(el.scrollHeight - el.scrollTop - el.clientHeight < 60)
-        }}
-      >
+      <div className="zeta-orta">
         {gecmisAcik && (
           <div className="zeta-gecmis-katman">
             <div className="zeta-gecmis-bas">
@@ -353,6 +345,14 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             />
           </div>
         )}
+        <div
+          ref={govdeRef}
+          className="zeta-govde"
+          onScroll={(e) => {
+            const el = e.currentTarget
+            setEnAltta(el.scrollHeight - el.scrollTop - el.clientHeight < 60)
+          }}
+        >
         {mesajlar.length === 0 ? (
           <div className="zeta-bos">
             {ben?.ad && <div className="zeta-selam">Merhaba {ben.ad.trim().split(/\s+/).length > 1 ? ben.ad.trim().split(/\s+/).slice(0, -1).join(' ') : ben.ad}!</div>}
@@ -425,6 +425,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             <div ref={altRef} />
           </div>
         )}
+        </div>
       </div>
 
       <form
@@ -432,7 +433,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         style={{ position: 'relative' }}
         onSubmit={(e) => { e.preventDefault(); void gonder() }}
       >
-        {!enAltta && mesajlar.length > 0 && (
+        {!enAltta && !gecmisAcik && mesajlar.length > 0 && (
           <button
             type="button"
             className="zeta-alta-in"
