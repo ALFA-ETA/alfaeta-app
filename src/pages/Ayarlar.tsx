@@ -52,19 +52,18 @@ function Profil() {
     if (!f) return
     const gifMi = f.type === 'image/gif' || /\.gif$/i.test(f.name)
     if (gifMi) {
+      if (tur !== 'banner') {
+        s.tost('Hareketli GIF şimdilik yalnızca profil bannerında destekleniyor (fotoğraf için JPG veya PNG seç)')
+        return
+      }
       if (f.size > 10 * 1024 * 1024) {
         s.tost('GIF dosyası en fazla 10 MB olabilir')
         return
       }
       try {
-        const ref = await dosyaYukle(f, tur === 'foto' ? 'profil.gif' : 'profil-banner.gif', `profil/${ben!.id}`)
-        if (tur === 'foto') {
-          guncelle({ foto: ref })
-          s.tost('Hareketli profil fotoğrafı güncellendi')
-        } else {
-          guncelle({ banner: ref })
-          s.tost('Hareketli profil bannerı güncellendi')
-        }
+        const ref = await dosyaYukle(f, 'profil-banner.gif', `profil/${ben!.id}`)
+        guncelle({ banner: ref })
+        s.tost('Hareketli profil bannerı güncellendi')
       } catch (er) {
         s.tost(er instanceof Error ? er.message : String(er))
       }
@@ -72,7 +71,7 @@ function Profil() {
     }
     const r = new FileReader()
     r.onload = () => setKirp({ kaynak: String(r.result), tur })
-    r.onerror = () => s.tost('Bu görsel açılamadı, JPG, PNG ya da GIF dene')
+    r.onerror = () => s.tost('Bu görsel açılamadı, JPG ya da PNG dene')
     r.readAsDataURL(f)
   }
   const kirpUygula = async (dataUrl: string) => {
