@@ -24,15 +24,50 @@ export function buCihazId(): string {
   }
 }
 
+/** Ekran mantıksal boyutundan Apple cihaz modeli tahmini (Apple gizlilik nedeniyle UA'da model adını vermez) */
+function appleModelTahmin(tur: 'iPhone' | 'iPad'): string {
+  if (typeof screen === 'undefined') return tur
+  const a = Math.min(screen.width, screen.height)
+  const b = Math.max(screen.width, screen.height)
+  const dpr = Math.round(window.devicePixelRatio || 1)
+  const key = `${a}x${b}@${dpr}`
+  if (tur === 'iPhone') {
+    const harita: Record<string, string> = {
+      '402x874@3': 'iPhone 16 Pro',
+      '440x956@3': 'iPhone 16 Pro Max',
+      '393x852@3': 'iPhone 15 / 16',
+      '430x932@3': 'iPhone 15 / 16 Plus',
+      '390x844@3': 'iPhone 13 / 14',
+      '428x926@3': 'iPhone 13 / 14 Plus',
+      '375x812@3': 'iPhone X / XS / mini',
+      '414x896@3': 'iPhone XS / 11 Pro Max',
+      '414x896@2': 'iPhone XR / 11',
+      '375x667@2': 'iPhone SE',
+    }
+    return harita[key] ?? 'iPhone'
+  }
+  const ipadHarita: Record<string, string> = {
+    '820x1180@2': 'iPad Air',
+    '834x1194@2': 'iPad Pro 11"',
+    '834x1210@2': 'iPad Pro 11" (M4)',
+    '1024x1366@2': 'iPad Pro / Air 13"',
+    '1032x1376@2': 'iPad Pro 13" (M4)',
+    '744x1133@2': 'iPad mini',
+    '810x1080@2': 'iPad',
+    '768x1024@2': 'iPad',
+  }
+  return ipadHarita[key] ?? 'iPad'
+}
+
 /** Tarayıcıda çalışırken cihaz adı, işletim sistemi ve ikon tahmini */
 export function tarayiciCihaz(): { ad: string; os: string; ikon: 'smartphone' | 'laptop' | 'monitor' } {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
   const pwa = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)
   const ek = pwa ? ' · PWA' : ' · Tarayıcı'
   // iPhone/iPad kontrolleri Mac OS X'ten önce gelmeli (iOS UA "like Mac OS X" içerir)
-  if (/iPhone/.test(ua)) return { ad: 'iPhone', os: `iOS${ek}`, ikon: 'smartphone' }
+  if (/iPhone/.test(ua)) return { ad: appleModelTahmin('iPhone'), os: `iOS${ek}`, ikon: 'smartphone' }
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)) {
-    return { ad: 'iPad', os: `iPadOS${ek}`, ikon: 'smartphone' }
+    return { ad: appleModelTahmin('iPad'), os: `iPadOS${ek}`, ikon: 'smartphone' }
   }
   if (/Android/.test(ua)) {
     const tablet = !/Mobile/.test(ua)
@@ -54,7 +89,16 @@ export async function cihazBilgisiAl(): Promise<{ ad: string; os: string; ikon: 
       return { ad: ad || 'Bilgisayar', os: alt.join(' · ') || ad || 'Masaüstü', ikon }
     } catch { /* tarayıcı tahminine düş */ }
   }
-  return tarayiciCihaz()
+  const temel = tarayiciCihaz()
+  // Android Chrome'da Client Hints API gerçek model adını verebilir
+  if (temel.os.startsWith('Android')) {
+    try {
+      const uad = (navigator as Navigator & { userAgentData?: { getHighEntropyValues?: (k: string[]) => Promise<{ model?: string }> } }).userAgentData
+      const v = await uad?.getHighEntropyValues?.(['model'])
+      if (v?.model?.trim()) return { ...temel, ad: v.model.trim() }
+    } catch { /* sessizce geç */ }
+  }
+  return temel
 }
 
 export async function cihazKaydet(uyeId: string): Promise<void> {
@@ -71,5 +115,7 @@ export async function cihazKaydet(uyeId: string): Promise<void> {
       surum: typeof __SURUM__ !== 'undefined' ? __SURUM__ : '',
       son_aktif: new Date().toISOString(),
     })
+    // Aynı kullanıcının aynı işletim sistemi/PWA türündeki eski kopya kayıtlarını temizle (kısayol yenileme / sürüm artışı)
+    await sb.from('cihazlar').delete().eq('uye_id', uyeId).eq('os', bilgi.os).neq('id', id)
   } catch { /* tablo henüz oluşturulmadıysa sessizce geç */ }
 }
