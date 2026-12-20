@@ -15,6 +15,7 @@ import Gorevler from './pages/Gorevler'
 import Raporlar from './pages/Raporlar'
 import TestGunlugu from './pages/TestGunlugu'
 import TTR from './pages/TTR'
+import TeknikHazirlik from './pages/TeknikHazirlik'
 import Kurulum from './pages/Kurulum'
 import Takvim from './pages/Takvim'
 import Ekip from './pages/Ekip'
@@ -133,6 +134,7 @@ function Icerik() {
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
     case 'ttr': return <TTR />
+    case 'hazirlik': return <TeknikHazirlik />
     case 'test': return <TestGunlugu />
     case 'malzeme': return <MalzemeSayfasi />
     case 'takvim': return <Takvim />
@@ -171,7 +173,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
     : aktif
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
-        ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
+        ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['hazirlik', 'file-check', 'Teknik Hazırlık']]],
         ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })

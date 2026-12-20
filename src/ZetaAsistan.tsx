@@ -62,6 +62,27 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const atacRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    try {
+      const bekleyen = sessionStorage.getItem('alfaeta-zeta-ilk-soru')
+      if (bekleyen) {
+        sessionStorage.removeItem('alfaeta-zeta-ilk-soru')
+        setSoru(bekleyen)
+        setTimeout(() => girdiRef.current?.focus(), 60)
+      }
+    } catch { /* */ }
+    const dinle = (e: Event) => {
+      const metin = (e as CustomEvent<string>).detail
+      if (typeof metin === 'string' && metin.trim()) {
+        try { sessionStorage.removeItem('alfaeta-zeta-ilk-soru') } catch { /* */ }
+        setSoru(metin)
+        setTimeout(() => girdiRef.current?.focus(), 60)
+      }
+    }
+    window.addEventListener('alfaeta-zeta-soru', dinle)
+    return () => window.removeEventListener('alfaeta-zeta-soru', dinle)
+  }, [])
+
+  useEffect(() => {
     if (!atacAcik) return
     const f = (e: MouseEvent) => { if (atacRef.current && !atacRef.current.contains(e.target as Node)) setAtacAcik(false) }
     addEventListener('mousedown', f)

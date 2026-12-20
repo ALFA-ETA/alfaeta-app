@@ -46,7 +46,18 @@ export interface Etkinlik {
   hatirlat?: { simdi: boolean; onbes: boolean; baslarken: boolean }
 }
 export interface Duyuru { id: string; yazar: string; zaman: string; baslik: string; metin: string; hedef: BirimId; gordum: string[] }
-export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; duzenlendi?: boolean; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; hosGeldin?: string; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
+export interface KuralGuncellemeOzet {
+  id: string
+  sezon: string
+  oncekiSezon?: string
+  baslik: string
+  ozet: string
+  degisiklikSayisi: number
+  kritikSayisi: number
+  belgeSayisi?: number
+  elektronikPrUrl?: string
+}
+export interface Mesaj { id: string; kanal: string; yazar: string; zaman: string; metin: string; duzenlendi?: boolean; ek?: Ek; tepki?: number; tepkiler?: Record<string, string[]>; dogumGunu?: string; hosGeldin?: string; kuralGuncelleme?: KuralGuncellemeOzet; sabit?: boolean; anket?: Anket; ses?: string; sesVeri?: string; sesDalga?: number[]; zamanli?: string }
 export interface Anket { soru: string; secenekler: { ad: string; oy: string[] }[] }
 export interface RolTanim { id: string; ad: string; renk: string; emoji?: string; ayri: boolean; izinler: string[]; kilitli?: boolean; oto?: { rol: Rol; birim?: BirimId }; uyeler?: string[]; /** Çalışma alanı rolü (BMS, Fren Sistemi…): üyelik kişinin alan etiketinden gelir */ alan?: BirimId }
 export type KayitTur = 'rapor' | 'gorev' | 'yoklama' | 'duyuru' | 'rol' | 'kanal' | 'davet' | 'uye' | 'emoji' | 'kural' | 'takvim' | 'hesap' | 'malzeme' | 'sezon' | 'arac' | 'ttr' | 'test' | 'dosya'
@@ -95,7 +106,59 @@ export interface AracKurulum {
   parcalar?: AracParca[]
   /** Votol sürücü ayarları (son okunan/yazılan), sürücü başına alan → değer */
   votol?: Partial<Record<'sol' | 'sag', Record<string, number>>>
+  /** TEKNOFEST teknik kontrol (scrutineering) hazırlık maddeleri */
+  teknikKontrol?: TeknikKontrolMadde[]
+  /** Araç hedef toplam kütlesi (kg) */
+  hedefKutleKg?: number
+  /** Alt sistem bazında kütle (ağırlık) bütçesi */
+  kutleButce?: KutleKalem[]
+  /** Birimler arası fiziksel/elektriksel arayüz (ICD) kayıtları */
+  arayuzler?: ArayuzKayit[]
 }
+export type KontrolDurum = 'bekliyor' | 'risk' | 'hazir' | 'onayli'
+export interface TeknikKontrolMadde {
+  id: string; kural: string; baslik: string; birim: BirimId; durum: KontrolDurum
+  kanit?: string; sorumlu?: string; guncelleyen?: string; tarih?: string
+}
+export interface KutleKalem {
+  id: string; ad: string; birim: BirimId; hedefKg: number; gercekKg?: number; not?: string; tarih?: string
+}
+export type ArayuzDurum = 'taslak' | 'onayli' | 'degisti'
+export interface ArayuzKayit {
+  id: string; baslik: string; veren: BirimId; alan: BirimId; deger: string; durum: ArayuzDurum; not?: string; guncelleyen?: string; tarih?: string
+}
+export const VARSAYILAN_TEKNIK_KONTROL: TeknikKontrolMadde[] = [
+  { id: 'tk1', kural: 'Böl.2 4.e', baslik: 'İki acil stop butonu (iç + dış), kontaktör bobinini keser', birim: 'elektronik', durum: 'risk', kanit: '2026 şemasında ana hattaydı — 2027 kontaktör zinciri doğrulanacak' },
+  { id: 'tk2', kural: 'Böl.2 4.e.viii', baslik: 'Acil stop basıldığında AKS ve tahrik enerjisi kesilir', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk3', kural: 'Böl.3 6.d.ii', baslik: 'BMS kritik arızada flaşör + 80 dB sesli uyarı', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk4', kural: 'Böl.3 6.d.iii', baslik: 'BMS sıcaklık koruması (55 °C uyarı / 70 °C kesme)', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk5', kural: 'Böl.3 8.xi', baslik: 'Şarjı BYS yönetir (BMS ↔ OBC köprüsü) + şarjda hareket kilidi (4.p)', birim: 'elektronik', durum: 'risk', kanit: 'Daly → AKS → OBC köprüsü test edilecek' },
+  { id: 'tk6', kural: 'Böl.3 3', baslik: 'Toplam motor gücü ≤ 5 kW (sürücü akım limiti + sigorta uyumlu)', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk7', kural: 'Böl.2 4.g/k', baslik: 'Kablo kesitleri 5×/7× kuralına uygun + A4 elektrik şeması araçla birebir', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk8', kural: 'Böl.3 6.d.iv', baslik: 'Batarya paketi yanmaz ayırıcılar + servis bağlantı kesici (MSD)', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk9', kural: 'Böl.3 9.2', baslik: 'Telemetri tek yönlü (araca komut yok, modem yasağına uygun LoRa)', birim: 'elektronik', durum: 'hazir', kanit: 'E22 LoRa 868 MHz tek yönlü' },
+  { id: 'tk10', kural: 'Böl.2 4', baslik: 'İzolasyon İzleme Cihazı (İİC/IMD) paket +/− bağlı ve alarm verir', birim: 'elektronik', durum: 'bekliyor' },
+  { id: 'tk11', kural: 'Böl.2 7.a', baslik: 'Gaz pedalı ayakla kumandalı ve bırakılınca kendiliğinden geri döner', birim: 'mekanik', durum: 'bekliyor' },
+  { id: 'tk12', kural: 'Böl.2', baslik: 'Hidrolik fren kilit testi ve direksiyon boşluk/dönüş yarıçapı', birim: 'mekanik', durum: 'bekliyor' },
+  { id: 'tk13', kural: 'Böl.2', baslik: 'Roll cage kaynak, bağlantı ve pilot baş üstü boşluğu kontrolü', birim: 'mekanik', durum: 'bekliyor' },
+  { id: 'tk14', kural: 'Böl.2', baslik: 'Kapı açılma/kilit, 4-5 nokta emniyet kemeri ve pilot tahliye (< 15 sn)', birim: 'kompozit', durum: 'bekliyor' },
+]
+export const VARSAYILAN_KUTLE: KutleKalem[] = [
+  { id: 'kg1', ad: 'Batarya paketi ve kutusu', birim: 'elektronik', hedefKg: 32 },
+  { id: 'kg2', ad: 'Motorlar ve sürücüler (2× göbek + 2× Votol)', birim: 'elektronik', hedefKg: 18 },
+  { id: 'kg3', ad: 'AKS, BMS, OBC, kontaktör ve kablo demeti', birim: 'elektronik', hedefKg: 10 },
+  { id: 'kg4', ad: 'Şasi ve roll cage', birim: 'mekanik', hedefKg: 42 },
+  { id: 'kg5', ad: 'Süspansiyon, direksiyon, fren ve tekerlekler', birim: 'mekanik', hedefKg: 34 },
+  { id: 'kg6', ad: 'Gövde kabuğu ve kapılar', birim: 'kompozit', hedefKg: 28 },
+  { id: 'kg7', ad: 'Koltuk, kemer, cam ve iç donanım', birim: 'kompozit', hedefKg: 16 },
+]
+export const VARSAYILAN_ARAYUZLER: ArayuzKayit[] = [
+  { id: 'ic1', baslik: 'Batarya kutusu dış ölçüsü ve montaj delikleri', veren: 'elektronik', alan: 'mekanik', deger: 'Ölçü netleştirilecek (16S/18S kararına bağlı)', durum: 'taslak' },
+  { id: 'ic2', baslik: 'AKS kutusu yerleşimi ve kablo geçiş deliği', veren: 'elektronik', alan: 'kompozit', deger: 'IP54 kutu, sürücü koltuğu arkası', durum: 'taslak' },
+  { id: 'ic3', baslik: 'Dış acil stop butonu kaporta kesimi', veren: 'elektronik', alan: 'kompozit', deger: 'Ø22 mm, sağ arka üst görünür nokta', durum: 'taslak' },
+  { id: 'ic4', baslik: 'Votol sürücü soğutma plakası şasi montajı', veren: 'elektronik', alan: 'mekanik', deger: 'Alüminyum soğutucu plaka, hava akışı açık', durum: 'taslak' },
+  { id: 'ic5', baslik: 'LoRa 868 MHz anten montaj noktası', veren: 'elektronik', alan: 'kompozit', deger: 'Karbon/metal gölgelemesiz üst nokta', durum: 'taslak' },
+]
 /** Araç parçası. Her birimin kaptanı kendi parçalarını girer (Araç ayarları). izleme: nasıl takip edilir. */
 export type ParcaDurum = 'tasarim' | 'uretim' | 'takildi' | 'test'
 export type Izleme = 'can' | 'sensor' | 'kontrol'

@@ -12,6 +12,7 @@ import { etkinlikFiltre, ProfilPopover } from '../profil'
 import { sessizMi, sessizYazi, useKanalTercih, type BildirimSecim } from '../kanalTercih'
 import { AnketKart, ArtiMenu, MesajArac, MesajMenu, SeciciKatman, SesKart, SesKayit, simdiStr, Tepkiler, useMesajIslem } from '../mesaj'
 import TaahhutnameImza from '../TaahhutnameImza'
+import { KuralGuncellemeKarti, KuralKarsilastirmaModal } from '../KuralKarsilastirmaModal'
 
 export const yazarRenk = (u?: Uye) => isimRengi(u)
 
@@ -144,9 +145,10 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [ek, setEk] = useState<Ek | undefined>()
   const [kart, setKart] = useState<Uye | null>(null)
   const [zetaAcik, setZetaAcik] = useState(false)
+  const [kuralModal, setKuralModal] = useState<NonNullable<Mesaj['kuralGuncelleme']> | null>(null)
   const [duzenleId, setDuzenleId] = useState<string | null>(null)
   const [duzenleMetin, setDuzenleMetin] = useState('')
-  const duzenlenebilir = (m: Mesaj) => m.yazar === ben!.id && m.yazar !== 'alfaeta' && !m.hosGeldin && !m.dogumGunu && !m.anket && !m.ses
+  const duzenlenebilir = (m: Mesaj) => m.yazar === ben!.id && m.yazar !== 'alfaeta' && !m.hosGeldin && !m.dogumGunu && !m.kuralGuncelleme && !m.anket && !m.ses
   const duzenleAc = (m: Mesaj) => { setDuzenleId(m.id); setDuzenleMetin(m.metin) }
   const duzenleKaydet = (m: Mesaj) => {
     const yeni = duzenleMetin.trim()
@@ -273,7 +275,9 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                             <button type="button" className="btn kucuk" disabled={!duzenleMetin.trim() && !m.ek} onClick={() => duzenleKaydet(m)}>Kaydet</button>
                           </div>
                         </div>
-                      ) : m.hosGeldin ? <HosGeldinKarti id={m.hosGeldin} kisiTik={setKart} /> : m.metin && (
+                      ) : m.hosGeldin ? <HosGeldinKarti id={m.hosGeldin} kisiTik={setKart} /> : m.kuralGuncelleme ? (
+                        <KuralGuncellemeKarti ozet={m.kuralGuncelleme} karsilastirAc={() => setKuralModal(m.kuralGuncelleme!)} />
+                      ) : m.metin && (
                         <div className="metin" translate="no">
                           <EtiketliMetin metin={m.metin} uyeler={veri.uyeler} kisiTik={setKart} emojiler={emojiler} />
                           {m.duzenlendi && <span className="mesaj-duzenlendi"> (düzenlendi)</span>}
@@ -311,6 +315,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
       </div>
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
       {zetaAcik && <ZetaKarti kapat={() => setZetaAcik(false)} />}
+      {kuralModal && <KuralKarsilastirmaModal ozet={kuralModal} kapat={() => setKuralModal(null)} />}
       {menu && <MesajMenu m={menu.m} x={menu.x} y={menu.y} kapat={() => setMenu(null)} secici={() => setSecici({ id: menu.m.id, x: menu.x + 360, y: menu.y })} duzenle={duzenlenebilir(menu.m) ? () => duzenleAc(menu.m) : undefined} />}
       {secici && <SeciciKatman x={secici.x} y={secici.y} emojiler={emojiler} kapat={() => setSecici(null)} sec={(e) => {
         if (secici.id === 'yaz') { const ek2 = e.startsWith(':') ? `${e} ` : e; setMetin((x) => x + (x && !x.endsWith(' ') && e.startsWith(':') ? ' ' : '') + ek2); setTimeout(() => girdi.current?.focus(), 0) } else tepki(secici.id, e)
