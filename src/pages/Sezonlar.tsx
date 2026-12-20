@@ -587,7 +587,7 @@ export function SezonSayfasi() {
               </div>
               <div style={{ height: 18, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
               <div style={{ borderTop: '2px solid var(--cizgi)', margin: '0 12.5%' }} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+              <div className="ekip-sutunlar">
                 {BIRIM_SIRA.map((b) => {
                   const l = birimUyeleri(b)
                   const bBilgi = birim(b)

@@ -1959,8 +1959,14 @@ button.pit-satir, button.pit-ad { text-align: left; }
 }
 
 /* Mobil ve tablet uyumlu Notion tarzı sol çekmece + PWA güvenli alanlar */
+.ekip-sutunlar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kanal-yazma-sar { padding: 0 26px 18px; }
 .mobil-menu-btn { display: none; width: 32px; height: 32px; margin-left: -4px; flex-shrink: 0; }
 .mobil-ortu { display: none; }
+
+@media (max-width: 960px) {
+  .ekip-sutunlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (max-width: 900px) {
   .mobil-menu-btn { display: grid; }
@@ -1988,7 +1994,8 @@ button.pit-satir, button.pit-ad { text-align: left; }
   }
   .ust { padding: 10px 14px; gap: 8px; flex-wrap: wrap; min-height: 52px; }
   .ust h1 { font-size: 16px; }
-  .icerik { padding: 14px; }
+  .ust .sag { flex-wrap: wrap; gap: 6px; max-width: 100%; }
+  .icerik { padding: 14px; overflow-x: hidden; }
   .uye-panel { display: none; }
   .zeta-ayirici { display: none !important; }
   .zeta-cekmece {
@@ -2002,19 +2009,46 @@ button.pit-satir, button.pit-ad { text-align: left; }
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: -8px 0 36px rgba(0,0,0,.24);
   }
-  .izgara { grid-template-columns: 1fr !important; }
+  .izgara { grid-template-columns: minmax(0, 1fr) !important; }
+  .gorev-iki-sutun { grid-template-columns: minmax(0, 1fr) !important; gap: 14px; }
   .galeri { grid-template-columns: repeat(3, 1fr); }
   .pencere { max-width: calc(100vw - 20px) !important; max-height: calc(100dvh - 24px) !important; }
   .tablo { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .pit-sayilar { grid-template-columns: repeat(2, 1fr); }
   .pit-cekmece { width: min(380px, calc(100vw - 20px)); }
+  /* Tam ekran ayarlar & Kaptan paneli dikey yığın */
+  .tam-ayar { flex-direction: column !important; }
+  .ta-sol { flex: 0 0 auto !important; justify-content: flex-start !important; border-right: 0 !important; border-bottom: 1px solid var(--cizgi); }
+  .ta-sol-ic { width: 100% !important; padding: calc(10px + env(safe-area-inset-top)) 48px 10px 12px !important; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ta-takim, .ta-grup { display: none !important; }
+  .ta-sol .oge { width: auto !important; flex-shrink: 0; white-space: nowrap; }
+  .ta-sag { flex: 1 1 auto !important; padding-top: 0 !important; }
+  .ta-icerik { padding: 18px 14px calc(36px + env(safe-area-inset-bottom)) !important; max-width: 100% !important; }
+  .ta-kapat { position: fixed !important; top: calc(10px + env(safe-area-inset-top)) !important; right: 10px !important; padding: 0 !important; z-index: 20; }
+  .ta-kapat span { display: none; }
+  /* Bildirim, emoji, seçici ve sohbet popover taşma koruması */
+  .bildirim-pop { width: min(360px, calc(100vw - 20px)) !important; right: 0 !important; }
+  .emoji-secici { width: min(340px, calc(100vw - 16px)) !important; height: min(380px, 65dvh) !important; }
+  .secici-liste { max-width: calc(100vw - 16px) !important; }
+  .tur-balon { width: min(330px, calc(100vw - 24px)) !important; }
+  .profil-pop { right: 12px !important; left: 12px !important; width: auto !important; max-width: 340px; }
+  .arac-ara:focus-within, .arac-ara.dolu { width: min(170px, 44vw); }
+  /* Sezon araç üst kartı */
+  .sezon-arac { flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px 14px; }
+  .sezon-arac img { width: 100%; max-height: 130px; object-position: center; }
+  /* Dosya Arşivi dokunmatik taşıma butonu görünür */
+  .dosya-tasi-btn { opacity: 1; }
 }
 
 @media (max-width: 640px) {
+  .ekip-sutunlar { grid-template-columns: minmax(0, 1fr); }
+  .kanal-yazma-sar { padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
   .zeta-cekmece { left: 0 !important; width: 100% !important; }
+  .zeta-model-menu, .zeta-kota-kart { max-width: calc(100vw - 24px); }
   .galeri { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .yan-yana { grid-template-columns: 1fr !important; flex-direction: column; }
   .pencere:has(.ayar-sol) { flex-direction: column !important; height: min(88dvh, 680px) !important; }
+  .pencere:has(.rozet-sol) { grid-template-columns: 1fr !important; }
   .ayar-sol {
     width: 100% !important;
     border-right: 0 !important;
@@ -2030,6 +2064,25 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ayar-sag { padding: 16px !important; }
   .zeta-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   .mesaj-alan { padding: 10px 12px; }
+  .ses { min-width: 0; width: 100%; max-width: 270px; }
+  /* Malzeme, Test, Takvim ve Yoklama mobil uyumu */
+  .ml-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .ml-birimler { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .ml-detay-ust { grid-template-columns: 1fr 1fr; }
+  .ml-bot { flex-wrap: wrap; }
+  .ml-bot input { min-width: 0; }
+  .tg-filtre > .yazma { width: 100% !important; }
+  .tg-olcum { grid-template-columns: 1fr 1fr; }
+  .yk-ozet { grid-template-columns: 1fr; gap: 10px; }
+  .takvim-hucre { min-height: 56px; padding: 3px; font-size: 11px; }
+  .rt-hucre { min-height: 48px; padding: 3px; }
+  .pdf-kapsayici { flex-direction: column; }
+  .pdf-alan { padding: 10px; }
+  .pdf-arac { width: 100%; flex-direction: row; justify-content: center; border-left: 0; border-top: 1px solid rgba(255,255,255,.1); padding: 6px 8px; overflow-x: auto; }
+  .pdf-ayrac { width: 1px; height: 22px; margin: 0 3px; }
+  .pdf-sayfa-kutu { flex-direction: row; width: auto; }
+  .pdf-btn { width: 38px; height: 32px; }
+  .ust .btn { padding: 6px 9px; font-size: 12.5px; }
 }
 
 @media (max-width: 760px) {
