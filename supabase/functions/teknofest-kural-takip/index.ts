@@ -13,7 +13,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const TEKNOFEST_URL = 'https://teknofest.org/tr/yarismalar/uluslararasi-elektrikli-arac-yarislari/'
 const ELEKTRONIK_REPO = Deno.env.get('ZETA_ELEKTRONIK_REPO')?.trim() || 'ALFA-ETA/alfaeta-elektronik'
-const GEMINI_MODEL = Deno.env.get('ZETA_MODEL')?.trim() || 'gemini-2.5-flash'
+const GEMINI_MODEL = Deno.env.get('ZETA_MODEL')?.trim() || 'gemini-3.5-flash-lite'
 const MAKS_PDF_BAYT = 14 * 1024 * 1024
 
 const CORS = {
