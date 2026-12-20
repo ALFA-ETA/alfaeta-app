@@ -1,0 +1,24 @@
+{
+  "name": "Alfa Eta · Takım Uygulaması",
+  "short_name": "Alfa Eta",
+  "description": "GTÜ Alfa Eta Elektrikli Araç Takımı ortak çalışma ve telemetri uygulaması",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e6e8eb",
+  "theme_color": "#B51C29",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/logo-k.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo-k.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

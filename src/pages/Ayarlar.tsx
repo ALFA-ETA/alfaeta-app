@@ -24,11 +24,11 @@ export default function AyarlarPenceresi() {
   const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['hakkinda', t('Hakkında'), 'info']]
   return (
     <Pencere kapat={() => katmanAc(null)} genislik={820} style={{ padding: 0, display: 'flex', height: 600, overflow: 'hidden' }}>
-      <div style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
+      <div className="ayar-sol" style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
         <div className="etk" style={{ fontWeight: 600, padding: '0 10px 8px' }}>{t('AYARLAR')}</div>
         {menu.map(([k, a, ik]) => <button key={k} className={`oge ${bolum === k ? 'secili' : ''}`} onClick={() => setBolum(k)}><I n={ik} s={16} />{a}</button>)}
       </div>
-      <div style={{ flex: 1, padding: '22px 28px', overflowY: 'auto' }}>
+      <div className="ayar-sag" style={{ flex: 1, padding: '22px 28px', overflowY: 'auto' }}>
         {bolum === 'profil' && <Profil />}
         {bolum === 'gorunum' && <Gorunum />}
         {bolum === 'bildirim' && <Bildirim />}
