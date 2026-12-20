@@ -10,7 +10,7 @@ export type Durum = 'on' | 'idle' | 'dnd' | 'off'
 export interface Birim { id: BirimId; ad: string; kisa: string; renk: string; ikon: string }
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
-  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
+  durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; ayrilisDurum?: KadroDurum; ayrilisNot?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
   /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
   sezonRozetler?: Record<string, string[]>
@@ -67,7 +67,9 @@ export interface Test {
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
 export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; tarih: string; rapor?: string; sezon?: string; alan?: string; /** Arşiv durum etiketi (ör. Güncel, Eski tasarım, Referans) */ etiket?: string; /** Metin/kod/CSV/PDF dosyalarından çıkarılan kısa içerik özeti (ZETA araması için) */ ozet?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
-export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string }
+export type KadroDurum = 'tam' | 'yari' | 'ayrildi'
+export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari: 'Yarı dönemde ayrıldı', ayrildi: 'Sezon içinde ayrıldı' }
+export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string; durum?: KadroDurum; not?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
 export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; aracModu?: AracKurulum; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
