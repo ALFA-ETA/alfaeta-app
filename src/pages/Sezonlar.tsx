@@ -22,6 +22,18 @@ function kucult(f: File): Promise<string> {
   })
 }
 
+/** Fotoğrafları küçültüp depoya yükler. Yüklenemeyenler kullanıcıya söylenir, yüklenenler yine de döner. */
+async function fotolariYukle(dosyalar: File[], sezon: string, s: ReturnType<typeof useS>): Promise<GaleriFoto[]> {
+  const tarih = new Date().toISOString()
+  const sonuc = await Promise.allSettled(dosyalar.map(async (x): Promise<GaleriFoto> => {
+    const ad = x.name.replace(/\.[^.]+$/, '')
+    return { id: yeniId('g'), sezon, aciklama: ad, renk: '#444', resim: await resimYukle(await kucult(x), ad, 'galeri'), tarih, yukleyen: s.ben?.id }
+  }))
+  const hatali = dosyalar.filter((_, i) => sonuc[i].status === 'rejected')
+  if (hatali.length) s.tost(`Yüklenemedi: ${hatali.slice(0, 3).map((x) => x.name).join(', ')}${hatali.length > 3 ? ` (+${hatali.length - 3})` : ''}`)
+  return sonuc.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+}
+
 // Geçmiş sezon ekleme / düzenleme (sadece takım kaptanı). Kapak ve fotoğraflar o sezonun galerisine eklenir.
 export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const s = useS()
@@ -33,12 +45,13 @@ export function SezonFormu({ z, kapat }: { z?: Sezon; kapat: () => void }) {
   const id = `${yil}-${String(yil + 1).slice(2)}`
   const ad = `${yil}–${String(yil + 1).slice(2)}`
   const var_ = !z && s.veri.sezonlar.some((x) => x.id === id)
+  const [kaydediyor, setKaydediyor] = useState(false)
   const kaydet = async () => {
-    if (var_) return
+    if (var_ || kaydediyor) return
+    setKaydediyor(true)   // fotoğraf yüklenirken ikinci kez basılıp sezon iki kez eklenmesin
     const temizOzet = ozet.map((o) => ({ ad: o.ad.trim(), deger: o.deger.trim() })).filter((o) => o.ad && o.deger)
     const yeni: Sezon = { ...(z ?? { id, ad, aktif: false, kadro: [] }), kaptan: f.kaptan.trim() || '—', arac: f.arac.trim() || '—', yarisma: f.yarisma.trim() || undefined, sonuc: f.sonuc.trim() || 'Bilgi eklenmedi', aciklama: f.aciklama.trim() || undefined, uyeSayisi: Number(f.uyeSayisi) || 0, ozet: temizOzet.length ? temizOzet : undefined }
-    const simdiIso = new Date().toISOString()
-    const g: GaleriFoto[] = await Promise.all(fotolar.map(async (x) => ({ id: yeniId('g'), sezon: yeni.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: s.ben?.id })))
+    const g: GaleriFoto[] = await fotolariYukle(fotolar, yeni.id, s)
     s.guncelle((v) => ({ ...v, sezonlar: z ? v.sezonlar.map((x) => (x.id === z.id ? yeni : x)) : [...v.sezonlar, yeni].sort((a, b) => Number(b.aktif) - Number(a.aktif) || b.id.localeCompare(a.id)), galeri: [...g, ...v.galeri] }))
     s.kaydet('sezon', z ? `${yeni.ad} sezonunun bilgilerini düzenledi` : `Geçmiş sezon ekledi: ${yeni.ad}`, [yeni.arac, yeni.sonuc].filter(Boolean).join(' · '))
     s.tost(z ? 'Sezon bilgileri güncellendi' : `${yeni.ad} sezonu eklendi, Dosya Arşivi'nde klasörü de açıldı`)
@@ -139,7 +152,9 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     const temizNot = not.trim() || undefined
     const kayitDurum = durum === 'tam' ? undefined : durum
     // Yazılan ad tam olarak bir üyenin adıyla eşleşiyorsa otomatik hesabına bağla
-    const tamEs = seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
+    // (düzenlerken hesap bağı elle kaldırıldıysa yeniden bağlanmaz)
+    const bagKaldirildi = !!duzenle?.uye && !seciliUyeId
+    const tamEs = bagKaldirildi ? undefined : seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
     if (duzenle) {
       const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
       s.guncelle((v) => ({
@@ -147,7 +162,8 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
         sezonlar: v.sezonlar.map((x) => {
           if (x.id !== z.id) return x
           const kadro = (x.kadro ?? []).map((k) => (k.id === duzenle.id ? guncel : k))
-          return { ...x, kadro, ...(rol === 'kaptan' ? { kaptan: guncel.ad } : {}) }
+          const kaptanlikBitti = duzenle.rol === 'kaptan' && rol !== 'kaptan' && x.kaptan === duzenle.ad
+          return { ...x, kadro, ...(rol === 'kaptan' ? { kaptan: guncel.ad } : kaptanlikBitti ? { kaptan: '—' } : {}) }
         }),
       }))
       s.kaydet('sezon', `${z.ad} kadrosunda ${guncel.ad} bilgisini güncelledi`, `${birim(guncel.birim).kisa} · ${KADRO_ROL[guncel.rol]}${temizGorev ? ` · ${temizGorev}` : ''}${kayitDurum ? ` · ${KADRO_DURUM[kayitDurum]}` : ''}`)
@@ -408,8 +424,8 @@ export default function Sezonlar() {
   const ekle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/'))
     if (!f.length) return
-    const simdiIso = new Date().toISOString()
-    const yeni: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: s.aktifSezonId, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: ben?.id })))
+    const yeni: GaleriFoto[] = await fotolariYukle(f, s.aktifSezonId, s)
+    if (!yeni.length) return
     s.guncelle((v) => ({ ...v, galeri: [...yeni, ...v.galeri] }))
     s.tost(`${yeni.length} fotoğraf galeriye eklendi`)
   }
@@ -470,8 +486,8 @@ export function SezonSayfasi() {
   const kadroGuncelle = (f: (l: KadroKisi[]) => KadroKisi[]) => s.guncelle((v) => ({ ...v, sezonlar: v.sezonlar.map((x) => (x.id === z.id ? { ...x, kadro: f(x.kadro ?? []) } : x)) }))
   const fotoEkle = async (fl: FileList | null) => {
     const f = [...(fl ?? [])].filter((x) => x.type.startsWith('image/')); if (!f.length) return
-    const simdiIso = new Date().toISOString()
-    const g: GaleriFoto[] = await Promise.all(f.map(async (x) => ({ id: yeniId('g'), sezon: z.id, aciklama: x.name.replace(/\.[^.]+$/, ''), renk: '#444', resim: await resimYukle(await kucult(x), x.name.replace(/\.[^.]+$/, ''), 'galeri'), tarih: simdiIso, yukleyen: s.ben?.id })))
+    const g: GaleriFoto[] = await fotolariYukle(f, z.id, s)
+    if (!g.length) return
     s.guncelle((v) => ({ ...v, galeri: [...g, ...v.galeri] })); s.kaydet('sezon', `${z.ad} galerisine ${g.length} fotoğraf ekledi`); s.tost(`${g.length} fotoğraf eklendi`)
   }
   const uyeSayisi = sezonUyeSayisi(veri.uyeler, z)

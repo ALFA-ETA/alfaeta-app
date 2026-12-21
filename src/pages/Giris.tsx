@@ -85,6 +85,13 @@ export default function Giris() {
     else if (u?.donduruldu) setTimeout(() => s.tost('Hesabın yeniden açıldı'), 300)
   }
 
+  /** Giriş yapan hesabın takım üyeliği var mı; okunamazsa null (üyeliği olmayan RLS yüzünden boş sonuç alır) */
+  const uyelikVar = async (): Promise<boolean | null> => {
+    const uid = (await sb!.auth.getSession()).data.session?.user.id
+    const { data, error } = await sb!.from('uyeler').select('id').eq('id', uid ?? '').maybeSingle()
+    return error ? null : !!data
+  }
+
   /** Online giriş adımları (Supabase Auth): şifreli giriş, maile 6 haneli kod, davet kodu, şifre belirleme */
   const ileriOnline = async () => {
     const m = mail.trim().toLowerCase()
@@ -103,7 +110,10 @@ export default function Giris() {
         const { error } = await sb!.auth.signInWithPassword({ email: m, password: sifre })
         if (error) return setHata(hataMetni(error))
         try { localStorage.setItem('alfaeta-son-mail', m) } catch { /* */ }
-        return s.yenile()
+        const uye = await uyelikVar()
+        await s.yenile()
+        if (uye === false) git('ilk-davet')   // hesabı var ama davet kodunu hiç girmemiş: davet adımından devam eder
+        return
       }
       case 'ilk-mail': case 'unut-mail': {
         if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
@@ -117,8 +127,7 @@ export default function Giris() {
         if (error) return setHata(hataMetni(error))
         if (adim === 'unut-kod') return git('unut-sifre')
         // Daha önce davetini kullanmış biri tekrar "Takıma katıl" dediyse doğrudan şifre adımına geçer
-        const { data } = await sb!.from('uyeler').select('id').eq('id', (await sb!.auth.getUser()).data.user?.id ?? '').maybeSingle()
-        return git(data ? 'ilk-sifre' : 'ilk-davet')
+        return git((await uyelikVar()) ? 'ilk-sifre' : 'ilk-davet')
       }
       case 'ilk-davet': {
         if (!/^AE-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(davet.trim())) return setHata('Davet kodu AE-XXXX-XXXX biçiminde olmalı.')

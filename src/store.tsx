@@ -3,10 +3,10 @@ import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVer
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBirak, canliDinle, farkGonder, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
+import { canliBagli, canliBirak, canliDinle, farkGonder, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
-import { cihazKaydet } from './cihaz'
+import { cihazCikis, cihazKaydet } from './cihaz'
 import { depoOnHazirla } from './depo'
 import { kendiRozetOzeti } from './rozet'
 import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
@@ -90,6 +90,7 @@ interface Kayit {
 }
 const ANAHTAR = ONLINE ? 'alfaeta-online' : 'alfaeta-demo'
 const BOSTA_DK = 10
+const OKUNDU_GECIKME = 5000
 /** Son görülme yazısı: ISO zaman ise göreli ("12 dk önce"), eski serbest yazılar olduğu gibi */
 export function sonGorulmeYazi(z: string): string {
   const t = Date.parse(z); if (!/^\d{4}-\d\d-\d\dT/.test(z) || Number.isNaN(t)) return z
@@ -236,11 +237,12 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const y = typeof x === 'function' ? x(veriRef.current) : x
     veriRef.current = y; setVeriHam(y)
   }, [])
+  const yazmaNo = useRef(0)   // kullanıcının kaç değişiklik yaptığı (tam eşitleme sırasında yeni değişiklik oldu mu)
   /** Kullanıcının yaptığı değişiklik: duruma işlenir, online'da sunucuya yazılır */
   const degistir = useCallback((f: (v: DemoVeri) => DemoVeri) => {
     const eski = veriRef.current, yeni = f(eski)
     if (yeni === eski) return
-    veriRef.current = yeni; setVeriHam(yeni)
+    veriRef.current = yeni; setVeriHam(yeni); yazmaNo.current++
     if (ONLINE) farkGonder(eski, yeni)
   }, [])
   const [baglanti, setBaglanti] = useState<Durum['baglanti']>(ONLINE ? 'yukleniyor' : 'hazir')
@@ -273,14 +275,22 @@ export function Saglayici({ children }: { children: ReactNode }) {
   // ---------- Online: oturum, veri yükleme, gerçek zamanlı ----------
   const tostRef = useRef<(m: string) => void>(() => {})
   const sonEsitle = useRef(0)
-  const sessizYenile = useCallback(async () => {
-    if (!sb || yazmaVar() || Date.now() - sonEsitle.current < 4000) return
-    sonEsitle.current = Date.now()
+  /** Tam eşitleme sürerken gelen canlı değişiklikler: indirilen (daha eski) kopyanın üstüne yeniden işlenir, kaybolmaz */
+  const esitlemeTampon = useRef<Parameters<typeof satirIsle>[]>([])
+  const esitleniyor = useRef(false)
+  /** Bütün tabloları yeniden okur (trafik harcar). enAz: son eşitlemeden bu kadar ms geçmediyse atlanır. */
+  const sessizYenile = useCallback(async (enAz = 4000) => {
+    if (!sb || esitleniyor.current || yazmaVar() || Date.now() - sonEsitle.current < enAz) return
+    esitleniyor.current = true; esitlemeTampon.current = []
+    const once = yazmaNo.current
     try {
-      const taze = eksikTamamla(await veriYukle())
-      if (yazmaVar()) return
+      const okunan = eksikTamamla(await veriYukle())
+      // Okuma sırasında kullanıcı bir şey yazdıysa indirilen kopya eskidir; sonraki eşitlemeye bırakılır
+      if (yazmaVar() || yazmaNo.current !== once) return
+      const taze = esitlemeTampon.current.reduce((v, [, tablo, r]) => satirIsle(v, tablo, r), okunan)
+      sonEsitle.current = Date.now()
       setVeri((eski) => (JSON.stringify(eski) === JSON.stringify(taze) ? eski : taze))
-    } catch { /* sessiz geç, bir sonraki odaklanmada tekrar dener */ }
+    } catch { /* sessiz geç, bir sonraki turda tekrar dener */ } finally { esitleniyor.current = false; esitlemeTampon.current = [] }
   }, [setVeri])
   const yenile = useCallback(async () => {
     if (!sb) return
@@ -288,7 +298,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const uid = data.session?.user.id ?? null
     if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
     try {
-      await bekleyenleriGonder()   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
+      await bekleyenleriGonder(uid)   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
       // Hesabını kendisi devre dışı bıraktıysa tekrar girişte açılır (sunucu işi; sezon sonunda ayrılanlar açamaz)
       const { data: acildi } = await sb.rpc('hesabimi_ac')
       let v = eksikTamamla(await veriYukle())
@@ -308,13 +318,15 @@ export function Saglayici({ children }: { children: ReactNode }) {
         degistir((x) => ({ ...x, sezonlar: b.sezonlar.map((z) => ({ ...z, kaptan: benKayit.ad })), kanallar: b.kanallar, ttr: b.ttr, takim: b.takim, alanlar: b.alanlar, kurallar: b.kurallar, roller: varsayilanRoller(b.alanlar).map((r) => (r.uyeler ? { ...r, uyeler: [] } : r)), kurulum: true }))
         v = veriRef.current
       }
-      canliDinle((tablo, r) => setVeri((x) => satirIsle(x, tablo, r)), () => { void sessizYenile() })
+      canliDinle((tablo, r) => {
+        setVeri((x) => { if (esitleniyor.current) esitlemeTampon.current.push([x, tablo, r]); return satirIsle(x, tablo, r) })
+      }, () => { void sessizYenile() })
       setBaglanti('hazir')
     } catch (e) {
       tostRef.current(`Veriler yüklenemedi: ${e instanceof Error ? e.message : e}`)
       setBaglanti('giris')
     }
-  }, [setVeri, degistir])
+  }, [setVeri, degistir, sessizYenile])
 
   useEffect(() => {
     if (!sb) return
@@ -324,18 +336,19 @@ export function Saglayici({ children }: { children: ReactNode }) {
     return () => { data.subscription.unsubscribe(); canliBirak() }
   }, [yenile])
 
-  // Pencere odağa gelince, internet dönünce ve açıkken 30 sn'de bir sessiz eşitleme:
-  // kaçırılan realtime olayları (yeni üye katılımı vb.) uygulamayı kapatıp açmadan anında yansır.
+  // Değişiklikler gerçek zamanlı kanaldan gelir. Bütün tabloları yeniden okumak pahalıdır (ücretsiz trafik kotası),
+  // bu yüzden yalnız yedek olarak yapılır: kanal bağlıyken 15 dakikada bir, kopukken dakikada bir; internet dönünce hemen.
   useEffect(() => {
     if (!sb || baglanti !== 'hazir') return
-    const esitle = () => { if (!document.hidden) void sessizYenile() }
+    const esitle = () => { if (!document.hidden) void sessizYenile(canliBagli() ? 15 * 60_000 : 60_000) }
+    const internet = () => { void sessizYenile() }
     window.addEventListener('focus', esitle)
-    window.addEventListener('online', esitle)
+    window.addEventListener('online', internet)
     document.addEventListener('visibilitychange', esitle)
-    const t = setInterval(esitle, 30_000)
+    const t = setInterval(esitle, 60_000)
     return () => {
       window.removeEventListener('focus', esitle)
-      window.removeEventListener('online', esitle)
+      window.removeEventListener('online', internet)
       document.removeEventListener('visibilitychange', esitle)
       clearInterval(t)
     }
@@ -550,26 +563,27 @@ export function Saglayici({ children }: { children: ReactNode }) {
     degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
   }, [hazirOnline, oturum, veri.uyeler, degistir])
 
-  const bulutaAyarYaz = useCallback((kaynak: Ayarlar) => {
+  /** gecikme: okundu bilgisi gibi sık değişenler uzun aralıkla toplu yazılır (her yazma üye kaydını herkese yayınlar) */
+  const bulutaAyarYaz = useCallback((gecikme = 300) => {
     if (!hazirOnline || !oturum) return
     const ts = Date.now()
     sonGorunumRef.current = ts
     if (gorunumZamanlayiciRef.current) clearTimeout(gorunumZamanlayiciRef.current)
     gorunumZamanlayiciRef.current = setTimeout(() => {
       gorunumZamanlayiciRef.current = null
-      const yeniGorunum = gorunumCikar(kaynak, ts, {
+      const yeniGorunum = gorunumCikar(ayarRef.current, ts, {
         okunanBildirim: okunanBildirimRef.current,
         okunanKanal: okunanKanalRef.current,
         okunanKanalZaman: okunanKanalZamanRef.current,
         turGoruldu: turGorulduRef.current,
       })
       degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, gorunum: yeniGorunum } : u)) }))
-    }, 300)
+    }, gecikme)
   }, [hazirOnline, oturum, degistir])
 
   useEffect(() => {
     if (!hazirOnline || !oturum) return
-    const dinle = () => bulutaAyarYaz(ayarRef.current)
+    const dinle = () => bulutaAyarYaz()
     window.addEventListener('alfaeta-tercih-degisti', dinle)
     return () => window.removeEventListener('alfaeta-tercih-degisti', dinle)
   }, [hazirOnline, oturum, bulutaAyarYaz])
@@ -578,7 +592,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const yeni = { ...ayarRef.current, ...p }
     ayarRef.current = yeni
     setAyar(yeni)
-    if (ESITLENECEK_AYARLAR.some((k) => k in p)) bulutaAyarYaz(yeni)
+    if (ESITLENECEK_AYARLAR.some((k) => k in p)) bulutaAyarYaz()
   }, [bulutaAyarYaz])
   useEffect(() => {
     if (!hazirOnline) { setAcik(null); return }
@@ -644,7 +658,17 @@ export function Saglayici({ children }: { children: ReactNode }) {
   const deger = useMemo<Durum>(() => ({
     ayar, ayarla,
     veri: veriG, guncelle: degistir,
-    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => { katmanAc(null); if (sb) void sb.auth.signOut(); else setOturum(null) },
+    ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => {
+      katmanAc(null)
+      if (!sb) { setOturum(null); return }
+      // Yalnız bu cihazın oturumu kapanır (varsayılan kapsam bütün cihazlardan çıkarır)
+      const istemci = sb
+      void (async () => {
+        if (oturum) await cihazCikis(oturum)
+        const { error } = await istemci.auth.signOut({ scope: 'local' })
+        if (error) tost(`Çıkış yapılamadı: ${error.message}`)
+      })()
+    },
     kaptan, ana, kapsam,
     konum, git: (k) => {
       setKonum(k)
@@ -652,7 +676,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
         const yeni = { ...okunanKanalRef.current, [k.kanal]: Date.now() }
         okunanKanalRef.current = yeni
         setOkunan(yeni)
-        bulutaAyarYaz(ayarRef.current)
+        bulutaAyarYaz(OKUNDU_GECIKME)
       }
     },
     sezon, aktifSezonId, sezonSec: (s) => { setSezon(s === aktifSezonId ? null : s); setKonum(s === aktifSezonId ? { sayfa: 'bugun' } : { sayfa: 'sezon' }) },
@@ -663,20 +687,20 @@ export function Saglayici({ children }: { children: ReactNode }) {
       const yeni = [...new Set([...turGorulduRef.current, id])]
       turGorulduRef.current = yeni
       setTur(yeni)
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz()
     },
     turYeniden: () => {
       const yeni = turGorulduRef.current.filter((x) => x !== oturum && !x.startsWith(`${oturum}:`))
       turGorulduRef.current = yeni
       setTur(yeni)
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz()
       katmanAc(null); setKonum({ sayfa: 'bugun' })
     },
     turTekrar: (anahtar) => {
       const yeni = turGorulduRef.current.filter((x) => x !== anahtar)
       turGorulduRef.current = yeni
       setTur(yeni)
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz()
       katmanAc(null)
     },
     okunanKanal,
@@ -684,7 +708,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       const yeni = { ...okunanKanalRef.current, [id]: Date.now() }
       okunanKanalRef.current = yeni
       setOkunan(yeni)
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz(OKUNDU_GECIKME)
     },
     okunanBildirim,
     bildirimOku: (ids) => {
@@ -694,7 +718,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       okunanBildirimRef.current = yeni
       setOkunanBildirim(yeni)
       if (oturum) try { localStorage.setItem(`alfaeta-bildirim-${oturum}`, JSON.stringify(yeni)) } catch { /* */ }
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz(OKUNDU_GECIKME)
     },
     okunanKanalZaman,
     kanalZamanOku: (kanalId, zaman) => {
@@ -702,7 +726,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
       const yeni = { ...okunanKanalZamanRef.current, [kanalId]: zaman }
       okunanKanalZamanRef.current = yeni
       setOkunanKanalZaman(yeni)
-      bulutaAyarYaz(ayarRef.current)
+      bulutaAyarYaz(OKUNDU_GECIKME)
     },
     uye: (id) => veriG.uyeler.find((u) => u.id === id),
     kanalGorunur: (id) => {

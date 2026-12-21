@@ -53,7 +53,7 @@ export default function TTR() {
     setNot('')
     const bo = bolumler.find((y) => y.id === id)!
     s.kaydet('ttr', `TTR: ${bo.ad} bölümünü ${d === 'bitti' ? 'onayladı' : d === 'duzeltme' ? 'düzeltmeye gönderdi' : 'incelemeye gönderdi'}`, notMetni)
-    s.tost(d === 'bitti' ? 'Bölüm onaylandı' : d === 'duzeltme' ? 'Düzeltme istendi, sorumlulara bildirim gitti' : 'İncelemeye gönderildi, kaptanlara bildirim gitti')
+    s.tost(d === 'bitti' ? 'Bölüm onaylandı' : d === 'duzeltme' ? 'Düzeltme istendi' : 'İncelemeye gönderildi')
   }
   const yukle = async (x: Bolum, f: File) => {
     if (!/\.(docx|pdf)$/i.test(f.name)) return s.tost('Sadece Word (.docx) ya da PDF yüklenebilir')

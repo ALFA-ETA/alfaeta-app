@@ -101,12 +101,13 @@ export async function cihazBilgisiAl(): Promise<{ ad: string; os: string; ikon: 
   return temel
 }
 
+/** Bu cihazı listeye yazar. Cihaz uzaktan çıkarıldıysa (sunucu oturumu kapatmış) buradaki oturum da kapanır. */
 export async function cihazKaydet(uyeId: string): Promise<void> {
   if (!ONLINE || !sb || !uyeId) return
   try {
     const bilgi = await cihazBilgisiAl()
     const id = `${uyeId}:${buCihazId()}`
-    await sb.from('cihazlar').upsert({
+    const { error } = await sb.from('cihazlar').upsert({
       id,
       uye_id: uyeId,
       ad: bilgi.ad,
@@ -115,7 +116,26 @@ export async function cihazKaydet(uyeId: string): Promise<void> {
       surum: typeof __SURUM__ !== 'undefined' ? __SURUM__ : '',
       son_aktif: new Date().toISOString(),
     })
-    // Aynı kullanıcının aynı işletim sistemi/PWA türündeki eski kopya kayıtlarını temizle (kısayol yenileme / sürüm artışı)
-    await sb.from('cihazlar').delete().eq('uye_id', uyeId).eq('os', bilgi.os).neq('id', id)
-  } catch { /* tablo henüz oluşturulmadıysa sessizce geç */ }
+    if (error) {
+      if (/oturum_kapatildi/.test(error.message)) await sb.auth.signOut({ scope: 'local' })
+      return
+    }
+    // Uygulama silinip yeniden kurulunca eski kimlikle kalan kopya: aynı ad ve sistemde, iki haftadır açılmamış kayıt.
+    // Son günlerde kullanılan benzer cihaz (ör. iki Windows bilgisayar) listede kalır.
+    const sinir = new Date(Date.now() - 14 * 86_400_000).toISOString()
+    await sb.from('cihazlar').delete().eq('uye_id', uyeId).eq('ad', bilgi.ad).eq('os', bilgi.os).neq('id', id).lt('son_aktif', sinir)
+  } catch { /* bağlantı yok: bir sonraki açılışta yazılır */ }
+}
+
+/** Çıkış yaparken bu cihazı listeden düşürür */
+export async function cihazCikis(uyeId: string): Promise<void> {
+  if (!ONLINE || !sb) return
+  try { await sb.from('cihazlar').delete().eq('id', `${uyeId}:${buCihazId()}`) } catch { /* çıkışı engellemesin */ }
+}
+
+/** Başka bir cihazın oturumunu kapatıp listeden çıkarır. kapandi: eski sürümle yazılmış kayıtta oturum bilinmez, yalnız listeden düşer. */
+export async function cihazKaldir(id: string): Promise<{ kapandi: boolean; hata?: string }> {
+  if (!ONLINE || !sb) return { kapandi: false }
+  const { data, error } = await sb.rpc('cihaz_kaldir', { p_id: id })
+  return error ? { kapandi: false, hata: error.message } : { kapandi: data === true }
 }

@@ -273,6 +273,7 @@ export function SesKayit({ bitti, iptal }: { bitti: (sure: string, veri?: string
       if (iptalEdildi) { akis.getTracks().forEach((x) => x.stop()); return }
       k.akis = akis
       if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
+      if (iptalEdildi) return   // beklerken kapatıldı: kapat() mikrofonu zaten bıraktı
       const an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.4
       const src = ctx.createMediaStreamSource(akis)
       // WKWebView/Safari'de destination'a bağlı olmayan AnalyserNode örnek çekmez; sessiz GainNode ile bağlanır.

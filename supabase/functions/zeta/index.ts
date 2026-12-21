@@ -3,7 +3,7 @@
 // Gizli anahtarlar (Supabase Edge Function Secrets):
 //   ZETA_API_KEY         (zorunlu)
 //   ZETA_API_URL         (isteğe bağlı, varsayılan: https://generativelanguage.googleapis.com/v1beta/openai)
-//   ZETA_MODEL           (isteğe bağlı, varsayılan: gemini-2.5-flash)
+//   ZETA_MODEL           (isteğe bağlı, varsayılan: gemini-2.5-flash-lite; "Hızlı" seviyede ilk denenen model)
 //   ZETA_YEDEK_API_KEY   (isteğe bağlı — birincil limit yerse otomatik devreye girer)
 //   ZETA_YEDEK_API_URL   (isteğe bağlı — ör. https://integrate.api.nvidia.com/v1)
 //   ZETA_YEDEK_MODEL     (isteğe bağlı — ör. meta/llama-3.3-70b-instruct)
@@ -87,6 +87,18 @@ async function ghOku(repo: string, yol: string, token: string): Promise<string |
   } catch { return null }
 }
 
+/** Dosyanın tam metni ve sürümü (blob sha). fetch yanıtı 1 MB'a kadar içerik taşır; DURUM.md dosyaları için yeterli. */
+async function ghDosya(repo: string, yol: string, token: string): Promise<{ metin: string; sha: string } | null> {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/contents/${yol}?ref=main`, { headers: ghHeaders(token) })
+    if (!r.ok) return null
+    const d = await r.json() as { content?: string; encoding?: string; sha?: string }
+    if (d.encoding !== 'base64' || typeof d.content !== 'string' || !d.sha) return null
+    const bayt = Uint8Array.from(atob(d.content.replace(/\s/g, '')), (c) => c.charCodeAt(0))
+    return { metin: new TextDecoder().decode(bayt), sha: d.sha }
+  } catch { return null }
+}
+
 function aktifSezonDosyasi(ekipReadme: string | null): string {
   const m = ekipReadme?.match(/Aktif sezon:.*?`([^`]+\.yaml)`/i)
   return m ? `ekip/${m[1]}` : 'ekip/2026-2027.yaml'
@@ -147,22 +159,52 @@ function dosyaIzniKontrol(dosya: string, bolumler: string[], kaptanMi: boolean, 
   return { ok: false, hata: `Yalnızca kendi bölümünün DURUM.md dosyasını (${bolumler.map((b) => `${b}/DURUM.md`).join(', ')}) güncelleyebilirsin.` }
 }
 
-function prOneriAyikla(cevap: string): { temizCevap: string; prOneri?: { dosya: string; baslik: string; ozet: string; icerik: string } } {
-  const re = /```zeta-pr\s*([\s\S]*?)```/
-  const m = cevap.match(re)
-  if (!m) return { temizCevap: cevap }
-  const temizCevap = cevap.replace(re, '').trim()
-  try {
-    const p = JSON.parse(m[1].trim()) as Record<string, unknown>
-    const dosya = String(p.dosya ?? '').trim()
-    const baslik = String(p.baslik ?? '').trim()
-    const ozet = String(p.ozet ?? '').trim()
-    const icerik = String(p.icerik ?? '')
-    if (dosya && baslik && icerik.trim()) {
-      return { temizCevap, prOneri: { dosya, baslik, ozet, icerik } }
-    }
-  } catch { /* JSON bozuksa sadece metni göster */ }
-  return { temizCevap }
+interface PrOneri { dosya: string; baslik: string; ozet: string; icerik: string; taban?: string }
+
+/** Metindeki ilk tam JSON nesnesini bulur. Dize içindeki süslü parantez ve ``` işaretlerine aldanmaz. */
+function jsonNesnesi(metin: string, bas: number): { govde: string; son: number } | null {
+  const i = metin.indexOf('{', bas)
+  if (i < 0) return null
+  let derinlik = 0, dizede = false
+  for (let k = i; k < metin.length; k++) {
+    const c = metin[k]
+    if (dizede) { if (c === '\\') k++; else if (c === '"') dizede = false; continue }
+    if (c === '"') dizede = true
+    else if (c === '{') derinlik++
+    else if (c === '}' && --derinlik === 0) return { govde: metin.slice(i, k + 1), son: k + 1 }
+  }
+  return null
+}
+
+/** Cevaptaki zeta-pr bloğunu ayırır. Blok yarım ya da bozuksa kullanıcıya ham JSON gösterilmez. */
+function prBlokAyikla(cevap: string): { temizCevap: string; blok: Record<string, unknown> | null; varMi: boolean } {
+  const bas = cevap.indexOf('```zeta-pr')
+  if (bas < 0) return { temizCevap: cevap, blok: null, varMi: false }
+  const nesne = jsonNesnesi(cevap, bas)
+  const kalan = nesne ? cevap.slice(nesne.son).replace(/^\s*```/, '') : ''
+  const temizCevap = (cevap.slice(0, bas) + kalan).trim()
+  if (!nesne) return { temizCevap, blok: null, varMi: true }
+  try { return { temizCevap, blok: JSON.parse(nesne.govde) as Record<string, unknown>, varMi: true } } catch { return { temizCevap, blok: null, varMi: true } }
+}
+
+/**
+ * Modelin istediği değişikliği dosyanın GÜNCEL tam hâline uygular. Model dosyanın tamamını yeniden yazmaz: yalnız
+ * değişecek parçaları verir; böylece kısaltılmış bir cevap dosyanın geri kalanını silemez.
+ */
+async function prOneriKur(blok: Record<string, unknown>, token: string): Promise<{ oneri?: PrOneri; hata?: string }> {
+  const dosya = String(blok.dosya ?? '').trim(), baslik = String(blok.baslik ?? '').trim(), ozet = String(blok.ozet ?? '').trim()
+  if (!dosya || !baslik) return { hata: 'öneride dosya ya da başlık eksik' }
+  const mevcut = await ghDosya(ELEKTRONIK_REPO, dosya, token)
+  if (!mevcut) return { hata: `${dosya} depodan okunamadı` }
+  let icerik = mevcut.metin
+  const degisiklikler = Array.isArray(blok.degisiklikler) ? blok.degisiklikler as { eski?: unknown; yeni?: unknown }[] : []
+  if (!degisiklikler.length) return { hata: 'öneride değişiklik yok' }
+  for (const d of degisiklikler) {
+    const eski = String(d.eski ?? ''), yeni = String(d.yeni ?? '')
+    if (!eski.trim() || icerik.split(eski).length !== 2) return { hata: `değişecek bölüm ${dosya} içinde tek olarak bulunamadı` }
+    icerik = icerik.replace(eski, () => yeni)
+  }
+  return icerik === mevcut.metin ? { hata: 'öneri dosyada bir şey değiştirmiyor' } : { oneri: { dosya, baslik, ozet, icerik, taban: mevcut.sha } }
 }
 
 function base64Utf8(metin: string): string {
@@ -179,9 +221,21 @@ async function korumaliPrAc(
   baslik: string,
   ozet: string,
   icerik: string,
+  taban?: string,
 ): Promise<{ ok: true; prUrl: string; prNo: number; dal: string } | { ok: false; hata: string }> {
   const headers = { ...ghHeaders(token), 'Content-Type': 'application/json' }
   const base = `https://api.github.com/repos/${ELEKTRONIK_REPO}`
+
+  // Öneri eski bir sürüme dayanıyorsa başkasının araya giren değişikliğini silmesin
+  const mevcut = await ghDosya(ELEKTRONIK_REPO, dosya, token)
+  if (!mevcut) return { ok: false, hata: `${dosya} depodan okunamadı.` }
+  if (taban && taban !== mevcut.sha) return { ok: false, hata: 'Dosya bu öneriden sonra değişmiş. ZETA\'dan güncel hâliyle yeniden iste.' }
+  if (!taban) {   // sürüm bilgisi olmayan eski öneri: mevcut satırların çoğu duruyorsa kabul edilir
+    const yeniSatir = new Set(icerik.split('\n').map((x) => x.trim()))
+    const eskiSatir = mevcut.metin.split('\n').map((x) => x.trim()).filter(Boolean)
+    const kayip = eskiSatir.filter((x) => !yeniSatir.has(x)).length
+    if (kayip > eskiSatir.length * 0.2) return { ok: false, hata: 'Bu öneri dosyanın büyük bölümünü siliyor, PR açılmadı. ZETA\'dan öneriyi yeniden iste.' }
+  }
 
   const refRes = await fetch(`${base}/git/ref/heads/main`, { headers })
   if (!refRes.ok) return { ok: false, hata: `GitHub main dalı okunamadı (${refRes.status}).` }
@@ -203,9 +257,6 @@ async function korumaliPrAc(
   })
   if (!yeniDalRes.ok) return { ok: false, hata: `Yeni dal açılamadı (${yeniDalRes.status}). Token'da Contents: Read & Write yetkisi olmalı.` }
 
-  const mevcutRes = await fetch(`${base}/contents/${dosya}?ref=main`, { headers })
-  const mevcutSha = mevcutRes.ok ? ((await mevcutRes.json()) as { sha?: string }).sha : undefined
-
   const yazRes = await fetch(`${base}/contents/${dosya}`, {
     method: 'PUT',
     headers,
@@ -213,7 +264,7 @@ async function korumaliPrAc(
       message: `${baslik} (${uyeAd} · ZETA)`,
       content: base64Utf8(icerik.endsWith('\n') ? icerik : `${icerik}\n`),
       branch: dal,
-      ...(mevcutSha ? { sha: mevcutSha } : {}),
+      sha: mevcut.sha,
     }),
   })
   if (!yazRes.ok) return { ok: false, hata: `Dosya dala yazılamadı (${yazRes.status}).` }
@@ -262,13 +313,9 @@ type ZetaSeviye = 'hizli' | 'dengeli' | 'pro'
 const calisanModeller: Partial<Record<ZetaSeviye, string>> = {}
 
 function modelOkunur(m: string): string {
-  const s = m.toLowerCase()
-  if (s.includes('3.5-flash-lite')) return 'Gemini 3.5 Flash-Lite'
-  if (s.includes('2.5-flash-lite')) return 'Gemini 2.5 Flash-Lite'
-  if (s.includes('2.5-pro')) return 'Gemini 2.5 Pro'
-  if (s.includes('2.5-flash')) return 'Gemini 2.5 Flash'
-  if (s.includes('2.0-flash')) return 'Gemini 2.0 Flash'
-  if (s.includes('llama-3.3-70b')) return 'Llama 3.3 70B'
+  const g = m.match(/gemini-(\d+(?:\.\d+)?)-(flash-lite|flash|pro)/i)
+  if (g) return `Gemini ${g[1]} ${{ 'flash-lite': 'Flash-Lite', flash: 'Flash', pro: 'Pro' }[g[2].toLowerCase()]}`
+  if (/llama-3\.3-70b/i.test(m)) return 'Llama 3.3 70B'
   return m
 }
 
@@ -289,17 +336,26 @@ async function aiCagir(
       messages,
     }
     if (dusunmeKapali) payload.reasoning_effort = 'none'
-    const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '')
-      return { ok: false as const, status: res.status, detay: errText.slice(0, 200) }
+    try {
+      const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(55_000),
+      })
+      if (!res.ok) {
+        // Sağlayıcının hata metni yalnız sunucu günlüğüne yazılır
+        console.error(`ZETA sağlayıcı ${model}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`)
+        return { ok: false as const, status: res.status }
+      }
+      const data = await res.json() as { choices?: { message?: { content?: string }; finish_reason?: string }[] }
+      const cevap = data.choices?.[0]?.message?.content?.trim()
+      if (!cevap) return { ok: false as const, status: 502 }   // boş cevap: sıradaki model denenir
+      return { ok: true as const, cevap, kesildi: data.choices?.[0]?.finish_reason === 'length' }
+    } catch (e) {
+      console.error(`ZETA sağlayıcı ${model}: ${e instanceof Error ? e.message : e}`)
+      return { ok: false as const, status: 504 }
     }
-    const data = await res.json() as { choices?: { message?: { content?: string } }[] }
-    return { ok: true as const, cevap: data.choices?.[0]?.message?.content?.trim() || 'Şu an yanıt üretemedim, tekrar dener misin?' }
   }
   const dusunmeKapat = hizliFlashMi && !opts?.dusun
   const ilk = await yap(dusunmeKapat)
@@ -345,6 +401,7 @@ Deno.serve(async (req) => {
     baslik?: string
     ozet?: string
     icerik?: string
+    taban?: string
   }
   try { body = await req.json() } catch { return json({ hata: 'Geçersiz istek' }, 400) }
 
@@ -374,7 +431,7 @@ Deno.serve(async (req) => {
     const izin = dosyaIzniKontrol(dosya, kadro.bolumler, kaptanMi, kadro.tumBolumler)
     if (!izin.ok) return json({ hata: izin.hata }, 403)
 
-    const pr = await korumaliPrAc(ghToken, uye.ad ?? 'Üye', dosya, baslik, ozet, icerik)
+    const pr = await korumaliPrAc(ghToken, uye.ad ?? 'Üye', dosya, baslik, ozet, icerik, body.taban ? String(body.taban) : undefined)
     if (!pr.ok) return json({ hata: pr.hata }, 502)
     return json({ prUrl: pr.prUrl, prNo: pr.prNo, dal: pr.dal })
   }
@@ -392,10 +449,13 @@ Deno.serve(async (req) => {
   }
 
   // Önce kalıcı veritabanı kotasını dene (soğuk başlangıçta sıfırlanmaz + takım geneli tavanı korur), yoksa bellek kotasına düş
+  // Limitleri istemcinin belirleyememesi için fonksiyon yalnız service_role ile çağrılır (migration 0012)
+  const sbSunucu = createClient(sbUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   let kota: { ok: boolean; kalan: number; sebep?: string } = { ok: true, kalan: GUNLUK_LIMIT }
+  let kotaDb = false
   try {
-    const { data: dbKota, error: dbKotaErr } = await sb.rpc('zeta_kota_artir', {
-      p_gun: bugun,
+    const { data: dbKota, error: dbKotaErr } = await sbSunucu.rpc('zeta_kota_al', {
+      p_uye: uid,
       p_kisi_limit: GUNLUK_LIMIT,
       p_takim_limit: TAKIM_GUNLUK_LIMIT,
       p_model: body.seviye ?? 'hizli',
@@ -403,6 +463,7 @@ Deno.serve(async (req) => {
     const satir = Array.isArray(dbKota) ? dbKota[0] : dbKota
     if (!dbKotaErr && satir && typeof satir.ok === 'boolean') {
       kota = { ok: satir.ok, kalan: Number(satir.kalan ?? 0), sebep: String(satir.sebep ?? '') }
+      kotaDb = true
     } else {
       kota = kotaKontrol(uid)
     }
@@ -414,6 +475,13 @@ Deno.serve(async (req) => {
       ? `Takımın günlük ZETA soru tavanına (${TAKIM_GUNLUK_LIMIT}) ulaşıldı. Gece 00:00'da yenilenecek.`
       : `Günlük ZETA soru limitine (${GUNLUK_LIMIT}) ulaştın. Gece 00:00'da yenilenecek.`
     return json({ hata: mesaj, kalan: kota.kalan, limit: GUNLUK_LIMIT }, 429)
+  }
+
+  /** Cevap alınamadıysa harcanan hakkı geri verir ve kalan hakkı döndürür */
+  const kotaIade = async (): Promise<number> => {
+    if (kotaDb) { const { error } = await sbSunucu.rpc('zeta_kota_iade', { p_uye: uid }); if (error) return kota.kalan }
+    else { const m = sayac.get(uid); if (m) m.n = Math.max(0, m.n - 1) }
+    return kota.kalan + 1
   }
 
   const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim() || ''
@@ -431,6 +499,7 @@ Deno.serve(async (req) => {
   const kuralLazim = !sadeSelam && mod === 'genel' && /(kural|teknofest|kitap|b[öo]l[üu]m|[şs]artname|sartname|de[ğg]i[şs]|degis|limit|sigorta|gerilim|a[ğg][ıi]rl[ıi]k|agirlik|yar[ıi][şs]|pist|teknik kontrol)/i.test(sonBaglamMetin)
   const repoLazim = !sadeSelam && mod === 'genel' && elektronikYetki && !!ghToken && /(github|repo|durum\.md|\bpr\b|pull|hatlar|dtc|can\b|firmware|kod|yaz[ıi]l[ıi]m|stm32|bms|aks|telemetri|elektrik kural)/i.test(sonBaglamMetin)
   const repoAktif = repoLazim
+  const prIstegi = repoLazim && /(\bpr\b|pull request|durum\.md|(güncelle|guncelle|işle|isle|ekle|kaydet|yaz)(r m[ıi]s[ıi]n|yelim|$|\s|[.!?]))/i.test(soru)
 
   // Yalnızca soruyla ilgili tabloları paralel çek (basit sorularda gereksiz 15 tablo ve binlerce token yüklenmesin)
   const bos = Promise.resolve({ data: [] as Record<string, unknown>[] })
@@ -468,7 +537,9 @@ Deno.serve(async (req) => {
     if (!okunacakBolum.size) repoKadro.tumBolumler.slice(0, 4).forEach((b) => okunacakBolum.add(b))
     const durumlar = await Promise.all([...okunacakBolum].slice(0, 4).map(async (b) => {
       const txt = await ghOku(ELEKTRONIK_REPO, `${b}/DURUM.md`, ghToken)
-      return txt ? `=== ${b}/DURUM.md ===\n${txt.slice(0, 3200)}` : ''
+      // Güncelleme isteğinde dosyanın tamamı gerekir: model değişecek satırları birebir alıntılar
+      const sinir = prIstegi ? 24_000 : 3200
+      return txt ? `=== ${b}/DURUM.md ===\n${txt.slice(0, sinir)}${txt.length > sinir ? '\n(… dosyanın devamı burada gösterilmedi)' : ''}` : ''
     }))
     repoBaglam = [
       `=== CANLI GITHUB REPOSU (${ELEKTRONIK_REPO}) | YETKİLİ BÖLÜMLER: ${kaptanMi ? 'TÜM BÖLÜMLER (Kaptan)' : (repoKadro.bolumler.join(', ') || 'Atanmamış')} ===`,
@@ -586,23 +657,25 @@ Deno.serve(async (req) => {
   const envModel = Deno.env.get('ZETA_MODEL') ?? 'gemini-2.5-flash-lite'
   const geminiMi = baseUrl.includes('generativelanguage.googleapis.com')
   const seviye: ZetaSeviye = body.seviye === 'pro' ? 'pro' : body.seviye === 'dengeli' ? 'dengeli' : 'hizli'
+  // Kapanan modeller 404 döner ve sıradakine geçilir; güncel liste: ai.google.dev/gemini-api/docs/deprecations
   const seviyeHavuzu: Record<ZetaSeviye, string[]> = {
-    hizli: [envModel, 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'],
-    dengeli: ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
-    pro: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
+    hizli: [envModel, 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
+    dengeli: ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
+    pro: ['gemini-2.5-pro', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'],
   }
   const onbellekModel = calisanModeller[seviye]
   const modelListesi = geminiMi
     ? [...new Set([...(onbellekModel ? [onbellekModel] : []), ...seviyeHavuzu[seviye]])]
     : [envModel]
   const derinAnaliz = seviye !== 'hizli' || ekVar || /(detayl[ıi]|analiz|hesapla|tasarla|kar[şs][ıi]la[şs]t[ıi]r|rapor haz[ıi]rla|\bpr\s*(a[çc]|olu[şs]tur))/i.test(soru)
-  const cagirOpts = { dusun: derinAnaliz, maxTokens: derinAnaliz ? 2400 : 1000 }
+  // Düşünen modellerde düşünme de bu sınırdan harcar; dar tutulursa cevap boş ya da yarım gelir
+  const cagirOpts = { dusun: derinAnaliz, maxTokens: derinAnaliz || prIstegi ? 8000 : 1500 }
   const gecmis = (body.gecmis ?? []).slice(-6).map((m) => ({
     role: m.rol === 'assistant' ? 'assistant' : 'user',
     content: String(m.metin ?? '').slice(0, 800),
   }))
   const sistemMesaji = repoBaglam
-    ? `${SISTEM_TALIMATI}\n8. GITHUB REPOSU: Elektronik reposu (${ELEKTRONIK_REPO}) canlı olarak aşağıda verilmiştir. Kural, haberleşme hattı (hatlar.yaml), arıza kodu (dtc.yaml) ve bölüm DURUM.md sorularını bu dosyalara dayanarak yanıtla. Üye açıkça kendi bölümünün DURUM.md dosyasını PR ile güncellemeyi isterse cevabın en sonuna \`\`\`zeta-pr\\n{"dosya":"<bolum>/DURUM.md","baslik":"...","ozet":"...","icerik":"..."}\\n\`\`\` bloğu ekle; sadece soru soruluyorsa ekleme.`
+    ? `${SISTEM_TALIMATI}\n8. GITHUB REPOSU: Elektronik reposu (${ELEKTRONIK_REPO}) canlı olarak aşağıda verilmiştir. Kural, haberleşme hattı (hatlar.yaml), arıza kodu (dtc.yaml) ve bölüm DURUM.md sorularını bu dosyalara dayanarak yanıtla. Üye açıkça kendi bölümünün DURUM.md dosyasını PR ile güncellemeyi isterse cevabın en sonuna şu bloğu ekle: \`\`\`zeta-pr\\n{"dosya":"<bolum>/DURUM.md","baslik":"...","ozet":"...","degisiklikler":[{"eski":"dosyadan BİREBİR alıntı","yeni":"yerine gelecek metin"}]}\\n\`\`\`. Dosyanın tamamını yazma, yalnız değişen yerleri ver. "eski" dosyada tam olarak bir kez geçen satır(lar) olmalı; yeni satır eklemek için komşu satırı "eski"ye koy, "yeni"de o satırı da tekrar yaz. Bilmediğin değeri uydurma; sadece soru soruluyorsa ekleme.`
     : SISTEM_TALIMATI
   const kullanilanHak = Math.max(1, GUNLUK_LIMIT - kota.kalan)
   const durumSatiri = (m: string) =>
@@ -630,15 +703,26 @@ Deno.serve(async (req) => {
       sonuc = await aiCagir(yedekUrl, yedekKey, kullanilanModel, mesajKur(kullanilanModel), cagirOpts)
     }
     if (!sonuc.ok) {
-      return json({ hata: `AI sağlayıcı hatası (${sonuc.status})`, detay: sonuc.detay, kalan: kota.kalan }, 502)
+      const kalan = await kotaIade()
+      const hata = sonuc.status === 429 ? 'ZETA şu an çok yoğun. Birkaç dakika sonra tekrar dene, bu soru hakkından düşmedi.' : `ZETA şu an cevap veremiyor (${sonuc.status}). Bu soru hakkından düşmedi.`
+      return json({ hata, kalan, limit: GUNLUK_LIMIT }, 502)
     }
+    const kesikNot = sonuc.kesildi ? '\n\n*(Cevap uzunluk sınırında kesildi. "Devam et" yazabilirsin.)*' : ''
     if (repoKadro) {
-      const { temizCevap, prOneri } = prOneriAyikla(sonuc.cevap)
-      const gecerliPr = prOneri && dosyaIzniKontrol(prOneri.dosya, repoKadro.bolumler, kaptanMi, repoKadro.tumBolumler).ok ? prOneri : undefined
-      return json({ cevap: temizCevap, kalan: kota.kalan, limit: GUNLUK_LIMIT, model: kullanilanModel, ...(gecerliPr ? { prOneri: gecerliPr } : {}) })
+      const { temizCevap, blok, varMi } = prBlokAyikla(sonuc.cevap)
+      let prOneri: PrOneri | undefined, uyari = varMi && !blok ? 'öneri yarım kaldı' : ''
+      if (blok) {
+        const izin = dosyaIzniKontrol(String(blok.dosya ?? ''), repoKadro.bolumler, kaptanMi, repoKadro.tumBolumler)
+        const r = izin.ok ? await prOneriKur(blok, ghToken) : { hata: izin.hata }
+        prOneri = 'oneri' in r ? r.oneri : undefined
+        uyari = r.hata ?? ''
+      }
+      const cevap = temizCevap + (uyari ? `\n\n*(PR önerisi hazırlanamadı: ${uyari.replace(/\.$/, '')}. Değişikliği biraz daha net yazıp tekrar iste.)*` : kesikNot)
+      return json({ cevap: cevap.trim(), kalan: kota.kalan, limit: GUNLUK_LIMIT, model: kullanilanModel, ...(prOneri ? { prOneri } : {}) })
     }
-    return json({ cevap: sonuc.cevap, kalan: kota.kalan, limit: GUNLUK_LIMIT, model: kullanilanModel })
+    return json({ cevap: sonuc.cevap + kesikNot, kalan: kota.kalan, limit: GUNLUK_LIMIT, model: kullanilanModel })
   } catch (e) {
-    return json({ hata: `AI bağlantısı başarısız: ${e instanceof Error ? e.message : String(e)}`, kalan: kota.kalan }, 502)
+    console.error('ZETA beklenmeyen hata', e)
+    return json({ hata: 'ZETA şu an cevap veremiyor. Bu soru hakkından düşmedi.', kalan: await kotaIade(), limit: GUNLUK_LIMIT }, 502)
   }
 })

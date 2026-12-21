@@ -114,7 +114,7 @@ export default function Takvim() {
                 ))}
               </div>
             )}
-            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Eklenen her şey sana bildirim olarak gelir.</div>}
+            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Toplantılar sana bildirim olarak da gelir.</div>}
           </div>
         </div>
       </div>
@@ -213,14 +213,14 @@ export function EtkinlikEkle({ kapat, tarih, tur: ilkTur = 'calisma', duzenle }:
     } else {
       s.guncelle((v) => ({ ...v, etkinlikler: [...v.etkinlikler, e] }))
       s.kaydet('takvim', `Takvime ${TUR_AD[tur]} ekledi`, `${baslik.trim()} · ${gun} ${saat}`)
-      s.tost(tur === 'etkinlik' ? (bild.simdi ? 'Etkinlik takvime eklendi, bildirim gitti' : 'Etkinlik takvime eklendi') : !bild.simdi ? (tur === 'toplanti' ? 'Online toplantı planlandı' : 'Çalışma takvime eklendi') : tur === 'toplanti' ? 'Online toplantı planlandı, katılımcılara bildirim gitti' : 'Çalışma takvime eklendi, birime bildirim gitti')
+      s.tost(tur === 'etkinlik' ? 'Etkinlik takvime eklendi' : tur === 'calisma' ? 'Çalışma takvime eklendi' : bild.simdi ? 'Online toplantı planlandı, katılımcılara bildirim gitti' : 'Online toplantı planlandı')
     }
     kapat()
   }
   return (
     <Pencere kapat={kapat} genislik={520}>
       <h2>{duzenle ? `${tur === 'toplanti' ? 'Canlı toplantıyı' : tur === 'etkinlik' ? 'Etkinliği' : 'Çalışmayı'} düzenle` : (tur === 'toplanti' ? 'Online toplantı planla' : tur === 'etkinlik' ? 'Etkinlik ekle' : 'Çalışma ekle')}</h2>
-      {!duzenle && <div className="etk" style={{ marginBottom: 14 }}>Takvime eklenir ve katılımcılara bildirim gider.</div>}
+      {!duzenle && <div className="etk" style={{ marginBottom: 14 }}>{tur === 'toplanti' ? 'Takvime eklenir ve katılımcılara bildirim gider.' : 'Katılımcıların takviminde görünür.'}</div>}
       <div className="form-satir"><Sekme secenek={[['calisma', 'Çalışma'], ['toplanti', 'Canlı Toplantı'], ['etkinlik', 'Etkinlik']]} deger={tur} degis={setTur} /></div>
       <div className="form-satir"><label>Başlık</label><input className="alan" autoFocus value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder={tur === 'toplanti' ? 'Örn. TTR planlama toplantısı' : tur === 'etkinlik' ? 'Örn. Takım yemeği' : 'Örn. BMS hücre testi'} /></div>
       <div className="yan-yana">

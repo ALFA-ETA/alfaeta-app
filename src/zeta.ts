@@ -7,9 +7,9 @@ import { ONLINE, sb } from './online'
 export type ZetaMod = 'genel' | 'malzeme'
 export type ZetaSeviye = 'hizli' | 'dengeli' | 'pro'
 export interface ZetaEk { ad: string; icerik: string; etiket?: string }
-export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string }
+export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string; /** Önerinin dayandığı dosya sürümü (git blob sha); dosya bu arada değiştiyse PR açılmaz */ taban?: string }
 export interface ZetaPrSonuc { url: string; no: number; dal: string }
-export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; ekAdlar?: string[]; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc }
+export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; ekAdlar?: string[]; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc; /** Kota/bağlantı uyarısı: sohbet bağlamına katılmaz */ hata?: boolean }
 export interface ZetaSonuc {
   cevap: string
   kaynak: 'ai' | 'yerel'
@@ -78,6 +78,14 @@ function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, ben
   return botCevap(soru, aktifBirim ?? 'elektronik', malzemeler)
 }
 
+/** Edge Function 2xx dışı döndüğünde supabase-js gövdeyi error.context içinde (Response) verir */
+async function hataGovdesi(data: unknown, error: unknown): Promise<Record<string, unknown> | null> {
+  if (data && typeof data === 'object') return data as Record<string, unknown>
+  const yanit = (error as { context?: unknown } | null)?.context
+  if (!(yanit instanceof Response)) return null
+  try { return await yanit.clone().json() as Record<string, unknown> } catch { return null }
+}
+
 /** ZETA'ya soru sorar. Online'da Supabase Edge Function kullanır; kurulu değilse yerel aramaya düşer. */
 export async function zetaSor(
   soru: string,
@@ -97,7 +105,7 @@ export async function zetaSor(
           mod,
           seviye,
           birim: aktifBirim,
-          gecmis: gecmis.slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })),
+          gecmis: gecmis.filter((m) => !m.hata).slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })),
           ...(ekler.length ? { ekler: ekler.slice(0, 3).map((e) => ({ ad: e.ad, icerik: e.icerik.slice(0, 12000), etiket: e.etiket })) } : {}),
         },
       })
@@ -105,14 +113,11 @@ export async function zetaSor(
         const d = data as { cevap: string; kalan?: number; limit?: number; model?: string; prOneri?: ZetaPrOneri }
         return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, model: d.model, prOneri: d.prOneri }
       }
-      let errData: Record<string, unknown> | null = (data && typeof data === 'object') ? data as Record<string, unknown> : null
-      if (!errData && error && 'context' in error && error.context instanceof Response) {
-        try { errData = await error.context.clone().json() as Record<string, unknown> } catch { /* JSON değil */ }
-      }
+      const errData = await hataGovdesi(data, error)
       if (errData && 'hata' in errData && !('yapilandirilmadi' in errData)) {
         const hata = String(errData.hata)
         const kalan = typeof errData.kalan === 'number' ? errData.kalan : undefined
-        return { cevap: hata, kaynak: 'ai', kalan, hata }
+        return { cevap: hata, kaynak: 'ai', kalan, limit: typeof errData.limit === 'number' ? errData.limit : undefined, hata }
       }
     } catch {
       // Edge Function henüz yayınlanmadıysa yerel aramaya düş
@@ -131,14 +136,14 @@ export async function zetaPrAc(pr: ZetaPrOneri): Promise<{ ok: true; pr: ZetaPrS
   if (!ONLINE || !sb) return { ok: false, hata: 'PR açmak için çevrimiçi oturum gerekli.' }
   try {
     const { data, error } = await sb.functions.invoke('zeta', {
-      body: { islem: 'pr_ac', dosya: pr.dosya, baslik: pr.baslik, ozet: pr.ozet, icerik: pr.icerik },
+      body: { islem: 'pr_ac', dosya: pr.dosya, baslik: pr.baslik, ozet: pr.ozet, icerik: pr.icerik, taban: pr.taban },
     })
     if (!error && data && typeof data === 'object' && 'prUrl' in data) {
       const d = data as { prUrl: string; prNo: number; dal: string }
       return { ok: true, pr: { url: d.prUrl, no: d.prNo, dal: d.dal } }
     }
-    const hata = (data && typeof data === 'object' && 'hata' in data) ? String((data as { hata: unknown }).hata) : (error?.message ?? 'PR açılamadı.')
-    return { ok: false, hata }
+    const govde = await hataGovdesi(data, error)
+    return { ok: false, hata: typeof govde?.hata === 'string' ? govde.hata : (error?.message ?? 'PR açılamadı.') }
   } catch (e) {
     return { ok: false, hata: e instanceof Error ? e.message : 'PR açılırken bağlantı hatası oluştu.' }
   }

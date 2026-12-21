@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, KURALLAR, mezunMu } from './data/demo'
 import { dosyaUrl, dosyaYukle } from './depo'
 import { useS } from './store'
-import { blobIndir, taahhutnameBaytOku, taahhutnameListele, taahhutnameYukleVeKaydet, type TaahhutnameKayit } from './taahhutnameDepo'
+import { taahhutnameBaytOku, taahhutnameListele, taahhutnameYukleVeKaydet, type TaahhutnameKayit } from './taahhutnameDepo'
 import { sablondanTaahhutnamePdfUret, sezonSenesiStr, taahhutnameDosyaAdi, taahhutnamePdfUret } from './taahhutnamePdf'
 import { boyutYaz, I, Rozet } from './ui'
+import { dosyaIndir } from './xlsx'
 
 const VARSAYILAN_KONUM = { adX: 0.21, adY: 0.815, imzaX: 0.13, imzaY: 0.835 }
 
@@ -23,6 +24,9 @@ export default function TaahhutnameImza() {
   const [sablonSayfalar, setSablonSayfalar] = useState<string[]>([])
   const [sablonBayt, setSablonBayt] = useState<Uint8Array | null>(null)
   const [sablonOkunuyor, setSablonOkunuyor] = useState(false)
+  const [sablonHata, setSablonHata] = useState(false)
+  const [listeHata, setListeHata] = useState(false)
+  const [deneme, setDeneme] = useState(0)   // "Tekrar dene" ile iki okuma da yinelenir
 
   const [tamAd, setTamAd] = useState(ben?.ad ?? '')
   const [ogrenciNo, setOgrenciNo] = useState('')
@@ -41,43 +45,48 @@ export default function TaahhutnameImza() {
   useEffect(() => {
     let iptal = false
     if (!ben?.id) { setYukleniyor(false); return }
+    setYukleniyor(true); setListeHata(false)
     void taahhutnameListele(sezon.id)
       .then((liste) => {
         if (iptal) return
         setMevcut(liste.find((x) => x.uye_id === ben.id) ?? null)
         setYukleniyor(false)
       })
-      .catch(() => { if (!iptal) setYukleniyor(false) })
+      .catch(() => { if (!iptal) { setListeHata(true); setYukleniyor(false) } })
     return () => { iptal = true }
-  }, [ben?.id, sezon.id])
+  }, [ben?.id, sezon.id, deneme])
 
   // Sezonun resmi PDF şablonu yüklüyse sayfalarını uygulama içinde önizlemek üzere render et
   useEffect(() => {
     let iptal = false
+    let yukleme: { destroy: () => Promise<void> } | null = null
+    setSablonHata(false); setSablonSayfalar([]); setSablonBayt(null)
     if (!sablon?.ref) {
-      setSablonSayfalar([])
-      setSablonBayt(null)
+      setSablonOkunuyor(false)
       return
     }
     setSablonOkunuyor(true)
     void (async () => {
       try {
         const url = await dosyaUrl(sablon.ref)
-        if (!url || iptal) return
+        if (iptal) return
+        if (!url) throw new Error('adres alınamadı')
         const r = await fetch(url)
-        if (!r.ok || iptal) return
+        if (iptal) return
+        if (!r.ok) throw new Error(String(r.status))
         const bayt = new Uint8Array(await r.arrayBuffer())
         if (iptal) return
-        setSablonBayt(bayt)
 
         const [pdfjsLib, workerMod] = await Promise.all([
           import('pdfjs-dist'),
           import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
         ])
         pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default
-        const doc = await pdfjsLib.getDocument({ data: bayt.slice() }).promise
+        const gorev = pdfjsLib.getDocument({ data: bayt.slice() })
+        yukleme = gorev
+        const doc = await gorev.promise
         const goruntuler: string[] = []
-        for (let i = 1; i <= doc.numPages; i++) {
+        for (let i = 1; i <= doc.numPages && !iptal; i++) {
           const sf = await doc.getPage(i)
           const vp = sf.getViewport({ scale: 1.35 })
           const c = document.createElement('canvas')
@@ -89,15 +98,17 @@ export default function TaahhutnameImza() {
           await sf.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise
           goruntuler.push(c.toDataURL('image/jpeg', 0.85))
         }
-        if (!iptal) setSablonSayfalar(goruntuler)
+        // Şablon ancak üye bütün sayfalarını görebiliyorsa imzaya açılır
+        if (!iptal) { setSablonSayfalar(goruntuler); setSablonBayt(bayt) }
       } catch {
-        if (!iptal) setSablonSayfalar([])
+        if (!iptal) setSablonHata(true)
       } finally {
+        void yukleme?.destroy()
         if (!iptal) setSablonOkunuyor(false)
       }
     })()
     return () => { iptal = true }
-  }, [sablon?.ref])
+  }, [sablon?.ref, deneme])
 
   const imzalayabilir = !mevcut || mevcut.durum === 'reddedildi'
 
@@ -118,7 +129,8 @@ export default function TaahhutnameImza() {
       ctx.lineWidth = 2.4
       ctx.strokeStyle = '#111827'
     }
-  }, [imzalayabilir, yukleniyor])
+    setImzaVar(false); setImzaOnizleme('')   // boyut atanınca çizim silinir
+  }, [imzalayabilir, yukleniyor, listeHata])
 
   const koordinat = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -153,9 +165,10 @@ export default function TaahhutnameImza() {
   }
 
   const bitir = () => {
+    if (!ciziyor.current) return
     ciziyor.current = false
     sonNokta.current = null
-    if (cvRef.current && imzaVar) setImzaOnizleme(cvRef.current.toDataURL('image/png'))
+    if (cvRef.current) setImzaOnizleme(cvRef.current.toDataURL('image/png'))
   }
 
   const temizle = () => {
@@ -196,6 +209,8 @@ export default function TaahhutnameImza() {
     if (ad.split(/\s+/).length < 2) return s.tost('Lütfen tam adını ve soyadını yaz')
     if (!imzaVar) return s.tost('Lütfen imza alanına imzanı çiz')
     if (!kabul) return s.tost('Onay kutusunu işaretlemelisin')
+    // Resmî şablon varken okunamadıysa yerine genel metin imzalatılmaz
+    if (sablon && !sablonBayt) return s.tost(sablonHata ? 'Taahhütname belgesi yüklenemedi. Tekrar dene.' : 'Belge yükleniyor, birkaç saniye bekle')
 
     setGonderiyor(true)
     try {
@@ -253,7 +268,7 @@ export default function TaahhutnameImza() {
     setIndiriyor(true)
     try {
       const bayt = await taahhutnameBaytOku(mevcut.ref)
-      blobIndir(new Blob([bayt as unknown as BlobPart], { type: 'application/pdf' }), mevcut.dosya_adi)
+      await dosyaIndir(mevcut.dosya_adi, new Blob([bayt as unknown as BlobPart], { type: 'application/pdf' }))
     } catch (e) {
       s.tost(`İndirilemedi: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -261,7 +276,9 @@ export default function TaahhutnameImza() {
     }
   }
 
-  const aktifUyeSay = veri.uyeler.filter((u) => !mezunMu(u)).length
+  const aktifUyeler = veri.uyeler.filter((u) => !mezunMu(u) && !u.ayrildi)
+  const aktifUyeSay = aktifUyeler.length
+  const imzalayanSay = aktifUyeler.filter((u) => veri.kurallarOkuyan.includes(u.id)).length
   const onizlemeAd = taahhutnameDosyaAdi(tamAd || ben?.ad || 'Ad_Soyad', sezon.id)
 
   return (
@@ -298,7 +315,7 @@ export default function TaahhutnameImza() {
             className="btn ince kucuk"
             onClick={() => s.git({ sayfa: 'arsiv', sekme: 'taahhutname' })}
           >
-            <I n="file-check" s={13} /> İmzalananlar ({veri.kurallarOkuyan.length}/{aktifUyeSay})
+            <I n="file-check" s={13} /> İmzalananlar ({imzalayanSay}/{aktifUyeSay})
           </button>
         </div>
       )}
@@ -314,6 +331,11 @@ export default function TaahhutnameImza() {
             </span>
           </div>
           {sablonOkunuyor && <div className="etk" style={{ padding: 20, textAlign: 'center' }}>Belge yükleniyor…</div>}
+          {sablonHata && !sablonOkunuyor && (
+            <div className="etk" style={{ padding: 20, textAlign: 'center' }}>
+              Belge yüklenemedi, bu yüzden şu an imzalanamaz. <button type="button" className="giris-link" onClick={() => setDeneme((n) => n + 1)}>Tekrar dene</button>
+            </div>
+          )}
           {!sablonOkunuyor && sablonSayfalar.length > 0 && (
             <div style={{ maxHeight: 560, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--panel2)', padding: 12, borderRadius: 10 }}>
               {sablonSayfalar.map((src, idx) => {
@@ -382,6 +404,8 @@ export default function TaahhutnameImza() {
       {/* İmza durumu veya imza kutusu */}
       {yukleniyor ? (
         <div className="blok etk">Taahhütname durumu kontrol ediliyor…</div>
+      ) : listeHata ? (
+        <div className="blok etk">Taahhütname durumun okunamadı. <button type="button" className="giris-link" onClick={() => setDeneme((n) => n + 1)}>Tekrar dene</button></div>
       ) : mevcut && mevcut.durum === 'onayli' ? (
         <div className="blok" style={{ borderLeft: '3px solid #2E9E5B' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -478,7 +502,7 @@ export default function TaahhutnameImza() {
             <button
               type="button"
               className="btn"
-              disabled={gonderiyor || !kabul || !imzaVar || !tamAd.trim()}
+              disabled={gonderiyor || !kabul || !imzaVar || !tamAd.trim() || (!!sablon && !sablonBayt)}
               onClick={() => void imzala()}
             >
               <I n="check" s={15} /> {gonderiyor ? 'PDF imzalanıyor…' : 'İmzala ve Taahhütnameyi Onayla'}

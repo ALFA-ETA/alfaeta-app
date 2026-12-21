@@ -66,9 +66,9 @@ function bloklariIsle(metin: string, onek: string): ReactNode[] {
     }
 
     // Başlıklar
-    const hM = trim.match(/^(#{1,3})\s+(.+)$/)
+    const hM = trim.match(/^(#{1,6})\s+(.+)$/)
     if (hM) {
-      const seviye = hM[1].length
+      const seviye = Math.min(3, hM[1].length)
       const cls = `zeta-h zeta-h${seviye}`
       sonuc.push(<div key={`${onek}-h-${i}`} className={cls}>{satirIci(hM[2], `${onek}-h-${i}`)}</div>)
       i++; continue
@@ -128,12 +128,13 @@ function bloklariIsle(metin: string, onek: string): ReactNode[] {
     // Numaralı liste
     if (/^\d+\.\s+/.test(trim)) {
       const maddeler: string[] = []
+      const bas = parseInt(trim, 10)   // araya alt madde ya da boş satır girince numara 1'den yeniden başlamasın
       while (i < satirlar.length && /^\d+\.\s+/.test(satirlar[i].trim())) {
         maddeler.push(satirlar[i].trim().replace(/^\d+\.\s+/, ''))
         i++
       }
       sonuc.push(
-        <ol key={`${onek}-ol-${i}`} className="zeta-liste">
+        <ol key={`${onek}-ol-${i}`} start={bas} className="zeta-liste">
           {maddeler.map((m, j) => <li key={j}>{satirIci(m, `${onek}-oli-${i}-${j}`)}</li>)}
         </ol>,
       )
@@ -145,7 +146,7 @@ function bloklariIsle(metin: string, onek: string): ReactNode[] {
     while (
       i < satirlar.length &&
       satirlar[i].trim() &&
-      !/^(#{1,3}\s+|[-*•]\s+|\d+\.\s+|>|([-*_]){3,}$)/.test(satirlar[i].trim()) &&
+      !/^(#{1,6}\s+|[-*•]\s+|\d+\.\s+|>|([-*_]){3,}$)/.test(satirlar[i].trim()) &&
       !(satirlar[i].includes('|') && i + 1 < satirlar.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(satirlar[i + 1]))
     ) {
       para.push(satirlar[i])
@@ -168,7 +169,7 @@ function bloklariIsle(metin: string, onek: string): ReactNode[] {
 
 export function ZetaMetin({ metin }: { metin: string }) {
   const bolumler: ReactNode[] = []
-  const re = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g
+  const re = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)(?:```|$)/g   // kapanmamış blok (yarım kalan cevap) da kod olarak gösterilir
   let son = 0
   let m: RegExpExecArray | null
   let idx = 0

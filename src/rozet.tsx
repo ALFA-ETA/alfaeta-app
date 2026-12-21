@@ -46,7 +46,8 @@ export interface RozetDurum { t: Tanim; deger: number; kademe: number; sonraki?:
 
 /** Aktif sezonda kazanılan sezona özel rozet kimlikleri (sezon kapanırken arşive kaydedilir) */
 export function aktifSezonRozetleri(v: DemoVeri, u: Uye): string[] {
-  return ROZETLER.filter((t) => t.sezonluk && t.hesap(v, u) >= t.esik[0]).map((t) => t.id)
+  // Kaptan başka birimin raporlarını göremez; kişinin kendi cihazında yazdığı özet de sayılır (ekrandaki rozetle aynı hesap)
+  return ROZETLER.filter((t) => t.sezonluk && Math.max(t.hesap(v, u), u.rozetOzet?.[t.id] ?? 0) >= t.esik[0]).map((t) => t.id)
 }
 
 /** Kişinin kendi cihazında hesaplayıp profiline yazdığı özet sayaçlar (diğer birimlerin göremediği rapor/görev rozetleri için) */
