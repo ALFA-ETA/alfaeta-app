@@ -58,7 +58,7 @@ export interface Uye {
   gorunum?: UyeGorunum
   /** Discord tarzı harici profil bağlantıları (LinkedIn, GitHub, portföy) */
   baglantilar?: UyeBaglanti
-  /** Takım web sitesi (alfaeta-web) profil tercihleri: görünürlük, siteye özel fotoğraf ve biyografi */
+  /** Üye kartı (Üye Kartları sayfası ve alfaeta-web): kart fotoğrafı, tanıtım ve site onayı. gorunsun yalnızca true ise sitede görünür */
   siteProfil?: UyeSiteProfil
   /** Yalnızca çalışma anında Realtime Presence ile doldurulur: en son etkin cihaz telefon/tablet mi? */
   mobil?: boolean
