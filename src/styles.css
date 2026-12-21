@@ -951,6 +951,10 @@ textarea, textarea.alan { resize: none !important; }
 .gorunum-banner { display: grid; gap: 9px; padding: 14px 0; border-bottom: 1px solid var(--cizgi); }
 .gorunum-banner-onizleme { height: 88px; overflow: hidden; border: 1px solid var(--cizgi); border-radius: 9px; }
 .gorunum-banner-onizleme img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.baglanti-liste { display: flex; flex-wrap: wrap; gap: 7px; }
+.baglanti-oge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--cizgi); color: var(--yazi); font-size: 12.5px; font-weight: 550; cursor: pointer; transition: background .12s, border-color .12s; }
+.baglanti-oge:hover { background: var(--dolgu); border-color: color-mix(in srgb, var(--ton) 35%, var(--cizgi)); }
+.site-onizleme { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--cizgi); }
 .gorev-iki-sutun { display: grid; grid-template-columns: minmax(280px, .95fr) minmax(320px, 1.1fr); gap: 24px; align-items: start; }
 .gorev-liste { min-width: 0; }
 .gorev-satir { padding: 10px 8px; border-radius: 7px; }
