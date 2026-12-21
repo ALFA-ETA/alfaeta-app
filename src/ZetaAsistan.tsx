@@ -5,7 +5,7 @@ import { ONLINE, sb } from './online'
 import { I } from './ui'
 import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod, type ZetaSeviye } from './zeta'
 import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
-import { ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
+import { siraliSohbetler, ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Eksik ve alınacak malzemeler', soru: 'Eksik, biten veya alınacak malzemeler hangileri?', mod: 'malzeme' },
@@ -30,13 +30,9 @@ const SEVIYELER: { id: ZetaSeviye; ad: string; aciklama: string }[] = [
 
 function modelEtiket(m?: string | null): string {
   if (!m) return 'Gemini Flash-Lite'
-  const s = m.toLowerCase()
-  if (s.includes('3.5-flash-lite')) return 'Gemini 3.5 Flash-Lite'
-  if (s.includes('2.5-flash-lite')) return 'Gemini 2.5 Flash-Lite'
-  if (s.includes('2.5-pro')) return 'Gemini 2.5 Pro'
-  if (s.includes('2.5-flash')) return 'Gemini 2.5 Flash'
-  if (s.includes('2.0-flash')) return 'Gemini 2.0 Flash'
-  if (s.includes('llama-3.3-70b')) return 'Llama 3.3 70B'
+  const g = m.match(/gemini-(\d+(?:\.\d+)?)-(flash-lite|flash|pro)/i)
+  if (g) return `Gemini ${g[1]} ${g[2].toLowerCase() === 'flash-lite' ? 'Flash-Lite' : g[2].toLowerCase() === 'flash' ? 'Flash' : 'Pro'}`
+  if (/llama-3\.3-70b/i.test(m)) return 'Llama 3.3 70B'
   return m
 }
 
@@ -54,6 +50,15 @@ function kotaOku(): { kalan?: number; limit?: number; model?: string } {
   } catch { return {} }
 }
 
+/** Sunucuda olduğu bilinen sohbetler: yereldeki bir sohbet burada olup sunucudan gelmiyorsa başka cihazda silinmiştir */
+const buluttaAnahtar = (anahtar: string) => `${anahtar}:bulutta`
+function buluttakiler(anahtar: string): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(buluttaAnahtar(anahtar)) || '[]') as string[]) } catch { return new Set() }
+}
+function buluttaYaz(anahtar: string, idler: Set<string>) {
+  try { localStorage.setItem(buluttaAnahtar(anahtar), JSON.stringify([...idler].slice(-200))) } catch { /* */ }
+}
+
 function sohbetleriOku(anahtar: string): ZetaSohbetKayit[] {
   try {
     const ham = localStorage.getItem(anahtar)
@@ -68,7 +73,9 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const { veri, ben, ayar } = s
   const oturumAnahtar = `${OTURUM_ONEK}:${ben?.id ?? 'demo'}`
   const [soru, setSoru] = useState('')
-  const [yukleniyor, setYukleniyor] = useState(false)
+  /** Cevabı beklenen sohbetin kimliği (kişi beklerken başka sohbete geçebilir) */
+  const [bekleyenId, setBekleyenId] = useState<string | null>(null)
+  const yukleniyor = bekleyenId !== null
   const [prYukleniyor, setPrYukleniyor] = useState<number | null>(null)
   const basKota = kotaOku()
   const [kalan, setKalan] = useState<number | undefined>(basKota.kalan)
@@ -98,9 +105,13 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
   })
   const [sohbetler, setSohbetler] = useState<ZetaSohbetKayit[]>(() => sohbetleriOku(oturumAnahtar))
-  const [aktifId, setAktifId] = useState<string | null>(() => sohbetleriOku(oturumAnahtar)[0]?.id ?? null)
+  const [aktifId, setAktifId] = useState<string | null>(() => siraliSohbetler(sohbetleriOku(oturumAnahtar))[0]?.id ?? null)
   const [bulutAktif, setBulutAktif] = useState(false)
   const bulutRef = useRef(false)
+  // Cevap beklerken yapılan değişiklikler kaybolmasın: her yazma en güncel liste üzerinden yapılır
+  const sohbetlerRef = useRef(sohbetler)
+  const degisenler = useRef(new Set<string>())   // sunucuya henüz yazılmamış sohbetler
+  const sonIstek = useRef<{ sohbet: string; mod: ZetaMod; ekler: ZetaEk[] } | null>(null)
   const mesajlar = sohbetler.find((x) => x.id === aktifId)?.mesajlar ?? []
   const [enAltta, setEnAltta] = useState(true)
   const istekNo = useRef(0)
@@ -187,28 +198,45 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       bulutRef.current = true
       setBulutAktif(true)
       const bulut = data.map((r) => r.veri as ZetaSohbetKayit).filter((x) => x && x.id)
-      if (bulut.length) {
-        setSohbetler(bulut)
-        setAktifId((mevcut) => (mevcut && bulut.some((x) => x.id === mevcut) ? mevcut : bulut[0]?.id ?? null))
-        try { localStorage.setItem(oturumAnahtar, JSON.stringify(bulut.slice(0, 20))) } catch { /* */ }
-      }
+      const bulutId = new Set(bulut.map((x) => x.id)), bilinen = buluttakiler(oturumAnahtar)
+      const yerel = sohbetlerRef.current
+      // Bu cihazda henüz gönderilmemiş sohbetler korunur ve buluta aktarılır; başka cihazda silinenler düşer
+      const yalnizYerel = yerel.filter((x) => !bulutId.has(x.id) && (degisenler.current.has(x.id) || !bilinen.has(x.id)))
+      const birlesik = [...yalnizYerel, ...bulut.map((x) => (degisenler.current.has(x.id) ? yerel.find((y) => y.id === x.id) ?? x : x))]
+      yalnizYerel.forEach((x) => degisenler.current.add(x.id))
+      buluttaYaz(oturumAnahtar, new Set([...bilinen, ...bulutId]))
+      yerelYaz(birlesik)
+      setAktifId((mevcut) => (!mevcut || birlesik.some((x) => x.id === mevcut) ? mevcut ?? siraliSohbetler(birlesik)[0]?.id ?? null : null))
+      void bulutaGonder()
     })
     return () => { iptal = true }
-  }, [ben?.id, oturumAnahtar])
+  }, [ben?.id, oturumAnahtar]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sohbetKaydet = (yeni: ZetaSohbetKayit[]) => {
-    const sinirli = yeni.slice(0, 30)
-    const onceki = new Map(sohbetler.map((x) => [x.id, JSON.stringify(x)]))
-    setSohbetler(sinirli)
-    try { localStorage.setItem(oturumAnahtar, JSON.stringify(sinirli.slice(0, 20))) } catch { /* */ }
-    if (ONLINE && sb && ben?.id && bulutRef.current) {
-      const degisen = sinirli.filter((x) => onceki.get(x.id) !== JSON.stringify(x))
-      if (degisen.length) {
-        const simdi = new Date().toISOString()
-        void sb.from('zeta_sohbetler').upsert(degisen.map((x) => ({ id: x.id, uye_id: ben.id, veri: x, guncelleme: simdi })))
-      }
-    }
+  const yerelYaz = (liste: ZetaSohbetKayit[]) => {
+    sohbetlerRef.current = liste
+    setSohbetler(liste)
+    try { localStorage.setItem(oturumAnahtar, JSON.stringify(siraliSohbetler(liste).slice(0, 20))) } catch { /* */ }
   }
+  /** Değişen sohbetleri sunucuya yazar; başarısız olanlar işaretli kalır ve bir sonraki değişiklikte yeniden denenir */
+  const bulutaGonder = async () => {
+    if (!sb || !ben?.id || !bulutRef.current || !degisenler.current.size) return
+    const gidecek = sohbetlerRef.current.filter((x) => degisenler.current.has(x.id))
+    degisenler.current.clear()
+    if (!gidecek.length) return
+    const simdi = new Date().toISOString()
+    const { error } = await sb.from('zeta_sohbetler').upsert(gidecek.map((x) => ({ id: x.id, uye_id: ben.id, veri: x, guncelleme: simdi })))
+    if (error) { gidecek.forEach((x) => degisenler.current.add(x.id)); return }
+    buluttaYaz(oturumAnahtar, new Set([...buluttakiler(oturumAnahtar), ...gidecek.map((x) => x.id)]))
+  }
+  const sohbetDegistir = (f: (liste: ZetaSohbetKayit[]) => ZetaSohbetKayit[]) => {
+    const once = new Map(sohbetlerRef.current.map((x) => [x.id, x]))
+    const yeni = f(sohbetlerRef.current)
+    yeni.forEach((x) => { if (once.get(x.id) !== x) degisenler.current.add(x.id) })
+    yerelYaz(yeni)
+    void bulutaGonder()
+  }
+  const mesajlariDegistir = (id: string, f: (m: ZetaMesaj[]) => ZetaMesaj[]) =>
+    sohbetDegistir((l) => l.map((x) => (x.id === id ? { ...x, mesajlar: f(x.mesajlar) } : x)))
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -250,17 +278,18 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
 
   useEffect(() => {
     altRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [mesajlar.length, yukleniyor])
+  }, [aktifId, mesajlar.length, yukleniyor])
 
   const durdur = () => {
     istekNo.current += 1
-    setYukleniyor(false)
+    setBekleyenId(null)
   }
 
   const dosyaSecildi = async (fl: FileList | null) => {
     const { secilen, atlanan } = zetaDosyaFiltrele(fl, 3 - ekler.length)
     if (!secilen.length) { if (atlanan) s.tost('Uygun okunabilir dosya bulunamadı'); return }
-    if (atlanan > 0) s.tost(`${secilen.length} dosya eklendi (${atlanan} dosya sınır/tür nedeniyle atlandı)`)
+    if (secilen.some((f) => f.type.startsWith('image/'))) s.tost('ZETA görsellerin içini göremez, yalnız dosya adını alır')
+    else if (atlanan > 0) s.tost(`${secilen.length} dosya eklendi (${atlanan} dosya sınır/tür nedeniyle atlandı)`)
     const taslak = secilen.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.webkitRelativePath || f.name, metin: '', okunuyor: true }))
     setEkler((once) => [...once, ...taslak])
     for (let i = 0; i < secilen.length; i++) {
@@ -282,32 +311,37 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
       metin: sorMetin,
       ...(gonderEkler.length ? { ekAdlar: gonderEkler.map((e) => e.ad) } : {}),
     }
-    let hedefId = aktifId
-    let guncel = sohbetler
-    if (!hedefId || !sohbetler.some((x) => x.id === hedefId)) {
-      hedefId = `zs-${Date.now().toString(36)}`
-      guncel = [{ id: hedefId, baslik: sorMetin.slice(0, 40) + (sorMetin.length > 40 ? '…' : ''), tarih: simdi, mesajlar: [kullaniciM] }, ...sohbetler]
-      setAktifId(hedefId)
+    const mevcut = sohbetlerRef.current.find((x) => x.id === aktifId)
+    const hedefId = mevcut?.id ?? `zs-${Date.now().toString(36)}`
+    const onceki = mevcut?.mesajlar ?? []
+    if (mevcut) {
+      sohbetDegistir((l) => l.map((x) => (x.id === hedefId ? { ...x, tarih: simdi, mesajlar: [...x.mesajlar, kullaniciM] } : x)))
     } else {
-      guncel = sohbetler.map((x) => (x.id === hedefId ? { ...x, tarih: simdi, mesajlar: [...x.mesajlar, kullaniciM] } : x))
+      const ad = q || ekler.map((e) => e.ad).join(', ')
+      sohbetDegistir((l) => [{ id: hedefId, baslik: ad.slice(0, 40) + (ad.length > 40 ? '…' : ''), tarih: simdi, mesajlar: [kullaniciM] }, ...l])
+      setAktifId(hedefId)
     }
-    sohbetKaydet(guncel)
-    const onceki = (guncel.find((x) => x.id === hedefId)?.mesajlar ?? []).slice(0, -1)
     setSoru('')
     setEkler([])
     if (girdiRef.current) girdiRef.current.style.height = 'auto'
+    await cevapAl(hedefId, sorMetin, secMod, onceki, gonderEkler)
+  }
+
+  /** Soruyu ZETA'ya iletir ve cevabı ilgili sohbetin sonuna ekler (sohbet bu arada silindiyse hiçbir şey yazılmaz) */
+  const cevapAl = async (sohbetId: string, metin: string, mod: ZetaMod, onceki: ZetaMesaj[], istekEkler: ZetaEk[]) => {
     const no = ++istekNo.current
-    setYukleniyor(true)
+    sonIstek.current = { sohbet: sohbetId, mod, ekler: istekEkler }
+    setBekleyenId(sohbetId)
     try {
-      const r = await zetaSor(sorMetin, secMod, veri, ben?.birim, onceki, ben?.id, gonderEkler, seviye)
+      const r = await zetaSor(metin, mod, veri, ben?.birim, onceki, ben?.id, istekEkler, seviye)
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
-      kotaGuncelle(r.kalan, r.limit, r.model)
-      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
-      sohbetKaydet(guncel.map((x) => (x.id === hedefId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
+      if (r.kaynak === 'ai') kotaGuncelle(r.kalan, r.limit, r.model)
+      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.hata ? { hata: true } : {}), ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
+      mesajlariDegistir(sohbetId, (l) => [...l, asistanM])
     } finally {
       if (istekNo.current === no) {
-        setYukleniyor(false)
+        setBekleyenId(null)
         setTimeout(() => girdiRef.current?.focus(), 40)
       }
     }
@@ -318,25 +352,17 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     const sonKullanici = [...mesajlar].reverse().find((m) => m.rol === 'user')
     if (!sonKullanici) return
     const kesilmis = mesajlar[mesajlar.length - 1]?.rol === 'assistant' ? mesajlar.slice(0, -1) : mesajlar
-    const guncel = sohbetler.map((x) => (x.id === aktifId ? { ...x, mesajlar: kesilmis } : x))
-    sohbetKaydet(guncel)
-    const no = ++istekNo.current
-    setYukleniyor(true)
-    try {
-      const r = await zetaSor(sonKullanici.metin, 'genel', veri, ben?.birim, kesilmis.slice(0, -1), ben?.id, [], seviye)
-      if (istekNo.current !== no) return
-      setKaynak(r.kaynak)
-      kotaGuncelle(r.kalan, r.limit, r.model)
-      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
-      sohbetKaydet(guncel.map((x) => (x.id === aktifId ? { ...x, mesajlar: [...x.mesajlar, asistanM] } : x)))
-    } finally {
-      if (istekNo.current === no) setYukleniyor(false)
-    }
+    // Eklerin içeriği kaydedilmez, yalnız bu oturumda hatırlanır
+    const istek = sonIstek.current?.sohbet === aktifId ? sonIstek.current : null
+    if (sonKullanici.ekAdlar?.length && !istek?.ekler.length) return s.tost('Ekli dosyanın içeriği saklanmaz. Dosyayı yeniden ekleyip sor.')
+    mesajlariDegistir(aktifId, () => kesilmis)
+    await cevapAl(aktifId, sonKullanici.metin, istek?.mod ?? 'genel', kesilmis.slice(0, -1), istek?.ekler ?? [])
   }
 
   const prGonder = async (index: number) => {
     const m = mesajlar[index]
     if (!m?.prOneri || !aktifId || prYukleniyor !== null) return
+    const sohbetId = aktifId
     setPrYukleniyor(index)
     try {
       const r = await zetaPrAc(m.prOneri)
@@ -344,7 +370,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
         s.tost(r.hata)
         return
       }
-      sohbetKaydet(sohbetler.map((x) => (x.id === aktifId ? { ...x, mesajlar: x.mesajlar.map((z, j) => (j === index ? { ...z, prSonuc: r.pr } : z)) } : x)))
+      mesajlariDegistir(sohbetId, (l) => l.map((z) => (z.prOneri === m.prOneri ? { ...z, prSonuc: r.pr } : z)))
       s.tost(`PR #${r.pr.no} açıldı`)
     } finally {
       setPrYukleniyor(null)
@@ -360,11 +386,16 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   }
 
   const sohbetSil = (id: string) => {
-    const kalanlar = sohbetler.filter((x) => x.id !== id)
-    sohbetKaydet(kalanlar)
-    if (aktifId === id) setAktifId(kalanlar[0]?.id ?? null)
+    if (bekleyenId === id) durdur()
+    const silinen = sohbetlerRef.current.find((x) => x.id === id)
+    sohbetDegistir((l) => l.filter((x) => x.id !== id))
+    if (aktifId === id) setAktifId(siraliSohbetler(sohbetlerRef.current)[0]?.id ?? null)
     if (ONLINE && sb && ben?.id && bulutRef.current) {
-      void sb.from('zeta_sohbetler').delete().eq('id', id)
+      void sb.from('zeta_sohbetler').delete().eq('id', id).then(({ error }) => {
+        if (!error || !silinen) return
+        yerelYaz([silinen, ...sohbetlerRef.current])
+        s.tost('Sohbet silinemedi, bağlantını kontrol et')
+      })
     }
   }
 
@@ -418,7 +449,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               liste={sohbetler}
               aktifId={aktifId}
               sec={(id) => { setAktifId(id); setGecmisAcik(false) }}
-              guncelle={sohbetKaydet}
+              guncelle={sohbetDegistir}
               sil={sohbetSil}
               bosMetin="Henüz kaydedilmiş sohbet yok."
             />
@@ -500,7 +531,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                 </div>
               </div>
             ))}
-            {yukleniyor && <ZetaDusunuyor />}
+            {bekleyenId === aktifId && yukleniyor && <ZetaDusunuyor />}
             <div ref={altRef} />
           </div>
         )}

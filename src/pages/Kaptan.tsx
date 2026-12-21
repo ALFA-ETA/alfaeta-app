@@ -299,7 +299,7 @@ export function KurallarDuzenle() {
   }
   return (
     <div style={{ maxWidth: 760 }}>
-      <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür ve herkese bildirim gider.</div>
+      <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür.</div>
       {l.map((b, i) => (
         <div key={i} className="blok" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
@@ -461,7 +461,8 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
     const test = testMi ? { birim: tBirim, altSistem: tAlt } : undefined
     if (duzenle) {
       const eskiAnahtar = duzenle.grup ?? duzenle.id
-      const yeniGrup = atananlar.length > 1 ? (duzenle.grup ?? yeniId('gg')) : undefined
+      // Test kaydı göreve bu anahtarla bağlıdır: kişi sayısı değişse de anahtar aynı kalmalı
+      const yeniGrup = duzenle.grup ?? (atananlar.length > 1 ? duzenle.id : undefined)
       s.guncelle((v) => {
         const mevcutlar = v.gorevler.filter((x) => (x.grup ?? x.id) === eskiAnahtar)
         const diger = v.gorevler.filter((x) => (x.grup ?? x.id) !== eskiAnahtar)
@@ -477,7 +478,8 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
             son,
             durum: eski?.durum ?? (ortakBitti ? 'bitti' : 'bekliyor'),
             bitis: eski?.bitis ?? ortakBitti?.bitis,
-            ...(yeniGrup ? { grup: yeniGrup, ekip: atananlar } : {}),
+            ...(yeniGrup ? { grup: yeniGrup } : {}),
+            ...(atananlar.length > 1 ? { ekip: atananlar } : {}),
             ...(test ? { test } : {}),
           }
         })
@@ -637,7 +639,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
       <div className="blok">
         <h3>Bu hafta yazmayanlar <span className="a">{yazmayan.length}</span></h3>
         {yazmayan.map((u) => <div key={u.id} className="satir"><Av u={u} s={24} /><span style={{ fontSize: 13 }}>{u.ad}</span></div>)}
-        {yazmayan.length > 0 && <button className="btn ince kucuk" style={{ marginTop: 8, width: '100%' }} onClick={() => s.tost(`${yazmayan.length} kişiye hatırlatma gönderildi`)}><I n="bell" s={13} /> Hatırlat</button>}
+        {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olan herkes hatırlatmayı Bugün sayfasındaki bildirimlerde görür.</div>}
       </div>
     </div>
   )
@@ -704,7 +706,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
         ))}
       </div>
       {takvimYetki && <div className="izgara" style={{ gap: 10 }}>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvime eklenir, birime bildirim gider.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Birimin takviminde görünür.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Canlı toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('etkinlik')}><h3><I n="party-popper" s={17} c={ETKINLIK_RENK} /> Etkinlik ekle</h3><div className="etk">Takım yemeği, gezi, kutlama gibi etkinlikler. Yoklamaya girmez.</div></button>
       </div>}
@@ -750,9 +752,12 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const ayrilanlar = tum.filter((u) => !!u.ayrildi)
   const cikarabilir = (u: Uye) => !!ben && u.id !== ben.id && u.rol !== 'ana' && (ana || (ben.rol === 'kaptan' && u.rol === 'uye' && u.birim === ben.birim))
   const geriAl = (u: Uye) => {
+    const z = aktifSezon(veri)
+    const buSezon = u.ayrildi === z.id   // bu sezon içinde çıkarıldıysa çıkarılırken yazılan "ayrıldı" izleri de kalkar
     s.guncelle((v) => ({
       ...v,
-      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, donduruldu: false } : x)),
+      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, donduruldu: false, ...(buSezon ? { gecmis: x.gecmis?.filter((g) => g.sezon !== z.ad) } : {}) } : x)),
+      ...(buSezon ? { sezonlar: v.sezonlar.map((sz) => (sz.id === z.id && sz.kadro ? { ...sz, kadro: sz.kadro.map((k) => (k.uye === u.id ? { ...k, durum: undefined, not: undefined } : k)) } : sz)) } : {}),
     }))
     s.kaydet('uye', `${u.ad} üyesini takıma geri aldı`)
     s.tost(`${u.ad} takıma geri alındı`)
@@ -1014,7 +1019,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
     const ort = yoklamaSay && aktifUyeler.length ? Math.round((Object.values(veri.yoklama).reduce((t, l) => t + l.length, 0) / (yoklamaSay * aktifUyeler.length)) * 100) : 0
     const ozet = [
       { ad: 'Rapor', deger: String(veri.raporlar.length) },
-      { ad: 'Görev', deger: `${veri.gorevler.filter((g) => g.durum === 'bitti').length} / ${veri.gorevler.length} bitti` },
+      { ad: 'Görev', deger: `${veri.gorevler.filter((g) => gorevBittiMi(veri, g)).length} / ${veri.gorevler.length} bitti` },
       { ad: 'Çalışma', deger: `${yoklamaSay} gün, ortalama katılım %${ort}` },
       { ad: 'Test', deger: String(veri.testler.length) },
     ]

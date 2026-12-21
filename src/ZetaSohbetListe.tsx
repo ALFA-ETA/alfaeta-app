@@ -10,12 +10,16 @@ export interface ZetaSohbetKayit {
   mesajlar: ZetaMesaj[]
   sabit?: boolean
   renk?: string
+  /** Elle taşınınca verilen sıra; yoksa oluşturulma zamanı (kimlikten) kullanılır. Büyük olan üstte. */
+  sira?: number
 }
 
 const RENKLER = ['', '#E0313B', '#2E9E5B', '#3E7BE0', '#E07B39', '#A65CE0']
 
-export function siraliSohbetler<T extends { sabit?: boolean }>(liste: T[]): T[] {
-  return [...liste.filter((x) => x.sabit), ...liste.filter((x) => !x.sabit)]
+const siraNo = (x: ZetaSohbetKayit) => x.sira ?? (parseInt(x.id.replace(/^zs-/, ''), 36) || 0)
+
+export function siraliSohbetler(liste: ZetaSohbetKayit[]): ZetaSohbetKayit[] {
+  return [...liste].sort((a, b) => Number(!!b.sabit) - Number(!!a.sabit) || siraNo(b) - siraNo(a))
 }
 
 export function ZetaSohbetListe({
@@ -29,7 +33,7 @@ export function ZetaSohbetListe({
   liste: ZetaSohbetKayit[]
   aktifId: string | null
   sec: (id: string) => void
-  guncelle: (yeniListe: ZetaSohbetKayit[]) => void
+  guncelle: (f: (liste: ZetaSohbetKayit[]) => ZetaSohbetKayit[]) => void
   sil: (id: string) => void
   bosMetin?: string
 }) {
@@ -43,29 +47,29 @@ export function ZetaSohbetListe({
   const adKaydet = () => {
     const temiz = adMetin.trim()
     if (adId && temiz) {
-      guncelle(liste.map((x) => (x.id === adId ? { ...x, baslik: temiz } : x)))
+      guncelle((l) => l.map((x) => (x.id === adId ? { ...x, baslik: temiz } : x)))
     }
     setAdId(null)
   }
 
   const sabitleToggle = (id: string) => {
-    guncelle(liste.map((x) => (x.id === id ? { ...x, sabit: !x.sabit } : x)))
+    guncelle((l) => l.map((x) => (x.id === id ? { ...x, sabit: !x.sabit } : x)))
     setMenu(null)
   }
 
   const renkVer = (id: string, renk: string) => {
-    guncelle(liste.map((x) => (x.id === id ? { ...x, renk: renk || undefined } : x)))
+    guncelle((l) => l.map((x) => (x.id === id ? { ...x, renk: renk || undefined } : x)))
     setMenu(null)
   }
 
   const yukariTasi = (id: string) => {
-    const idx = liste.findIndex((x) => x.id === id)
-    if (idx <= 0) { setMenu(null); return }
-    const kopya = [...liste]
-    const [oge] = kopya.splice(idx, 1)
-    kopya.splice(idx - 1, 0, oge)
-    guncelle(kopya)
+    // Ekrandaki sıraya göre bir üsttekiyle yer değiştirir (sabitlenenler kendi içinde)
     setMenu(null)
+    const idx = sirali.findIndex((x) => x.id === id)
+    const oge = sirali[idx], ust = sirali[idx - 1]
+    if (!oge || !ust || !!oge.sabit !== !!ust.sabit) return
+    const [a, b] = [siraNo(oge), siraNo(ust)]
+    guncelle((l) => l.map((x) => (x.id === oge.id ? { ...x, sira: b } : x.id === ust.id ? { ...x, sira: a } : x)))
   }
 
   const menuAc = (e: React.MouseEvent, id: string) => {

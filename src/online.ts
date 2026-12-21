@@ -166,8 +166,17 @@ async function bosalt() {
   if (kopuktu) { kopuk = false; yayinla(); hataBildir('Bağlantı geri geldi, bekleyen değişiklikler gönderildi.'); yenidenYukle() }  // kopukken gelen değişiklikler de alınır
 }
 if (typeof window !== 'undefined') addEventListener('online', () => { deneme = 0; void bosalt() })
-/** Açılışta önceki oturumdan kalan yazmaları gönderir (veri yüklenmeden önce çağrılır) */
-export async function bekleyenleriGonder() { if (bekleyen.length) await bosalt() }
+const BEKLEYEN_SAHIP = 'alfaeta-bekleyen-sahip'
+/** Açılışta önceki oturumdan kalan yazmaları gönderir (veri yüklenmeden önce çağrılır). Kuyruk başka bir hesaptan
+ *  kaldıysa gönderilmez: o kişinin değişiklikleri yeni giren kişinin adına yazılmaya çalışılmasın. */
+export async function bekleyenleriGonder(uid: string) {
+  try {
+    const sahip = localStorage.getItem(BEKLEYEN_SAHIP)
+    if (sahip && sahip !== uid && bekleyen.length) { bekleyen = []; yayinla() }
+    localStorage.setItem(BEKLEYEN_SAHIP, uid)
+  } catch { /* depolama kapalı */ }
+  if (bekleyen.length) await bosalt()
+}
 /** Kuyrukta gönderilmeyi bekleyen ya da sürmekte olan yazma var mı */
 export const yazmaVar = () => calisiyor || bekleyen.length > 0
 
@@ -256,17 +265,25 @@ export function satirIsle(v: DemoVeri, tablo: string, r: { id: string; veri: Nes
 }
 
 let kanal: RealtimeChannel | null = null
+let kanalBagli = false
+/** Gerçek zamanlı kanal şu an bağlı mı (bağlı değilse uygulama daha sık elle eşitler) */
+export const canliBagli = () => kanalBagli
+/** Kanalı kapatır. Önce `kanal` boşaltılır ki kapanan kanalın CLOSED olayı yeniden bağlanmayı tetiklemesin. */
+function kanaliKapat() {
+  const eski = kanal
+  kanal = null; kanalBagli = false
+  if (eski && sb) void sb.removeChannel(eski)
+}
 let yenidenTimer: ReturnType<typeof setTimeout> | null = null
 export function canliDinle(
   isle: (tablo: string, r: { id: string; veri: Nesne; arsiv: boolean; sira?: number; silindi?: boolean }) => void,
-  yenidenBaglandi?: () => void,
+  baglandi?: () => void,
 ) {
   canliBirak()
   if (!sb) return
-  let ilk = true
   const baglan = () => {
     if (!sb) return
-    if (kanal) void sb.removeChannel(kanal)
+    kanaliKapat()
     const c = sb.channel(`alfaeta-veri-${Date.now()}`)
     for (const t of [...LISTELER.map((l) => l.tablo), 'tekil', 'yoklamalar']) {
       c.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
@@ -278,10 +295,11 @@ export function canliDinle(
     }
     kanal = c.subscribe((durum) => {
       if (durum === 'SUBSCRIBED') {
-        if (!ilk) yenidenBaglandi?.()
-        ilk = false
+        kanalBagli = true
+        baglandi?.()   // yükleme ile abonelik arasında (ya da kopukken) kaçan değişiklikler için bir kez eşitlenir
       } else if (durum === 'CHANNEL_ERROR' || durum === 'TIMED_OUT' || durum === 'CLOSED') {
         if (kanal !== c) return
+        kanalBagli = false
         if (yenidenTimer) clearTimeout(yenidenTimer)
         yenidenTimer = setTimeout(() => { yenidenTimer = null; baglan() }, 3000)
       }
@@ -291,8 +309,7 @@ export function canliDinle(
 }
 export function canliBirak() {
   if (yenidenTimer) { clearTimeout(yenidenTimer); yenidenTimer = null }
-  if (kanal && sb) void sb.removeChannel(kanal)
-  kanal = null
+  kanaliKapat()
 }
 
 // ---------- Çevrimiçi durumu (Realtime Presence) ----------

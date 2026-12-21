@@ -1836,9 +1836,14 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 
 /* ZETA yan paneli açıkken daralan .ana içinde kartların taşmaması için container sorguları */
 @container (max-width: 820px) {
-  .bugun-grid { grid-template-columns: 1fr !important; }
-  .bugun-sag { grid-row: auto !important; }
+  /* Üstte sayaç + teslim tarihleri yan yana, altta sırayla tam genişlik (sütun yerleri de sıfırlanır, yoksa ilk sütun ezilir) */
+  .bugun-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) !important; grid-template-rows: auto !important; }
+  .bugun-sol, .bugun-sag { grid-column: 1 / -1 !important; grid-row: auto !important; }
   .gorev-iki-sutun { grid-template-columns: 1fr !important; }
+}
+@container (max-width: 560px) {
+  .bugun-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .bugun-grid .pit-yaris, .bugun-grid .pit-teslim { grid-column: 1 !important; grid-row: auto !important; }
 }
 .zeta-etiket { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, #3E7BE0 16%, transparent); color: #3E7BE0; }
 .zeta-akis { display: flex; flex-direction: column; gap: 12px; }

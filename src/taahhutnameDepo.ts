@@ -40,6 +40,12 @@ function demoYaz(liste: TaahhutnameKayit[]) {
   try { localStorage.setItem(DEMO_ANAHTAR, JSON.stringify(liste)) } catch { /* */ }
 }
 
+/** RLS'e takılan güncelleme hata vermez, yalnız 0 satır değiştirir; bu da başarısızlık sayılır */
+function satirDegisti(data: { id: string }[] | null, error: { message: string } | null) {
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Kayıt değiştirilemedi. Belge kilitlenmiş olabilir, sayfayı yenileyip tekrar dene.')
+}
+
 export async function taahhutnameListele(sezonId?: string): Promise<TaahhutnameKayit[]> {
   if (ONLINE && sb) {
     let q = sb.from('taahhutnameler').select('*').order('imza_tarihi', { ascending: false })
@@ -90,7 +96,7 @@ export async function taahhutnameYukleVeKaydet(p: {
 
   if (ONLINE && sb) {
     if (p.yenidenMi) {
-      const { error } = await sb
+      const { data, error } = await sb
         .from('taahhutnameler')
         .update({
           tam_ad: kayit.tam_ad,
@@ -103,7 +109,8 @@ export async function taahhutnameYukleVeKaydet(p: {
           veri: kayit.veri,
         })
         .eq('id', kayit.id)
-      if (error) throw new Error(error.message)
+        .select('id')
+      satirDegisti(data, error)
       return kayit
     }
     const { error } = await sb.from('taahhutnameler').insert(kayit)
@@ -119,11 +126,12 @@ export async function taahhutnameYukleVeKaydet(p: {
 export async function taahhutnameOnayla(id: string, kaptanAd: string): Promise<void> {
   const simdi = new Date().toISOString()
   if (ONLINE && sb) {
-    const { error } = await sb
+    const { data, error } = await sb
       .from('taahhutnameler')
       .update({ durum: 'onayli', onaylayan: kaptanAd, onay_tarihi: simdi, red_notu: null })
       .eq('id', id)
-    if (error) throw new Error(error.message)
+      .select('id')
+    satirDegisti(data, error)
     return
   }
   const liste = demoOku().map((x) => (x.id === id ? { ...x, durum: 'onayli' as const, onaylayan: kaptanAd, onay_tarihi: simdi, red_notu: null } : x))
@@ -133,11 +141,12 @@ export async function taahhutnameOnayla(id: string, kaptanAd: string): Promise<v
 export async function taahhutnameGeriGonder(id: string, kaptanAd: string, not?: string): Promise<void> {
   const redNotu = not?.trim() || `${kaptanAd} yeniden imzalanması için geri gönderdi.`
   if (ONLINE && sb) {
-    const { error } = await sb
+    const { data, error } = await sb
       .from('taahhutnameler')
       .update({ durum: 'reddedildi', red_notu: redNotu, onaylayan: null, onay_tarihi: null })
       .eq('id', id)
-    if (error) throw new Error(error.message)
+      .select('id')
+    satirDegisti(data, error)
     return
   }
   const liste = demoOku().map((x) => (x.id === id ? { ...x, durum: 'reddedildi' as const, red_notu: redNotu, onaylayan: null, onay_tarihi: null } : x))
@@ -150,15 +159,4 @@ export async function taahhutnameBaytOku(ref: string): Promise<Uint8Array> {
   const r = await fetch(url)
   if (!r.ok) throw new Error(`PDF indirilemedi (${r.status})`)
   return new Uint8Array(await r.arrayBuffer())
-}
-
-export function blobIndir(blob: Blob, dosyaAdi: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = dosyaAdi
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 4000)
 }

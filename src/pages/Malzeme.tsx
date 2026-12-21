@@ -15,6 +15,8 @@ const OLCU: MalzemeBirim[] = ['adet', 'm', 'm²', 'kg', 'L', 'paket', 'makara', 
 const DURUM: Record<'bitti' | 'az' | 'yeterli' | 'siparis' | 'talep', [string, string]> = {
   bitti: ['Bitti', '#D93838'], az: ['Az kaldı', '#E5A11B'], yeterli: ['Yeterli', '#2E9E5B'], siparis: ['Sipariş verildi', '#3E7BE0'], talep: ['Alınmalı', '#E0782E'],
 }
+/** Uygulamanın web adresi (QR etiketleri telefonda burayı açar) */
+const WEB_ADRES = 'https://alfaeta-app.gtualfaeta.workers.dev'
 const simdi = () => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
 const say = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
 const alinacak = (m: Malzeme) => !m.arsiv && (malzemeDurum(m) !== 'yeterli' || !!m.talep)
@@ -40,7 +42,7 @@ export default function MalzemeSayfasi() {
     if (!metin || soruyor) return
     setSoruyor(true)
     try {
-      const r = await zetaSor(metin, 'malzeme', veri, b)
+      const r = await zetaSor(metin, 'malzeme', veri, b, [], ben!.id)
       setCevap(r.cevap)
     } finally {
       setSoruyor(false)
@@ -51,11 +53,18 @@ export default function MalzemeSayfasi() {
   const [topluSilOnay, setTopluSilOnay] = useState(false)
   const tum = (veri.malzemeler ?? []).filter((m) => !m.arsiv)
   useEffect(() => {
-    const esles = window.location.hash.match(/^#malzeme=([A-Za-z0-9_-]+)/)
-    if (!esles) return
-    const hedef = tum.find((m) => m.id === esles[1])
-    if (hedef) { setB(hedef.birim); setSec(hedef.id) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    // QR etiketinden gelen adres (#malzeme=kimlik); açılınca adresten silinir ki sayfa yenilenince tekrar açılmasın
+    const ac = () => {
+      const esles = window.location.hash.match(/^#malzeme=([A-Za-z0-9_-]+)/)
+      if (!esles) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      const hedef = (veri.malzemeler ?? []).find((m) => m.id === esles[1] && !m.arsiv)
+      if (hedef) { setB(hedef.birim); setSec(hedef.id) } else s.tost('Bu etiketteki malzeme listede bulunamadı')
+    }
+    ac()
+    window.addEventListener('hashchange', ac)
+    return () => window.removeEventListener('hashchange', ac)
+  }, [veri.malzemeler]) // eslint-disable-line react-hooks/exhaustive-deps
   const birimin = tum.filter((m) => m.birim === b)
   const q = ara.trim().toLocaleLowerCase('tr')
   const liste = birimin.filter((m) => (kat === 'hepsi' || m.kategori === kat) && (gorunum === 'hepsi' || (gorunum === 'eksik' ? malzemeDurum(m) !== 'yeterli' : gorunum === 'siparis' ? !!m.siparis : alinacak(m)))
@@ -115,19 +124,31 @@ export default function MalzemeSayfasi() {
     try { const yol = await dosyaIndir(ad, xlsxOlustur(sayfalar)); s.kaydet('malzeme', 'Malzeme listesini Excel\'e aktardı'); s.tost(yol ? `Kaydedildi: İndirilenler/${yol.split(/[\\/]/).pop()}` : `${ad} indirildi`) } catch (e) { s.tost(`Kaydedilemedi: ${String(e)}`) }
   }
 
-  const qrYazdir = () => {
-    const kaynak = seciliIdler.length ? birimin.filter((m) => secilenler.has(m.id)) : liste.slice(0, 24)
+  const qrYazdir = async () => {
+    const kaynak = seciliIdler.length ? birimin.filter((m) => secilenler.has(m.id)) : liste
     if (!kaynak.length) { s.tost('Etiket oluşturmak için listede malzeme olmalı'); return }
-    const taban = window.location.origin.startsWith('http') ? window.location.origin : 'https://alfaeta.app'
+    const masaustu = '__TAURI_INTERNALS__' in window
+    const taban = masaustu ? WEB_ADRES : window.location.origin   // etiket telefonla okutulur: masaüstünün iç adresi işe yaramaz
+    // Karekod cihazda üretilir: malzeme bilgisi dışarıdaki bir servise gitmez, internetsiz de çalışır
+    const qrcode = (await import('qrcode-generator')).default
+    const qrSvg = (metin: string) => { const q = qrcode(0, 'M'); q.addData(metin); q.make(); return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) }
     const kacis = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))
     const kartlar = kaynak.map((m) => {
-      const qrData = encodeURIComponent(`${taban}/#malzeme=${m.id}`)
-      return `<div class="etiket"><img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${qrData}" alt="QR" /><div class="bilgi"><div class="birim">${kacis(birim(m.birim).kisa)}${m.kod ? ` · ${kacis(m.kod)}` : ''}</div><div class="ad">${kacis(m.ad)}</div><div class="yer">${kacis(m.yer || m.kategori)}</div></div></div>`
+      return `<div class="etiket">${qrSvg(`${taban}/#malzeme=${m.id}`)}<div class="bilgi"><div class="birim">${kacis(birim(m.birim).kisa)}${m.kod ? ` · ${kacis(m.kod)}` : ''}</div><div class="ad">${kacis(m.ad)}</div><div class="yer">${kacis(m.yer || m.kategori)}</div></div></div>`
     }).join('')
-    const win = window.open('', '_blank', 'width=860,height=720')
-    if (!win) { s.tost('Yazdırma penceresi açılamadı'); return }
-    win.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Alfa Eta — Malzeme QR Etiketleri</title><style>body{font-family:Inter,system-ui,sans-serif;margin:18px;color:#111}h2{margin:0 0 12px;font-size:16px;display:flex;justify-content:space-between;align-items:center}button{padding:6px 14px;border-radius:8px;border:1px solid #ccc;background:#111;color:#fff;font-weight:600;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.etiket{display:flex;align-items:center;gap:10px;border:1px dashed #999;border-radius:8px;padding:8px;break-inside:avoid}.etiket img{width:68px;height:68px;flex-shrink:0}.bilgi{min-width:0}.birim{font-size:10px;font-weight:700;text-transform:uppercase;color:#666}.ad{font-size:12.5px;font-weight:700;margin:2px 0;line-height:1.25}.yer{font-size:11px;color:#444}@media print{h2 button{display:none}body{margin:8mm}}</style></head><body><h2><span>Alfa Eta · ${kacis(birim(b).ad)} QR Etiketleri (${kaynak.length})</span><button onclick="window.print()">Yazdır / PDF</button></h2><div class="grid">${kartlar}</div></body></html>`)
-    win.document.close()
+    const sayfa = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Alfa Eta — Malzeme QR Etiketleri</title><style>body{font-family:Inter,system-ui,sans-serif;margin:18px;color:#111}h2{margin:0 0 12px;font-size:16px;display:flex;justify-content:space-between;align-items:center}button{padding:6px 14px;border-radius:8px;border:1px solid #ccc;background:#111;color:#fff;font-weight:600;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.etiket{display:flex;align-items:center;gap:10px;border:1px dashed #999;border-radius:8px;padding:8px;break-inside:avoid}.etiket svg{width:68px;height:68px;flex-shrink:0}.bilgi{min-width:0}.birim{font-size:10px;font-weight:700;text-transform:uppercase;color:#666}.ad{font-size:12.5px;font-weight:700;margin:2px 0;line-height:1.25}.yer{font-size:11px;color:#444}@media print{h2 button{display:none}body{margin:8mm}}</style></head><body><h2><span>Alfa Eta · ${kacis(birim(b).ad)} QR Etiketleri (${kaynak.length})</span><button onclick="window.print()">Yazdır / PDF</button></h2><div class="grid">${kartlar}</div></body></html>`
+    const html = new Blob([sayfa], { type: 'text/html;charset=utf-8' })
+    try {
+      if (masaustu) {   // masaüstünde yeni pencere açılamaz: dosya kaydedilir, tarayıcıda açılıp yazdırılır
+        const { dosyaIndir } = await import('../xlsx')
+        const yol = await dosyaIndir(`Malzeme QR etiketleri ${birim(b).kisa}.html`, html)
+        s.tost(`Kaydedildi: İndirilenler/${yol?.split(/[\\/]/).pop()}. Tarayıcıda açıp yazdırabilirsin.`)
+        return
+      }
+      const adres = URL.createObjectURL(html)
+      if (!window.open(adres, '_blank')) s.tost('Yazdırma penceresi açılamadı, tarayıcının açılır pencere iznini kontrol et')
+      setTimeout(() => URL.revokeObjectURL(adres), 60_000)
+    } catch (e) { s.tost(`Etiketler hazırlanamadı: ${e instanceof Error ? e.message : String(e)}`) }
   }
 
   return (
@@ -139,7 +160,7 @@ export default function MalzemeSayfasi() {
               <I n={secimModu ? 'x' : 'list-checks'} s={15} /> {secimModu ? 'Seçimi kapat' : 'Seç'}
             </button>
           )}
-          {liste.length > 0 && <button className="btn ince" onClick={qrYazdir} title="Dolap/kutu için yazdırılabilir QR etiketleri"><I n="tag" s={15} /> QR Etiket</button>}
+          {liste.length > 0 && <button className="btn ince" onClick={() => void qrYazdir()} title="Dolap/kutu için yazdırılabilir QR etiketleri"><I n="tag" s={15} /> QR Etiket</button>}
           {duzenler(b) && <button className="btn ince" onClick={() => setIce(true)} title="Excel ya da CSV dosyasından listeye aktar"><I n="upload" s={15} /> İçe aktar</button>}
           <button className="btn ince" onClick={excel} title="Tüm birimler ve alınacaklar listesi"><I n="download" s={15} /> Excel'e aktar</button>
           {duzenler(b) && <button className="btn" onClick={() => setYeni(true)}><I n="plus" s={15} /> Malzeme ekle</button>}
@@ -256,7 +277,7 @@ function Miktar({ m, duzen, degis }: { m: Malzeme; duzen: boolean; degis: (n: nu
   )
 }
 
-function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme; duzen: boolean; kaptan: boolean; kapat: () => void; guncelle: (id: string, p: Partial<Malzeme>, metin: string) => void; miktarDegis: (n: number) => void }) {
+function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme; duzen: boolean; kaptan: boolean; kapat: () => void; guncelle: (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => void; miktarDegis: (n: number) => void }) {
   const s = useS()
   const tr = useTarih()
   const [duzenle, setDuzenle] = useState(false)
@@ -319,7 +340,8 @@ function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme;
           {m.siparis && (
             <button className="btn" onClick={() => {
               const eklenecek = m.talep?.adet ?? Math.max(1, Math.ceil(m.min - m.miktar + 1))
-              miktarDegis(m.miktar + eklenecek)
+              // Eşiği aşmasa da sipariş kapanır; hâlâ azsa "Az kaldı" olarak yeniden alınacaklara düşer
+              guncelle(m.id, { miktar: +(m.miktar + eklenecek).toFixed(3), siparis: undefined, talep: undefined }, 'siparişi teslim aldı', eklenecek)
               s.kaydet('malzeme', 'Sipariş teslim alındı', `${m.ad} (+${say(eklenecek)} ${m.olcu})`)
               s.tost(`Stoğa +${say(eklenecek)} ${m.olcu} eklendi`)
             }}><I n="check" s={14} /> Geldi (+{say(m.talep?.adet ?? Math.max(1, Math.ceil(m.min - m.miktar + 1)))} {m.olcu})</button>

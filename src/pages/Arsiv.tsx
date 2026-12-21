@@ -1,6 +1,6 @@
 // Dosya Arşivi: sezon seçicisine bağlı değil, tek arşiv. Ağaç: Sezon > Birim (ve TTR) > Çalışma alanı.
 // Rapor ekleri yükleyenin birimine ve (etiketi varsa) çalışma alanına kendiliğinden düşer.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri, type Dosya } from '../data/demo'
 
 const PdfGoruntuleyici = lazy(() => import('../PdfGoruntuleyici'))
@@ -162,7 +162,8 @@ export default function Arsiv() {
     if (y.sezon && y.birim) ac(`${y.sezon}/${y.birim}`)
     if (y.sezon && y.birim && y.alan) ac(`${y.sezon}/${y.birim}/${y.alan}`)
   }
-  const Dugum = ({ y, ad, ikon, renk, derinlik, acKey, cocuk }: { y: Yol; ad: string; ikon: string; renk: string; derinlik: number; acKey?: string; cocuk?: boolean }) => {
+  // Bileşen değil çizim fonksiyonu: bileşen olsaydı her durum değişiminde ağaç baştan kurulur, sürükleme kesilirdi
+  const dugum = ({ y, ad, ikon, renk, derinlik, acKey, cocuk }: { y: Yol; ad: string; ikon: string; renk: string; derinlik: number; acKey?: string; cocuk?: boolean }) => {
     const secili = !q && yol.sezon === y.sezon && yol.birim === y.birim && yol.alan === y.alan && yol.kisi === y.kisi
     const n = say(y)
     const dKey = `${y.sezon ?? ''}/${y.birim ?? ''}/${y.alan ?? ''}/${y.kisi ?? ''}`
@@ -208,20 +209,20 @@ export default function Arsiv() {
             <div className="blok ar-agac">
               {sezonlar.map((z) => (
                 <div key={z.id}>
-                  <Dugum y={{ sezon: z.id, birim: null, alan: null, kisi: null }} ad={z.ad} ikon={z.aktif ? 'folder-open' : 'archive'} renk={z.aktif ? '#2E9E5B' : '#8E8E93'} derinlik={0} acKey={z.id} cocuk />
+                  {dugum({ y: { sezon: z.id, birim: null, alan: null, kisi: null }, ad: z.ad, ikon: z.aktif ? 'folder-open' : 'archive', renk: z.aktif ? '#2E9E5B' : '#8E8E93', derinlik: 0, acKey: z.id, cocuk: true })}
                   {acik.includes(z.id) && [...BIRIM_SIRA, 'ttr'].map((bi) => {
                     const al = alanlar(bi); const k = `${z.id}/${bi}`
                     return (
                       <div key={bi}>
-                        <Dugum y={{ sezon: z.id, birim: bi, alan: null, kisi: null }} ad={KISA[bi]} ikon={bi === 'ttr' ? 'scroll-text' : 'folder'} renk={bi === 'ttr' ? '#C9A227' : birim(bi as BirimId).renk} derinlik={1} acKey={k} cocuk={al.length > 0} />
+                        {dugum({ y: { sezon: z.id, birim: bi, alan: null, kisi: null }, ad: KISA[bi], ikon: bi === 'ttr' ? 'scroll-text' : 'folder', renk: bi === 'ttr' ? '#C9A227' : birim(bi as BirimId).renk, derinlik: 1, acKey: k, cocuk: al.length > 0 })}
                         {acik.includes(k) && al.map((a) => {
                           const ak = `${k}/${a}`
                           const kisiler = alanKisileri(z.id, bi, a)
                           return (
                             <div key={a}>
-                              <Dugum y={{ sezon: z.id, birim: bi, alan: a, kisi: null }} ad={a} ikon="folder" renk="var(--soluk)" derinlik={2} acKey={ak} cocuk={kisiler.length > 0} />
+                              {dugum({ y: { sezon: z.id, birim: bi, alan: a, kisi: null }, ad: a, ikon: 'folder', renk: 'var(--soluk)', derinlik: 2, acKey: ak, cocuk: kisiler.length > 0 })}
                               {acik.includes(ak) && kisiler.map((ks) => (
-                                <Dugum key={ks.id} y={{ sezon: z.id, birim: bi, alan: a, kisi: ks.id }} ad={ks.ad} ikon="user" renk="var(--soluk)" derinlik={3} />
+                                <Fragment key={ks.id}>{dugum({ y: { sezon: z.id, birim: bi, alan: a, kisi: ks.id }, ad: ks.ad, ikon: 'user', renk: 'var(--soluk)', derinlik: 3 })}</Fragment>
                               ))}
                             </div>
                           )
@@ -230,7 +231,7 @@ export default function Arsiv() {
                     )
                   })}
                   {acik.includes(z.id) && kaptan && (
-                    <Dugum y={{ sezon: z.id, birim: 'taahhutname', alan: null, kisi: null }} ad="Taahhütnameler" ikon="lock" renk="#E0313B" derinlik={1} />
+                    dugum({ y: { sezon: z.id, birim: 'taahhutname', alan: null, kisi: null }, ad: 'Taahhütnameler', ikon: 'lock', renk: '#E0313B', derinlik: 1 })
                   )}
                 </div>
               ))}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type BannerKonum, type Uye } from '../data/demo'
 import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '../store'
-import { buCihazId, cihazBilgisiAl, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
+import { buCihazId, cihazBilgisiAl, cihazKaldir, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
 import { Anahtar, Av, BirimRozet, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { dosyaYukle, resimYukle } from '../depo'
 import { ONLINE, sb } from '../online'
@@ -425,19 +425,7 @@ function Hesap() {
       await cihazKaydet(u.id)
       const { data, error } = await sb.from('cihazlar').select('id, ad, os, ikon, surum, son_aktif').order('son_aktif', { ascending: false }).limit(20)
       if (iptal || error || !data?.length) return
-      // Aynı os/cihaz türündeki eski sürüm kopyalarını tekilleştir (en güncel / bu cihaz kalır)
-      const goruldu = new Set<string>()
-      const silinecek: string[] = []
-      const sirali = [...(data as CihazKayit[])].sort((a, b) => Number(b.id === buId) - Number(a.id === buId))
-      const tekil: CihazKayit[] = []
-      for (const c of sirali) {
-        const anahtar = `${c.os}|${c.ikon}`
-        if (goruldu.has(anahtar)) { if (c.id !== buId) silinecek.push(c.id); continue }
-        goruldu.add(anahtar)
-        tekil.push(c)
-      }
-      if (silinecek.length) void sb.from('cihazlar').delete().in('id', silinecek)
-      const satirlar = tekil.map((c) => {
+      const satirlar = (data as CihazKayit[]).map((c) => {
         const bu = c.id === buId
         return {
           id: c.id,
@@ -491,11 +479,12 @@ function Hesap() {
           {!c.bu && (
             <button
               className="btn ince kucuk"
-              title="Listeden kaldır"
-              onClick={() => {
+              title="Bu cihazdaki oturumu kapat (uygulama o an açıksa en geç 1 saat içinde çıkış yapar)"
+              onClick={async () => {
+                const { kapandi, hata } = await cihazKaldir(c.id)
+                if (hata) return s.tost(`Cihaz kaldırılamadı: ${hata}`)
                 setCihazlar((l) => l.filter((x) => x.id !== c.id))
-                if (ONLINE && sb) void sb.from('cihazlar').delete().eq('id', c.id)
-                s.tost(`${c.ad} listeden kaldırıldı`)
+                s.tost(kapandi ? `${c.ad} cihazının oturumu kapatıldı` : `${c.ad} listeden kaldırıldı`)
               }}
             >
               <I n="x" s={13} /> Kaldır
@@ -695,6 +684,15 @@ function Etkinlik() {
   )
 }
 
+/** Web/PWA: yayındaki sayfanın ana dosyası bu sekmede çalışandan farklı mı (dosya adları içerikten üretilir) */
+async function webYeniSurumVar(): Promise<boolean> {
+  const calisan = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute('src')
+  if (!calisan) return false
+  const r = await fetch('/', { cache: 'no-store' })
+  if (!r.ok) throw new Error(String(r.status))
+  return !(await r.text()).includes(calisan)
+}
+
 function Hakkinda() {
   const s = useS()
   const [durum, setDurum] = useState<'bosta' | 'denetle' | 'indir'>('bosta')
@@ -718,7 +716,15 @@ function Hakkinda() {
       }
       return
     }
-    setTimeout(() => { setDurum('bosta'); s.tost('En güncel sürümü kullanıyorsun') }, 900)
+    try {
+      if (ONLINE && await webYeniSurumVar()) {
+        setDurum('indir')
+        s.tost('Yeni sürüm bulundu, sayfa yenileniyor…')
+        setTimeout(() => window.location.reload(), 700)
+        return
+      }
+      setDurum('bosta'); s.tost('En güncel sürümü kullanıyorsun')
+    } catch { setDurum('bosta'); s.tost('Güncelleme denetlenemedi, bağlantını kontrol et') }
   }
   return (
     <>

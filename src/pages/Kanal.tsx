@@ -177,7 +177,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
   const [duzenleMetin, setDuzenleMetin] = useState('')
   const [yanit, setYanit] = useState<Mesaj | null>(null)
   const [vurguId, setVurguId] = useState<string | null>(null)
-  const [zetaYaziyor, setZetaYaziyor] = useState(false)
+  const [zetaYaziyor, setZetaYaziyor] = useState<string[]>([])   // ZETA'nın yanıt hazırladığı kanallar
   const okunduAnahtar = `alfaeta-kanal-okundu:${ben!.id}:${kanalId}`
   const [ilkOkundu, setIlkOkundu] = useState<string>(() => {
     const bulut = s.okunanKanalZaman[kanalId] ?? ''
@@ -185,6 +185,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     try { yerel = localStorage.getItem(`alfaeta-kanal-okundu:${ben!.id}:${kanalId}`) ?? '' } catch { /* */ }
     return bulut > yerel ? bulut : yerel
   })
+  const kendiOkundu = useRef('')   // bu cihazın yazdığı son okundu zamanı
   const yeniRef = useRef<HTMLDivElement>(null)
   const duzenlenebilir = (m: Mesaj) => m.yazar === ben!.id && m.yazar !== 'alfaeta' && !m.hosGeldin && !m.dogumGunu && !m.kuralGuncelleme && !m.anket && !m.ses
   const yanitOzet = (m: Mesaj) => (m.metin || (m.anket ? `Anket: ${m.anket.soru}` : m.ses ? 'Sesli mesaj' : m.ek?.ad ?? '')).replace(/\s+/g, ' ').trim().slice(0, 110)
@@ -232,10 +233,10 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     try { yerel = localStorage.getItem(okunduAnahtar) ?? '' } catch { /* */ }
     setIlkOkundu(bulut > yerel ? bulut : yerel)
   }, [okunduAnahtar]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Başka cihazda bu kanal okunursa YENİ çizgisi de güncellensin
+  // Başka cihazda bu kanal okunursa YENİ çizgisi de güncellensin (bu cihazın kendi yazdığı değer çizgiyi hemen silmesin)
   const bulutOkundu = s.okunanKanalZaman[kanalId] ?? ''
   useEffect(() => {
-    if (bulutOkundu && bulutOkundu > ilkOkundu) setIlkOkundu(bulutOkundu)
+    if (bulutOkundu && bulutOkundu > ilkOkundu && bulutOkundu !== kendiOkundu.current) setIlkOkundu(bulutOkundu)
   }, [bulutOkundu]) // eslint-disable-line react-hooks/exhaustive-deps
   const ilkYeniId = ilkOkundu ? mesajlar.find((m) => m.zaman > ilkOkundu && m.yazar !== ben!.id)?.id : undefined
   useEffect(() => {
@@ -247,6 +248,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     if (!son) return
     const t = window.setTimeout(() => {
       try { localStorage.setItem(okunduAnahtar, son) } catch { /* */ }
+      kendiOkundu.current = son
       s.kanalZamanOku(kanalId, son)
     }, 1200)
     return () => window.clearTimeout(t)
@@ -282,13 +284,13 @@ function Sohbet({ kanalId }: { kanalId: string }) {
     setMetin(''); setEk(undefined); setYanit(null)
 
     // Mesajda @ZETA geçiyorsa ZETA kanalın son bağlamıyla yanıt verip mesaja alıntı olarak cevap yazar
-    if (/(^|\s)@zeta(?![\p{L}\d])/iu.test(temiz) && !zetaYaziyor) {
+    if (/(^|\s)@zeta(?![\p{L}\d])/iu.test(temiz) && !zetaYaziyor.includes(kanalId)) {
       const soruMetni = temiz.replace(/(^|\s)@zeta(?![\p{L}\d])/giu, ' ').replace(/\s+/g, ' ').trim() || 'Kanaldaki son konuşmayı özetleyip yardımcı olur musun?'
       const kanalGecmis = mesajlar.slice(-6).filter((x) => x.metin).map((x) => ({
         rol: (x.yazar === 'alfaeta' ? 'assistant' : 'user') as 'user' | 'assistant',
         metin: x.yazar === 'alfaeta' ? x.metin : `${s.uye(x.yazar)?.ad ?? 'Üye'}: ${x.metin}`,
       }))
-      setZetaYaziyor(true)
+      setZetaYaziyor((l) => [...l, kanalId])
       void zetaSor(
         `(#${k.ad} kanalından ${ben!.ad} soruyor) ${soruMetni}`,
         'genel',
@@ -302,7 +304,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
           mesajlar: [
             ...v.mesajlar,
             {
-              id: yeniId('m'),
+              id: `zeta-${gonderilenId}`,   // sunucu kuralı: soru başına tek ZETA cevabı (0012)
               kanal: kanalId,
               yazar: 'alfaeta',
               zaman: simdiStr(),
@@ -311,7 +313,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             },
           ],
         }))
-      }).finally(() => setZetaYaziyor(false))
+      }).finally(() => setZetaYaziyor((l) => l.filter((x) => x !== kanalId)))
     }
   }
   const iptalEt = (m: Mesaj) => { s.guncelle((v) => ({ ...v, mesajlar: v.mesajlar.filter((x) => x.id !== m.id) })); s.tost('Zamanlanmış mesaj iptal edildi') }
@@ -454,7 +456,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
             <div ref={alt} />
           </div>
           <div className="kanal-yazma-sar">
-            {zetaYaziyor && (
+            {zetaYaziyor.includes(kanalId) && (
               <div className="yanit-cubuk" style={{ borderLeftColor: '#E0313B' }}>
                 <span className="av bot-av" style={{ width: 18, height: 18 }}><img src="/zeta-logo.webp" alt="ZETA" /></span>
                 <span><b>ZETA</b> #{k.ad} kanalı için yanıt hazırlıyor…</span>

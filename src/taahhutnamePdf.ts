@@ -43,9 +43,9 @@ export function taahhutnameDosyaAdi(tamAd: string, sezonId: string): string {
   return `${temizAd}_AlfaETATaahütname_${sezonSenesiStr(sezonId)}.pdf`
 }
 
-async function sha256Hex(metin: string): Promise<string> {
-  const veri = new TextEncoder().encode(metin)
-  const buf = await crypto.subtle.digest('SHA-256', veri)
+async function sha256Hex(girdi: string | Uint8Array): Promise<string> {
+  const veri = typeof girdi === 'string' ? new TextEncoder().encode(girdi) : girdi
+  const buf = await crypto.subtle.digest('SHA-256', veri as BufferSource)
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
@@ -84,8 +84,8 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
   return out
 }
 
-/** Birden fazla JPEG A4 sayfasını standart PDF 1.4 belgesi olarak paketler */
-function jpegSayfalardanPdf(sayfalar: { bytes: Uint8Array; w: number; h: number }[]): Blob {
+/** JPEG sayfaları PDF 1.4 belgesi olarak paketler. ptW/ptH: sayfa boyutu (punto), verilmezse A4 */
+function jpegSayfalardanPdf(sayfalar: { bytes: Uint8Array; w: number; h: number; ptW?: number; ptH?: number }[]): Blob {
   const enc = new TextEncoder()
   const parcalar: Uint8Array[] = []
   let uzunluk = 0
@@ -108,9 +108,8 @@ function jpegSayfalardanPdf(sayfalar: { bytes: Uint8Array; w: number; h: number 
   yaz(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${n} >>\nendobj\n`)
 
   // Her sayfa için 3 nesne: Page (3+i*3), Content (4+i*3), Image XObject (5+i*3)
-  const ptW = 595.28
-  const ptH = 841.89
   sayfalar.forEach((sf, i) => {
+    const ptW = sf.ptW ?? 595.28, ptH = sf.ptH ?? 841.89
     const pageId = 3 + i * 3
     const contentId = 4 + i * 3
     const imgId = 5 + i * 3
@@ -160,7 +159,7 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
 
   const hamMetin = [
     sezonStr, g.tamAd, g.birimAd, g.okulBilgi ?? '', g.ogrenciNo ?? '', g.imzaTarihiIso,
-    ...g.kurallar.flatMap((b) => [b.baslik, ...b.maddeler]),
+    ...g.kurallar.flatMap((b) => [b.baslik, ...b.maddeler]), g.imzaDataUrl,
   ].join('|')
   const belgeHash = await sha256Hex(hamMetin)
 
@@ -372,13 +371,15 @@ export async function sablondanTaahhutnamePdfUret(p: {
   const tarihGoster = new Date(p.imzaTarihiIso).toLocaleString('tr-TR', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   })
-  const belgeHash = await sha256Hex(`${sezonSenesiStr(p.sezonId)}|${p.tamAd}|${p.imzaTarihiIso}|${p.sablonBayt.byteLength}`)
+  // Doğrulama kodu şablonun içeriğini ve imzayı da kapsar: ikisinden biri değişirse kod tutmaz
+  const belgeHash = await sha256Hex([sezonSenesiStr(p.sezonId), p.tamAd, p.imzaTarihiIso, await sha256Hex(p.sablonBayt), p.imzaDataUrl].join('|'))
   const imzaImg = await resimYukle(p.imzaDataUrl)
 
-  const pdfDoc = await pdfjsLib.getDocument({ data: p.sablonBayt.slice() }).promise
+  const yukleme = pdfjsLib.getDocument({ data: p.sablonBayt.slice() })
+  const pdfDoc = await yukleme.promise
   const sayfaSay = pdfDoc.numPages
   const konum = p.konum ?? { adX: 0.21, adY: 0.815, imzaX: 0.13, imzaY: 0.835 }
-  const jpegSayfalar: { bytes: Uint8Array; w: number; h: number }[] = []
+  const jpegSayfalar: { bytes: Uint8Array; w: number; h: number; ptW?: number; ptH?: number }[] = []
 
   for (let i = 1; i <= sayfaSay; i++) {
     const sayfa = await pdfDoc.getPage(i)
@@ -422,8 +423,11 @@ export async function sablondanTaahhutnamePdfUret(p: {
       bytes: dataUrlToBytes(cv.toDataURL('image/jpeg', 0.9)),
       w: cv.width,
       h: cv.height,
+      ptW: vp.width / 2,
+      ptH: vp.height / 2,
     })
   }
+  void yukleme.destroy()
 
   const blob = jpegSayfalardanPdf(jpegSayfalar)
   return { blob, dosyaAdi, belgeHash, boyutBayt: blob.size }
@@ -452,9 +456,19 @@ export function zipOlustur(dosyalar: { ad: string; veri: Uint8Array }[]): Blob {
   const yerelParcalar: Uint8Array[] = []
   const merkezParcalar: Uint8Array[] = []
   let offset = 0
+  const n = new Date()
+  const saat = (n.getHours() << 11) | (n.getMinutes() << 5) | (n.getSeconds() >> 1)
+  const tarih = ((n.getFullYear() - 1980) << 9) | ((n.getMonth() + 1) << 5) | n.getDate()
+  // Aynı adlı iki üye: ikinci dosya birincinin üstüne açılmasın
+  const adSay = new Map<string, number>()
+  const tekAd = (ad: string) => {
+    const kac = (adSay.get(ad) ?? 0) + 1
+    adSay.set(ad, kac)
+    return kac === 1 ? ad : ad.replace(/(\.[^.]+)?$/, (uz) => ` (${kac})${uz}`)
+  }
 
   for (const d of dosyalar) {
-    const adBayt = enc.encode(d.ad)
+    const adBayt = enc.encode(tekAd(d.ad))
     const crc = crc32(d.veri)
     const boyut = d.veri.length
 
@@ -465,6 +479,8 @@ export function zipOlustur(dosyalar: { ad: string; veri: Uint8Array }[]): Blob {
     lv.setUint16(4, 20, true)
     lv.setUint16(6, 0x0800, true) // UTF-8 dosya adı bayrağı
     lv.setUint16(8, 0, true) // STORE (PDF zaten sıkıştırılmış)
+    lv.setUint16(10, saat, true)
+    lv.setUint16(12, tarih, true)
     lv.setUint32(14, crc, true)
     lv.setUint32(18, boyut, true)
     lv.setUint32(22, boyut, true)
@@ -481,6 +497,8 @@ export function zipOlustur(dosyalar: { ad: string; veri: Uint8Array }[]): Blob {
     cv.setUint16(6, 20, true)
     cv.setUint16(8, 0x0800, true)
     cv.setUint16(10, 0, true)
+    cv.setUint16(12, saat, true)
+    cv.setUint16(14, tarih, true)
     cv.setUint32(16, crc, true)
     cv.setUint32(20, boyut, true)
     cv.setUint32(24, boyut, true)
