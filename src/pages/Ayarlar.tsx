@@ -13,8 +13,10 @@ import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './
 import { TakimLogo } from '../ozelGun'
 import GorselKirp from '../GorselKirp'
 import { KISAYOLLAR, kisayolAl, kisayolTuslar, kisayolYazi, KMD, olaydanKisayol, VARSAYILAN_KISAYOLLAR, type KisayolId } from '../kisayol'
+import { baglantiListesi, GitHubIkon, githubTemizle, LinkedInIkon, linkedinTemizle, webTemizle } from '../baglanti'
+import { disAc } from '../ui'
 
-type Bolum = 'hesap' | 'profil' | 'etkinlik' | 'gorunum' | 'bildirim' | 'kisayollar' | 'hakkinda'
+type Bolum = 'hesap' | 'profil' | 'site' | 'etkinlik' | 'gorunum' | 'bildirim' | 'kisayollar' | 'hakkinda'
 const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
 
 export default function AyarlarPenceresi() {
@@ -22,7 +24,7 @@ export default function AyarlarPenceresi() {
   const { katman, katmanAc, t } = s
   const ilk = (katman?.split(':')[1] as Bolum) || 'profil'
   const [bolum, setBolum] = useState<Bolum>(ilk)
-  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['hakkinda', t('Hakkında'), 'info']]
+  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['site', 'Web & Bağlantılar', 'globe'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['hakkinda', t('Hakkında'), 'info']]
   return (
     <Pencere kapat={() => katmanAc(null)} genislik={820} style={{ padding: 0, display: 'flex', height: 600, overflow: 'hidden' }}>
       <div className="ayar-sol" style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
@@ -31,6 +33,7 @@ export default function AyarlarPenceresi() {
       </div>
       <div className="ayar-sag" style={{ flex: 1, padding: '22px 28px', overflowY: 'auto' }}>
         {bolum === 'profil' && <Profil />}
+        {bolum === 'site' && <WebBaglantilar />}
         {bolum === 'gorunum' && <Gorunum />}
         {bolum === 'bildirim' && <Bildirim />}
         {bolum === 'kisayollar' && <Kisayollar />}
@@ -119,6 +122,198 @@ function Profil() {
       </div>
       <div className="form-satir"><label>Alanlarım</label><div className="etiket-satir">{ben!.etiketler.map((e) => <Rozet key={e} c={birim(ben!.birim).renk}>{e}</Rozet>)}<span className="etk">Alanlarını kaptanın düzenler.</span></div></div>
       {kirp && <GorselKirp kaynak={kirp.kaynak} tur={kirp.tur} animasyonlu={!!kirp.dosya} kapat={() => setKirp(null)} uygula={kirpUygula} />}
+    </>
+  )
+}
+
+function WebBaglantilar() {
+  const s = useS()
+  const u = s.ben!
+  const b = u.baglantilar ?? {}
+  const sp = u.siteProfil ?? {}
+  const [linkedin, setLinkedin] = useState(b.linkedin ?? '')
+  const [github, setGithub] = useState(b.github ?? '')
+  const [web, setWeb] = useState(b.web ?? '')
+  const [siteBio, setSiteBio] = useState(sp.bio ?? '')
+  const [hata, setHata] = useState('')
+  const [kirp, setKirp] = useState<string | null>(null)
+
+  const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ...p } : x)) }))
+  const baglantiGuncelle = (p: Partial<NonNullable<Uye['baglantilar']>>) => guncelle({ baglantilar: { ...b, ...p } })
+  const siteGuncelle = (p: Partial<NonNullable<Uye['siteProfil']>>) => guncelle({ siteProfil: { ...sp, ...p } })
+
+  const baglantilariKaydet = () => {
+    const li = linkedinTemizle(linkedin)
+    if (li === null) { setHata('Geçerli bir LinkedIn profil linki veya kullanıcı adı gir (ör. linkedin.com/in/ad-soyad).'); return }
+    const gh = githubTemizle(github)
+    if (gh === null) { setHata('Geçerli bir GitHub profil linki veya kullanıcı adı gir (ör. github.com/kullanici).'); return }
+    const wb = webTemizle(web)
+    if (wb === null) { setHata('Geçerli bir web sitesi adresi gir (ör. https://ornek.com).'); return }
+    setHata('')
+    setLinkedin(li)
+    setGithub(gh)
+    setWeb(wb)
+    baglantiGuncelle({ linkedin: li || undefined, github: gh || undefined, web: wb || undefined })
+    s.tost('Bağlantıların güncellendi')
+  }
+
+  const siteFotoSec = (f?: File) => {
+    if (!f) return
+    const r = new FileReader()
+    r.onload = () => setKirp(String(r.result))
+    r.onerror = () => s.tost('Görsel açılamadı, JPG veya PNG dene')
+    r.readAsDataURL(f)
+  }
+
+  const siteFotoUygula = async (dataUrl: string) => {
+    try {
+      const ref = await resimYukle(dataUrl, 'site-profil', `profil/${u.id}`)
+      siteGuncelle({ foto: ref })
+      s.tost('Web sitesi fotoğrafın güncellendi')
+    } catch (er) {
+      s.tost(er instanceof Error ? er.message : String(er))
+    }
+  }
+
+  const siteGorunur = sp.gorunsun !== false
+  const sitedeBaglanti = b.sitedeGoster !== false
+  const onizlemeUye: Uye = { ...u, foto: sp.foto ?? u.foto }
+  const aktifBaglantilar = baglantiListesi(b)
+
+  return (
+    <>
+      <h2>Web Sitesi &amp; Bağlantılar</h2>
+      <div className="etk" style={{ marginBottom: 16 }}>
+        LinkedIn ve diğer hesaplarını bağla; takımın resmi web sitesinde nasıl görüneceğini buradan yönet.
+      </div>
+
+      <div className="form-baslik" style={{ marginBottom: 8 }}>Bağlantılar</div>
+      <div className="blok" style={{ padding: '14px 16px', marginBottom: 14 }}>
+        <div className="form-satir" style={{ marginBottom: 10 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7 }}><LinkedInIkon s={16} /> LinkedIn</label>
+          <input
+            className="alan"
+            value={linkedin}
+            onChange={(e) => { setLinkedin(e.target.value); setHata('') }}
+            placeholder="linkedin.com/in/kullanici-adi veya sadece kullanıcı adı"
+          />
+        </div>
+        <div className="form-satir" style={{ marginBottom: 10 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7 }}><GitHubIkon s={16} /> GitHub <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label>
+          <input
+            className="alan"
+            value={github}
+            onChange={(e) => { setGithub(e.target.value); setHata('') }}
+            placeholder="github.com/kullanici-adi"
+          />
+        </div>
+        <div className="form-satir" style={{ marginBottom: 10 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7 }}><I n="globe" s={15} c="var(--ton)" /> Kişisel site / Portföy <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label>
+          <input
+            className="alan"
+            value={web}
+            onChange={(e) => { setWeb(e.target.value); setHata('') }}
+            placeholder="https://ornek.com"
+          />
+        </div>
+        {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginBottom: 8 }}>{hata}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn kucuk" onClick={baglantilariKaydet}>Bağlantıları kaydet</button>
+        </div>
+      </div>
+
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Uygulamada profil kartımda göster</b>
+          <div className="etk">Üye profiline tam açıldığında (Bağlantılar bölümünde) görünür.</div>
+        </div>
+        <Anahtar acik={b.uygulamadaGoster !== false} degis={(v) => baglantiGuncelle({ uygulamadaGoster: v })} />
+      </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Takım web sitesinde göster</b>
+          <div className="etk">İş, staj veya iletişim için site ziyaretçileri LinkedIn/GitHub profiline ulaşabilir.</div>
+        </div>
+        <Anahtar acik={sitedeBaglanti} degis={(v) => baglantiGuncelle({ sitedeGoster: v })} />
+      </div>
+
+      <div className="form-baslik" style={{ margin: '22px 0 8px' }}>Takım Web Sitesi Profilim</div>
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Web sitesinde ekip listesinde görün</b>
+          <div className="etk">Sitede yalnızca adın, bölümün, birimin, alanların, sezon geçmişin ve izin verdiğin bağlantılar görünür. Uygulama rozetlerin ve okul mailin asla sitede paylaşılmaz.</div>
+        </div>
+        <Anahtar acik={siteGorunur} degis={(v) => siteGuncelle({ gorunsun: v })} />
+      </div>
+
+      <div style={{ opacity: siteGorunur ? 1 : 0.45, pointerEvents: siteGorunur ? undefined : 'none', marginTop: 12 }}>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 14 }}>
+          <label style={{ position: 'relative', cursor: 'pointer' }} title="Web sitesi için ayrı fotoğraf seç">
+            <Av u={onizlemeUye} s={72} />
+            <span style={{ position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 99, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', border: '3px solid var(--panel)' }}><I n="camera" s={12} /></span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { siteFotoSec(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ fontWeight: 600 }}>Siteye özel profil fotoğrafı</b>
+            <div className="etk" style={{ marginTop: 2 }}>
+              {sp.foto ? 'Web sitesinde bu özel fotoğrafın gösterilecek.' : 'Seçmezsen uygulamadaki profil fotoğrafın kullanılır.'}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              <label className="btn ince kucuk tiklanabilir">
+                <I n="image" s={13} /> Fotoğraf seç
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { siteFotoSec(e.target.files?.[0]); e.target.value = '' }} />
+              </label>
+              {sp.foto && (
+                <button type="button" className="btn ince kucuk" onClick={() => { siteGuncelle({ foto: undefined }); s.tost('Uygulama fotoğrafı kullanılacak') }}>
+                  Uygulama fotoğrafını kullan
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="form-satir">
+          <label>Web sitesi için kısa tanıtım <span className="etk" style={{ fontWeight: 400 }}>(isteğe bağlı)</span></label>
+          <textarea
+            className="alan"
+            style={{ minHeight: 58 }}
+            value={siteBio}
+            onChange={(e) => setSiteBio(e.target.value)}
+            onBlur={() => siteGuncelle({ bio: siteBio.trim() || undefined })}
+            placeholder="Boş bırakırsan Profilim'deki Hakkımda yazısı kullanılır…"
+          />
+        </div>
+
+        <div className="form-baslik" style={{ margin: '14px 0 8px' }}>Web sitesi kart önizlemesi</div>
+        <div className="site-onizleme">
+          <Av u={onizlemeUye} s={56} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{u.ad}</div>
+            <div className="etk" style={{ fontSize: 12.5 }}>
+              {rolAdi(u)}{u.okul?.bolum ? ` · ${u.okul.bolum}` : ''}
+            </div>
+            <div className="etiket-satir" style={{ marginTop: 6 }}>
+              {u.birim !== 'genel' && <BirimRozet b={u.birim} />}
+              {u.etiketler.map((e) => <Rozet key={e} c={birim(u.birim).renk}>{e}</Rozet>)}
+              <Rozet c="#6B7280">{aktifSezon(s.veri).ad}</Rozet>
+            </div>
+            {(sp.bio || u.bio) && <div className="etk" style={{ marginTop: 6, fontSize: 12.5 }}>{sp.bio || u.bio}</div>}
+            {sitedeBaglanti && aktifBaglantilar.length > 0 && (
+              <div className="baglanti-liste" style={{ marginTop: 8 }}>
+                {aktifBaglantilar.map((x) => (
+                  <button key={x.tur} type="button" className="baglanti-oge" onClick={() => void disAc(x.url)}>
+                    {x.tur === 'linkedin' ? <LinkedInIkon s={15} /> : x.tur === 'github' ? <GitHubIkon s={15} /> : <I n="globe" s={14} c="var(--ton)" />}
+                    <span>{x.etiket}</span>
+                    <I n="arrow-up-right" s={12} c="var(--soluk)" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {kirp && <GorselKirp kaynak={kirp} tur="foto" kapat={() => setKirp(null)} uygula={(url) => void siteFotoUygula(url)} />}
     </>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { aktifSezon, birim, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
 import { useS } from '../store'
-import { Av, DepoImg, I, Pencere, Rozet, Ust } from '../ui'
+import { Av, DepoImg, disAc, I, Pencere, Rozet, Ust } from '../ui'
+import { baglantiListesi, GitHubIkon, LinkedInIkon } from '../baglanti'
 import { rolAdi } from '../Shell'
 import { Banner, bannerTuru } from '../bannerlar'
 import { RozetBolum } from '../rozet'
@@ -101,6 +102,20 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
         <RolCubugu u={u} stil={{ margin: '10px 0 12px' }} />
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
         <RozetBolum v={veri} u={u} />
+        {u.baglantilar?.uygulamadaGoster !== false && baglantiListesi(u.baglantilar).length > 0 && (
+          <div style={{ margin: '10px 0 12px' }}>
+            <div className="etk" style={{ fontWeight: 600, marginBottom: 6 }}>BAĞLANTILAR</div>
+            <div className="baglanti-liste">
+              {baglantiListesi(u.baglantilar).map((x) => (
+                <button key={x.tur} type="button" className="baglanti-oge" onClick={() => void disAc(x.url)} title={`${x.ad}: ${x.url}`}>
+                  {x.tur === 'linkedin' ? <LinkedInIkon s={16} /> : x.tur === 'github' ? <GitHubIkon s={16} /> : <I n="globe" s={15} c="var(--ton)" />}
+                  <span>{x.etiket}</span>
+                  <I n="arrow-up-right" s={13} c="var(--soluk)" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {(() => {
           const arsivGecmis = veri.sezonlar
             .filter((z) => !z.aktif || !!u.ayrildi)

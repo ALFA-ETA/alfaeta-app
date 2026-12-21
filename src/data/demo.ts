@@ -34,6 +34,18 @@ export interface UyeGorunum {
   tamSync?: boolean
   guncelleme?: number
 }
+export interface UyeBaglanti {
+  linkedin?: string
+  github?: string
+  web?: string
+  uygulamadaGoster?: boolean
+  sitedeGoster?: boolean
+}
+export interface UyeSiteProfil {
+  gorunsun?: boolean
+  foto?: string
+  bio?: string
+}
 export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
   durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; ayrilisDurum?: KadroDurum; ayrilisNot?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; bannerKonum?: BannerKonum; dogum?: string; okul?: { fakulte: string; bolum: string }
@@ -42,8 +54,12 @@ export interface Uye {
   sezonRozetler?: Record<string, string[]>
   /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
   rozetOzet?: Record<string, number>
-  /** Kullanıcının cihazlar arası eşitlenen görünüm tercihleri (tema, vurgu rengi, yazı boyutu, dil…) */
+  /** Kullanıcının cihazlar arası eşitlenen görünüm ve kişisel tercihleri */
   gorunum?: UyeGorunum
+  /** Discord tarzı harici profil bağlantıları (LinkedIn, GitHub, portföy) */
+  baglantilar?: UyeBaglanti
+  /** Takım web sitesi (alfaeta-web) profil tercihleri: görünürlük, siteye özel fotoğraf ve biyografi */
+  siteProfil?: UyeSiteProfil
   /** Yalnızca çalışma anında Realtime Presence ile doldurulur: en son etkin cihaz telefon/tablet mi? */
   mobil?: boolean
   /** Mezun / eski üye hesabı: yalnızca arşiv, sezonlar, ekip ve kendi profilini görür */
