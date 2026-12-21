@@ -1,5 +1,5 @@
 // Görsel düzenleme (kırpma, sürükleyerek konumlama, yakınlaştırma, 90° döndürme) penceresi:
-// profil fotoğrafı (daire) ve profil bannerı (geniş dikdörtgen) için ortak kullanılır.
+// profil fotoğrafı (daire), üye kartı fotoğrafı (kare) ve profil bannerı (geniş dikdörtgen) için ortak kullanılır.
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { I, Pencere } from './ui'
@@ -9,23 +9,33 @@ import type { BannerKonum } from './data/demo'
 interface Props {
   /** Data URL veya nesne URL'i */
   kaynak: string
-  tur: 'foto' | 'banner'
+  tur: 'foto' | 'kart' | 'banner'
   /** true ise (ör. hareketli GIF banner) canvas'a basılmaz, orijinal animasyon korunur ve konum/yakınlaştırma döner */
   animasyonlu?: boolean
   kapat: () => void
-  /** Kırpılmış JPEG data URL veya animasyonlu modda orijinal kaynak + konum bilgisiyle çağrılır */
+  /** Kırpılmış görselin data URL'i (kartta saydamlık korunur) veya animasyonlu modda orijinal kaynak + konum bilgisiyle çağrılır */
   uygula: (dataUrl: string, konum?: BannerKonum) => void | Promise<void>
 }
 
 const SAHNE_G = 468
 const SAHNE_Y = 290
 
+/** Kart fotoğrafı WebP olur. WebP yazamayan tarayıcıda (Safari) saydam görsel PNG, dolu görsel JPEG kaydedilir. */
+function kartCiktisi(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D): string {
+  const webp = c.toDataURL('image/webp', 0.86)
+  if (webp.startsWith('data:image/webp')) return webp
+  const d = ctx.getImageData(0, 0, c.width, c.height).data
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return c.toDataURL('image/png')
+  return c.toDataURL('image/jpeg', 0.88)
+}
+
 export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uygula }: Props) {
-  const fotoMu = tur === 'foto'
+  const kartMi = tur === 'kart'
+  const fotoMu = tur !== 'banner'
   const kirpG = fotoMu ? 236 : 432
   const kirpY = fotoMu ? 236 : Math.round((432 * 390) / 1200) // 140 px (1200x390 oranı)
-  const ciktiG = fotoMu ? 1024 : 1600
-  const ciktiY = fotoMu ? 1024 : 520
+  const ciktiG = kartMi ? 640 : fotoMu ? 1024 : 1600
+  const ciktiY = kartMi ? 640 : fotoMu ? 1024 : 520
 
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [hata, setHata] = useState(false)
@@ -118,14 +128,13 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
       const ctx = c.getContext('2d')!
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
-      ctx.fillStyle = '#111'
-      ctx.fillRect(0, 0, ciktiG, ciktiY)
+      if (!kartMi) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ciktiG, ciktiY) }
       const oran = ciktiG / kirpG
       ctx.translate(ciktiG / 2 + konum.x * oran, ciktiY / 2 + konum.y * oran)
       ctx.scale(olcek * oran, olcek * oran)
       ctx.rotate((aci * Math.PI) / 180)
       ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
-      await uygula(c.toDataURL('image/jpeg', fotoMu ? 0.92 : 0.9))
+      await uygula(kartMi ? kartCiktisi(c, ctx) : c.toDataURL('image/jpeg', fotoMu ? 0.92 : 0.9))
       kapat()
     } finally {
       setKaydediyor(false)
@@ -186,7 +195,7 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
                 width: kirpG,
                 height: kirpY,
                 transform: 'translate(-50%, -50%)',
-                borderRadius: fotoMu ? '50%' : 10,
+                borderRadius: kartMi ? 0 : fotoMu ? '50%' : 10,
                 boxShadow: '0 0 0 9999px rgba(0, 0, 0, .58)',
                 border: '2px solid rgba(255, 255, 255, .92)',
                 pointerEvents: 'none',
