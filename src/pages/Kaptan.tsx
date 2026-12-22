@@ -4,6 +4,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
+import { EtkinlikSil } from '../tekrar'
 import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
@@ -733,12 +734,6 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
   const b = bugunStr()
   const takvimYetki = izinVar(s.ben, 'takvim')
   const yetkili = (e: Etkinlik) => takvimYetki && (s.ana || e.duzenleyen === s.ben!.id || e.birim === s.ben!.birim)
-  const sil = (e: Etkinlik) => {
-    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id), ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => y.etkinlik !== e.id) } : {}) }))
-    s.kaydet('takvim', `Takvimden sildi: ${e.baslik}`, `${e.tarih} ${e.saat}`)
-    s.tost('Takvim kaydı silindi')
-    setSilOnay(null)
-  }
   const l = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(21) && (kap === 'hepsi' || e.birim === kap || e.katilimci === kap || e.katilimci === 'genel' || e.katilimci === 'kaptanlar' || (!e.toplanti && e.birim === 'genel'))))
   return (
     <div className="izgara" style={{ gridTemplateColumns: '1fr 300px' }}>
@@ -766,16 +761,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
       {duzenle && <EtkinlikEkle duzenle={duzenle} kapat={() => setDuzenle(null)} />}
-      {silOnay && (
-        <Pencere kapat={() => setSilOnay(null)} genislik={400}>
-          <h2>Kaydı sil</h2>
-          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{silOnay.baslik}</b> ({tr.kisa(silOnay.tarih)} {silOnay.saat}) kaydını takvimden kaldırmak istediğine emin misin?</p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
-            <button className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
-          </div>
-        </Pencere>
-      )}
+      {silOnay && <EtkinlikSil e={silOnay} kapat={() => setSilOnay(null)} />}
     </div>
   )
 }

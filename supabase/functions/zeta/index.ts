@@ -512,7 +512,7 @@ Deno.serve(async (req) => {
     teknikKayitLazim ? sb.from('testler').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(25) : bos,
     teknikKayitLazim ? sb.from('ttr').select('veri').eq('arsiv', false).limit(50) : bos,
     dosyaLazim ? sb.from('dosyalar').select('veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(40) : bos,
-    takvimGorevLazim ? sb.from('etkinlikler').select('veri').eq('arsiv', false).limit(40) : bos,
+    takvimGorevLazim ? sb.from('etkinlikler').select('veri').eq('arsiv', false).gte('veri->>tarih', bugun).order('veri->>tarih').limit(40) : bos,
     takvimGorevLazim ? sb.from('gorevler').select('veri').eq('arsiv', false).limit(60) : bos,
     !sadeSelam && mod === 'genel' ? githubOzeti(soru) : Promise.resolve(null),
     repoAktif ? ghOku(ELEKTRONIK_REPO, 'ekip/README.md', ghToken) : Promise.resolve(null),

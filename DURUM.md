@@ -14,6 +14,11 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Malzeme: Stok / Siparişler sekmeleri (`src/pages/MalzemeSiparis.tsx`): istek, kaptan onayı, sipariş, geldi (stoğa eklenir).
   - Sezon çizelgesi İSTENMİYOR (Enes): mevcut Takvim kalıyor.
   - SIRA ÖNEMLİ: `0013_gorev_akisi_ve_yanitlar.sql` canlıya PR birleştirilmeden ÖNCE uygulanır (birleşince web kendiliğinden yayınlanır). Uygulanmazsa yanıt düğmeleri gizli kalır, ortak görevde ekip güncellemesi reddedilir. 0013 uygulandıktan sonra eski sürümde üyenin "Bitti"si reddedilir; masaüstü de aynı gün güncellenmeli.
+- 22.12.2026 (tekrarlayan takvim, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Takvim > Ekle: "Tekrar" (her hafta / iki haftada bir, son tarih). Her tarih ayrı `etkinlikler` kaydıdır, ortak `seri` alanıyla bağlanır (`src/tekrar.tsx`); yoklama, yanıtlar ve toplantı hatırlatması (0015) her tarihte ayrı çalışır. Düzenle ve Sil "yalnız bu" ya da "bu ve sonrakiler" diye sorar, geçmiş kayıtlara dokunmaz.
+  - Serinin yalnız ilk toplantısında `hatirlat.simdi` açıktır: 12 toplantı eklenince 12 değil bir bildirim gider. Bu kuralı bozma.
+  - Sınav haftaları aktif sezonun kaydında (`sezon.sinavlar`), kaptan Takvim > Ekle > Sınav haftası ile girer; tekrarlayan kayıtlar bu haftaları atlayabilir.
+  - `zeta` işlevi artık takvimi bugünden itibaren sırayla okur (önceden rastgele 40 kayıt); canlıya almak için işlev yeniden yayınlanmalı.
 - 21.12.2026 (kod incelemesi, Claude; sürüm numarası değişmedi): v0.5.5 ile v0.6.4 arasında gelen kod tek tek gözden geçirildi.
   - Eşitleme: tam okuma 30 sn yerine canlı bağlantı varken 15 dk'da, yokken 60 sn'de bir. Okuma sırasında gelen canlı değişiklikler kaybolmaz.
   - Giriş ve cihazlar: "Çıkış yap" yalnız bu cihazı kapatır (önceden bütün cihazları kapatıyordu), "Kaldır" o cihazın oturumunu gerçekten kapatır (0012 gerekir), üyeliği olmayan hesap davet kodu adımına gider.
