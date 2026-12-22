@@ -19,7 +19,7 @@ export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string; kayit?:
 
 export interface Ayarlar {
   tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean; pitMod?: 'atolye' | 'pist' | 'yonetim'
-  bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
+  bildirim: { duyuru: boolean; gorev: boolean; toplanti: boolean; /** Eski sürümlerin alanı, artık okunmuyor */ mesaj: boolean; /** Yoksa açık */ etiket?: boolean; ses: boolean }
   uygulamaDurumu: boolean; projeGoster: boolean; renkSurum?: number
   kisayollar?: Partial<Record<KisayolId, string>>; sayfaKisayol?: boolean
 }
