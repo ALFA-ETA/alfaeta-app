@@ -2,21 +2,25 @@
 // Durum elle girilmez: dosya yok = Başlamadı, yükleme = Taslak, "İncelemeye gönder" = İncelemede, kaptan onayı = Bitti.
 import { useRef, useState } from 'react'
 import { dosyaBilgi } from '../dosyaOku'
-import { aktifSezon, birim, bugunStr, sezonTeslimleri, type BirimId } from '../data/demo'
-import { ORAN, TTR_DURUM as DURUM, ttrIlerleme, ttrListesi, type Bolum, type Surum, type TDurum } from '../data/ttr'
+import { birim, bugunStr, type BirimId } from '../data/demo'
+import { BOLUM_ALT, durumaGec, gunFarki, ORAN, SAYFA_SINIR, sayfaPayi, TTR_DURUM as DURUM, ttrHiz, ttrIlerleme, ttrListesi, ttrTeslim, type Bolum, type Surum, type TDurum } from '../data/ttr'
 import { useS } from '../store'
-import { Av, I, kisiSecenek, Pencere, Secici, Sekme, TarihSecici, Ust } from '../ui'
+import { Av, EkKart, I, kisiSecenek, Pencere, Rozet as Etiket, Secici, Sekme, TarihSecici, useTarih, Ust, type SecOge } from '../ui'
 import { DOSYA_SINIR, dosyaIndirRef, dosyaYukle } from '../depo'
+import { SONUC } from './TestGunlugu'
 
 const KURALLAR: [string, (t: { sayfa: number; sekil: number }) => boolean | null][] = [
-  ['En fazla 200 sayfa', (t) => t.sayfa <= 200], ['Arial 12, kenar 2,5 cm, satır 1,15', () => null], ['Dış kaynaklı şekil en fazla %5', () => null],
+  ['En fazla 200 sayfa', (t) => t.sayfa <= SAYFA_SINIR], ['Arial 12, kenar 2,5 cm, satır 1,15', () => null], ['Dış kaynaklı şekil en fazla %5', () => null],
   ['Benzerlik en fazla %20, kopya metin en fazla 1 sayfa', () => null], ['Kaynakça IEEE, Arial 10', () => null], ['Word + PDF, en fazla 50 MB', () => null],
 ]
 
 const tarihY = (t: string) => new Date(t + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+const yuzde = (x: number) => `%${(x * 100).toLocaleString('tr', { maximumFractionDigits: x < 0.1 ? 1 : 0 })}`
+const simdi = () => { const n = new Date(); return `${bugunStr()} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
 
 export default function TTR() {
   const s = useS()
+  const tr = useTarih()
   const bolumler = ttrListesi(s.veri)
   const setBolumler = (f: (l: Bolum[]) => Bolum[]) => s.guncelle((v) => ({ ...v, ttr: f(ttrListesi(v)) }))
   const dosyaGir = useRef<HTMLInputElement>(null)
@@ -34,8 +38,12 @@ export default function TTR() {
   const son = (b: Bolum) => b.surumler[b.surumler.length - 1]
   const sayfa = bolumler.reduce((a, b) => a + (son(b)?.sayfa ?? 0), 0)
   const sekil = bolumler.reduce((a, b) => a + (son(b)?.sekil ?? 0), 0)
-  const tl = sezonTeslimleri(aktifSezon(s.veri)); const TESLIM = (tl.find((x) => x.id === 'ttr' || x.ad.includes('TTR')) ?? tl[0])?.tarih ?? '2027-05-12'
+  const TESLIM = ttrTeslim(s.veri)
   const kalanGun = Math.ceil((new Date(TESLIM + 'T00:00').getTime() - Date.now()) / 864e5)
+  const hiz = ttrHiz(bolumler, TESLIM)
+  const hizYazi = hiz.sonuc === 'yetisir' && hiz.bitis ? `Bu hızla ${tr.kisa(hiz.bitis)} tarihinde biter` : hiz.sonuc === 'baslamadi' || hiz.sonuc === 'erken' ? `Yetişmesi için haftada ${yuzde(hiz.gerekli)} ilerleme gerekiyor` : ''
+  // Önce son günü en yakın, sonra en çok puanı bekleyen bölümler
+  const oncelik = hiz.sonuc === 'yetismez' ? bolumler.filter((b) => b.durum !== 'bitti').sort((x, y) => x.son.localeCompare(y.son) || y.puan * (1 - ORAN[y.durum]) - x.puan * (1 - ORAN[x.durum])).slice(0, 4) : []
   const birimler = (['elektronik', 'mekanik', 'kompozit', 'genel'] as BirimId[]).map((bi) => {
     const l = bolumler.filter((b) => b.birim === bi); const p = l.reduce((a, b) => a + b.puan, 0)
     return { bi, p, y: p ? l.reduce((a, b) => a + b.puan * ORAN[b.durum], 0) / p : 0 }
@@ -48,8 +56,25 @@ export default function TTR() {
     const bo = bolumler.find((y) => y.id === id)!
     s.kaydet('ttr', `TTR: ${bo.ad} bölümünün sorumlularını değiştirdi`, l.map((u) => s.uye(u)?.ad).join(', ') || 'Sorumlu yok')
   }
+  // Kanıt: test/arıza kaydı ya da arşiv dosyası. "t:" kayıt, "d:" dosya
+  const kanitYap = (x: Bolum, k: string, ekle: boolean) => {
+    const alan = k.startsWith('t:') ? 'testler' : 'dosyalar', id = k.slice(2)
+    const ad = alan === 'testler' ? s.veri.testler.find((y) => y.id === id)?.baslik : s.veri.dosyalar.find((y) => y.id === id)?.ad
+    setBolumler((l) => l.map((y) => (y.id === x.id ? { ...y, [alan]: ekle ? [...new Set([...(y[alan] ?? []), id])] : (y[alan] ?? []).filter((z) => z !== id) } : y)))
+    s.kaydet('ttr', ekle ? `TTR: ${x.ad} bölümüne kanıt bağladı` : `TTR: ${x.ad} bölümünden kanıt çıkardı`, ad)
+  }
+  const kanitSecenek = (x: Bolum): SecOge<string>[] => {
+    const alt = BOLUM_ALT[x.id] ?? []
+    const kayitlar = s.veri.testler.filter((y) => !x.testler?.includes(y.id)).sort((a, c) => c.tarih.localeCompare(a.tarih))
+      .map((y) => ({ oneri: alt.includes(y.altSistem), o: { id: `t:${y.id}`, ad: y.baslik, alt: `${tr.kisa(y.tarih)} · ${y.altSistem}` } }))
+    return [
+      ...kayitlar.filter((y) => y.oneri).map((y) => ({ ...y.o, grup: 'Bu bölümün kayıtları' })),
+      ...kayitlar.filter((y) => !y.oneri).map((y) => ({ ...y.o, grup: 'Diğer test ve arızalar' })),
+      ...s.veri.dosyalar.filter((y) => y.klasor !== 'ttr' && (!y.sezon || y.sezon === s.aktifSezonId) && !x.dosyalar?.includes(y.id)).map((y) => ({ id: `d:${y.id}`, ad: y.ad, alt: tr.kisa(y.tarih), grup: 'Dosya Arşivi' })),
+    ]
+  }
   const durumYap = (id: string, d: TDurum, notMetni?: string) => {
-    setBolumler((l) => l.map((x) => (x.id === id ? { ...x, durum: d, surumler: notMetni ? x.surumler.map((v, i) => (i === x.surumler.length - 1 ? { ...v, not: notMetni, notYazan: ben.id } : v)) : x.surumler } : x)))
+    setBolumler((l) => l.map((x) => (x.id === id ? { ...durumaGec(x, d, simdi()), surumler: notMetni ? x.surumler.map((v, i) => (i === x.surumler.length - 1 ? { ...v, not: notMetni, notYazan: ben.id } : v)) : x.surumler } : x)))
     setNot('')
     const bo = bolumler.find((y) => y.id === id)!
     s.kaydet('ttr', `TTR: ${bo.ad} bölümünü ${d === 'bitti' ? 'onayladı' : d === 'duzeltme' ? 'düzeltmeye gönderdi' : 'incelemeye gönderdi'}`, notMetni)
@@ -64,9 +89,9 @@ export default function TTR() {
     try { ref = await dosyaYukle(f, f.name, `ttr/${x.id}`) } catch (e) { setYukleniyor(false); return s.tost(e instanceof Error ? e.message : String(e)) }
     setYukleniyor(false)
     const no = (son(x)?.no ?? 0) + 1
-    const n = new Date(); const z = `${bugunStr()} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+    const z = simdi()
     const v: Surum = { no, yukleyen: ben.id, zaman: z, dosya: f.name, sayfa: bi.sayfa, kelime: bi.kelime, sekil: bi.sekil, boyut: bi.boyut, ref }
-    setBolumler((l) => l.map((y) => (y.id === x.id ? { ...y, durum: 'taslak', surumler: [...y.surumler, v] } : y)))
+    setBolumler((l) => l.map((y) => (y.id === x.id ? { ...durumaGec(y, 'taslak', z), surumler: [...y.surumler, v] } : y)))
     s.guncelle((w) => ({ ...w, dosyalar: [{ id: `ttr-${x.id}-${no}`, ad: f.name, klasor: 'ttr', tur: /\.pdf$/i.test(f.name) ? 'pdf' : 'belge', boyut: bi.boyut, ref, yukleyen: ben.id, tarih: bugunStr() }, ...w.dosyalar] }))
     s.kaydet('ttr', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
     s.tost(`v${no} yüklendi · ${bi.sayfa} sayfa, ${bi.kelime.toLocaleString('tr')} kelime, ${bi.sekil} şekil`)
@@ -79,13 +104,24 @@ export default function TTR() {
         <div className="sag"><Sekme secenek={[['hepsi', 'Tüm bölümler'], ['benim', 'Benim bölümlerim']]} deger={filtre} degis={setFiltre} /></div>
       </Ust>
       <div className="icerik">
+        {hiz.sonuc === 'yetismez' && (
+          <div className="ttr-hiz" role="status">
+            <I n="alert" s={18} />
+            <div>
+              <b>{hiz.pencere ? 'Bu hızla yetişmez' : 'Rapora henüz başlanmadı'}</b>
+              <p>{!hiz.pencere ? `Teslime ${kalanGun} gün kaldı ve hiçbir bölüme dosya yüklenmedi.` : hiz.bitis ? `Son ${hiz.pencere} günde ${yuzde(hiz.kazanc)} ilerlendi. Böyle giderse rapor teslimden ${gunFarki(TESLIM, hiz.bitis)} gün sonra biter.` : `Son ${hiz.pencere} günde ilerleme olmadı.`} <span>{`Yetişmesi için haftada ${yuzde(hiz.gerekli)} ilerleme gerekiyor.`}</span></p>
+              <div className="ttr-hiz-once"><span className="etk">Önce bunlar:</span>{oncelik.map((x) => <button key={x.id} type="button" className="btn ince kucuk" onClick={() => setSec(x.id)}>{x.ad}</button>)}</div>
+            </div>
+          </div>
+        )}
         <div className="ttr-ust">
           <div className="blok ttr-ozet">
             <div className="ttr-halka" style={{ background: `conic-gradient(var(--ton) ${ilerleme * 360}deg, var(--dolgu) 0)` }}><div><b>%{Math.round(ilerleme * 100)}</b><span className="etk">puana göre</span></div></div>
             <div style={{ display: 'grid', gap: 6 }}>
               <div><b style={{ fontSize: 22 }}>{kalanGun} gün</b> <span className="etk">son teslim tarihine · {tarihY(TESLIM)}</span></div>
+              {hizYazi && <div style={{ fontSize: 13 }}>{hizYazi}</div>}
               <div className="etk">{bolumler.filter((x) => x.durum === 'bitti').length}/{bolumler.length} bölüm onaylandı · toplam {sayfa} sayfa, {sekil} şekil</div>
-              <div className="ttr-cubuk ince"><i style={{ width: `${(sayfa / 200) * 100}%` }} /></div>
+              <div className="ttr-cubuk ince"><i style={{ width: `${(sayfa / SAYFA_SINIR) * 100}%` }} /></div>
               <div className="etk" style={{ fontSize: 11 }}>Sayfa sınırı: 200</div>
             </div>
           </div>
@@ -114,7 +150,7 @@ export default function TTR() {
             const o = son(x)
             return (
               <button key={x.id} className={`ttr-satir ${sec === x.id ? 'secili' : ''}`} onClick={() => setSec(x.id)}>
-                <span className="ttr-bolum-ad"><i className="ttr-nokta" style={{ background: birim(x.birim).renk }} /><span><b>{x.ad}</b><small>{birim(x.birim).kisa} · son gün {tarihY(x.son)}</small></span></span>
+                <span className="ttr-bolum-ad"><i className="ttr-nokta" style={{ background: birim(x.birim).renk }} /><span><b>{x.ad}</b><small>{birim(x.birim).kisa} · son gün {tarihY(x.son)}{x.durum !== 'bitti' && x.son < bugunStr() && <b className="ttr-gec"> · gecikti</b>}</small></span></span>
                 <span className="mono">{x.puan}</span>
                 <span className="ttr-kisiler">{x.sorumlu.map((id) => <Av key={id} u={s.uye(id)} s={22} />)}<span className="etk">{x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'Atanmadı'}</span></span>
                 <span className="etk">{o ? `v${o.no} · ${o.sayfa} s · ${o.kelime.toLocaleString('tr')} kelime` : 'Henüz dosya yok'}</span>
@@ -155,7 +191,26 @@ export default function TTR() {
               <div style={{ display: 'flex', gap: 8 }}><button className="btn kucuk" onClick={() => durumYap(b.id, 'bitti', not || 'Onaylandı.')}><I n="check" s={13} /> Onayla</button><button className="btn ince kucuk" onClick={() => durumYap(b.id, 'duzeltme', not || 'Düzeltme istendi.')}>Düzeltme iste</button></div>
             </div>
           )}
+          {(() => {
+            const testler = s.veri.testler.filter((x) => b.testler?.includes(x.id)), dosyalar = s.veri.dosyalar.filter((x) => b.dosyalar?.includes(x.id))
+            const degistirir = yetkili(b) || b.sorumlu.includes(ben.id)
+            return <div className="ttr-kanit">
+              <div className="ttr-kanit-bas"><h3>Kanıtlar</h3>{degistirir && <Secici kucuk ara sagaYasla genislik={170} yer="+ Kayıt ya da dosya" deger={undefined} degis={(k: string) => kanitYap(b, k, true)} secenekler={kanitSecenek(b)} />}</div>
+              {!testler.length && !dosyalar.length && <div className="etk">{degistirir ? 'Bu bölümü destekleyen testleri, fotoğrafları ve çizimleri buraya bağla. Yazarken hepsi elinin altında olur.' : 'Henüz kanıt bağlanmadı.'}</div>}
+              {testler.map((x) => (
+                <div key={x.id} className="ttr-kanit-satir">
+                  <button type="button" className="ttr-kanit-ac" onClick={() => s.git({ sayfa: 'test', sekme: x.id })}><I n={x.tur === 'ariza' ? 'alert' : 'flask'} s={15} /><span><b>{x.baslik}</b><small>{tr.kisa(x.tarih)} · {x.altSistem}{x.olcumler.length > 0 && <> · <span>{`${x.olcumler.length} ölçüm`}</span></>}{x.ekler.length > 0 && <> · <span>{`${x.ekler.length} ek`}</span></>}</small></span></button>
+                  <Etiket c={SONUC[x.sonuc][1]}>{SONUC[x.sonuc][0]}</Etiket>
+                  {degistirir && <button type="button" className="ikon-btn" aria-label="Bağlantıyı kaldır" onClick={() => kanitYap(b, `t:${x.id}`, false)}><I n="x" s={13} /></button>}
+                </div>
+              ))}
+              {dosyalar.map((x) => (
+                <div key={x.id} className="ttr-kanit-satir"><div className="ttr-kanit-ac"><EkKart e={x} /></div>{degistirir && <button type="button" className="ikon-btn" aria-label="Bağlantıyı kaldır" onClick={() => kanitYap(b, `d:${x.id}`, false)}><I n="x" s={13} /></button>}</div>
+              ))}
+            </div>
+          })()}
           <h3 style={{ marginTop: 6 }}>Sürümler</h3>
+          {(() => { const pay = sayfaPayi(bolumler, b), sonSayfa = son(b)?.sayfa ?? 0; return <div className="etk" style={{ marginBottom: 8, color: sonSayfa > pay ? 'color-mix(in srgb, #E0782E 58%, var(--yazi))' : undefined }}>{sonSayfa > pay ? `Son sürüm ${sonSayfa} sayfa, puanına düşen yaklaşık ${pay} sayfayı aşıyor` : `Puanına düşen yaklaşık ${pay} sayfa`}</div> })()}
           {b.surumler.length === 0 && <div className="bos" style={{ padding: 20 }}>Henüz dosya yüklenmedi.</div>}
           {[...b.surumler].reverse().map((v) => (
             <div key={v.no} className="ttr-surum">
