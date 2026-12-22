@@ -7,6 +7,8 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (haftalık şifreli yedek, Enes onayladı): `yedek` Edge Function'ı ve `0016_yedek.sql` canlıda. Gizli `ALFA-ETA/alfaeta-yedek` reposundaki GitHub Action her pazar 05:17'de çağırır, son 8 yedek orada durur. Veri işlevin içinde şifrelenir; açan anahtar yalnız Enes'tedir. Geri yükleme: o repodaki `geri-yukle.mjs` (yalnız boş projeye yazar). Yeni `public` tablolar kendiliğinden yedeğe girer; yeni migration'lar geri yüklemede de gerekir.
+  - Kurumun gizli repolar için ücretsiz Actions süresi Aralık'ta doldu, 01.01.2027'de yenilenir. İlk gerçek yedek o gün alınıp denenecek.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
