@@ -45,6 +45,8 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Enes'in giriş testi için ana kaptan davet kodu üretildi (gmail adresine). KALAN: yeni derlemeyle uçtan uca giriş testi (Enes "birleştir" deyince), sonra kaptanlara `ilk_kaptan_daveti` ile yeni davet.
 - ESKİ proje `ALFAETAGH's Project` (Mumbai, ref qwietswgpuppsddjanxh): deneme kayıtları var (Yusuf ve Cengiz 12.12'de katıldı). Giriş testi geçince Enes'in kararıyla silinecek; ona dokunulmadı.
 - service_role / secret anahtarları ASLA repoya ya da uygulamaya girmez.
+- **Mesaj ve dosya yetkileri (22.12.2026, `0017_mesaj_ve_dosya_yetkileri.sql`, CANLIDA):** mesajın yazarı ve kanalı sonradan değişmez; tepki, oy ve "gördüm" kişi başına sunucuda birleştirilir; kanal dosyası ve sesli mesajı kanalı görenler açar. Yeni bir depo klasörü eklerken iki `dosyalar` politikasındaki listeye bak. Rapor ekleri Dosya Arşivi'ne düştüğü için bütün üyelere açıktır.
+- **Ana dal ve sürüm etiketi koruması (23.12.2026, GitHub > Settings > Rulesets):** "Ana dal": `main` silinemez, zorla itilemez, değişiklik yalnız PR ile ve 1 onayla girer; yeni commit gelirse onay düşer. Depo yöneticisi onay beklemeden birleştirebilir ama o da PR açar. "Sürüm etiketleri": `v*` etiketini yalnız depo yöneticisi oluşturur, değiştirir, siler. Cloudflare denetimi PR'larda hep kırmızı olduğu için zorunlu denetim eklenmedi.
 
 ## Sıradaki işler (Enes 15.12 onayladı)
 1. PR #1'i ana dala al; GitHub Actions ile Mac/Windows/Linux derleme + Windows/Linux açılış testi (sadece sürümde).
