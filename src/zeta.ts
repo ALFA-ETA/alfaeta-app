@@ -1,7 +1,7 @@
 // ZETA AI istemci katmanı: online modda Supabase Edge Function ('zeta') çağrılır,
 // API anahtarı henüz kurulmadıysa veya demo modundaysa yerel arama motoruna (botEnvanter + yerel indeks) düşer.
 import { botCevap } from './botEnvanter'
-import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri } from './data/demo'
+import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri, type Uye } from './data/demo'
 import { ONLINE, sb } from './online'
 
 export type ZetaMod = 'genel' | 'malzeme'

@@ -127,7 +127,7 @@ export default function Shell() {
       <ZetaIzinPenceresi />
       <BaglantiUyarisi />
       <BildirimDinle />
-      <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
+      <RozetKutlama bekle={!!katman || aydinlatmaGerek(ben) || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
       <Tostlar />
     </>
   )

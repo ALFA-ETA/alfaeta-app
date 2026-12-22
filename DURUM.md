@@ -8,7 +8,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
 - v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
-  - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
+  - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon), #178 (ZETA), #179 (gizlilik, mail değiştirme), #177 (canlıdaki 0017'nin kaydı). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
   - ZETA (22.12, Enes istedi): kaynak bağlantıları, 👍/👎, onaylı arıza/görev/malzeme taslağı (`src/ZetaKayit.tsx`), fotoğraf ve uzun PDF, adların Google'a kodla gitmesi (`functions/zeta/gizlilik.ts`), kural kitapçığı özetlerinin otomatik dolması. Sunucu kısmı CANLIDA (22.12, Enes onayladı): `0021`, `zeta` (v9), `teknofest-kural-takip` (v3); yedi kitapçığın özeti gerçek Gemini ile doldu. ZETA sohbeti gerçek Gemini ile henüz bir üye sorusuyla denenmedi. İki işlevin canlıdaki `index.ts`'i repodaki dosyayı commit numarasıyla (`a32e9c5`) içe aktarır: bu commit geçmişte kalmalı (squash ya da dal geçmişini yeniden yazma yok); işlev kodu değişirse numara güncellenip yeniden yayınlanır.
   - Yayın sırası (Enes'in onayıyla): 1) toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), 2) aynı commit'e `v0.7.0` etiketi. Sunucu adımları tamam. Üç derleme geçerse masaüstü kendiliğinden yayınlanır. Otomatik yayının ilk gerçek denemesi bu sürüm: `yayinla` işini izle.
 - 22.12.2026 (üye verileri ve gizlilik, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
@@ -77,6 +77,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Enes'in giriş testi için ana kaptan davet kodu üretildi (gmail adresine). KALAN: yeni derlemeyle uçtan uca giriş testi (Enes "birleştir" deyince), sonra kaptanlara `ilk_kaptan_daveti` ile yeni davet.
 - ESKİ proje `ALFAETAGH's Project` (Mumbai, ref qwietswgpuppsddjanxh): deneme kayıtları var (Yusuf ve Cengiz 12.12'de katıldı). Giriş testi geçince Enes'in kararıyla silinecek; ona dokunulmadı.
 - service_role / secret anahtarları ASLA repoya ya da uygulamaya girmez.
+- **Mesaj ve dosya yetkileri (22.12.2026, `0017_mesaj_ve_dosya_yetkileri.sql`, CANLIDA):** mesajın yazarı ve kanalı sonradan değişmez; tepki, oy ve "gördüm" kişi başına sunucuda birleştirilir; kanal dosyası ve sesli mesajı kanalı görenler açar. Yeni bir depo klasörü eklerken iki `dosyalar` politikasındaki listeye bak. Rapor ekleri Dosya Arşivi'ne düştüğü için bütün üyelere açıktır.
 
 ## Sıradaki işler (Enes 15.12 onayladı)
 1. PR #1'i ana dala al; GitHub Actions ile Mac/Windows/Linux derleme + Windows/Linux açılış testi (sadece sürümde).

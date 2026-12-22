@@ -50,10 +50,49 @@ const METIN: { baslik: string; maddeler: string[] }[] = [
   ] },
 ]
 
+// İngilizcesi: METIN ile aynı sıra ve sayıda; Türkçesi değişince burası da değişir. Uyuşmazlıkta Türkçe metin geçerlidir.
+const METIN_EN: typeof METIN = [
+  { baslik: 'Who is responsible for your data?', maddeler: [
+    `The Alfa Eta Electric Vehicle Team, part of the Robotics and Automation Club at Gebze Technical University. The team captains answer requests. You can write to ${ILETISIM} about anything.`,
+  ] },
+  { baslik: 'What is stored?', maddeler: [
+    'Account: your name, email, unit, role and joining year. Your password is stored in unreadable form and nobody can see it.',
+    'What you add: photo, birthday (no year), department, links, messages, voice recordings, reports and files.',
+    'Team work: your tasks, attendance records, the commitment form you sign (your name, signature and, if you enter it, student number), the devices you sign in on and a log of your actions.',
+  ] },
+  { baslik: 'Why, and on what legal basis?', maddeler: [
+    'To run the team, assign tasks, keep things secure and maintain the season archive. Data is collected when you enter it and automatically as you use the app.',
+    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Appearing on the website and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
+  ] },
+  { baslik: 'Who can see it?', maddeler: [
+    'Team members can see your profile and email. Messages are seen by those who can see that channel.',
+    'Only you and authorized captains can see the text of your reports, attendance reasons, commitment form and activity log. Files you attach to a report are open to all members in the File Archive.',
+    'Your ZETA chats are visible only to you in the app. The person who runs the server can technically reach all records and does so only for maintenance and security.',
+  ] },
+  { baslik: 'Where is it kept, who receives it?', maddeler: [
+    'Data is kept on Supabase servers in Germany (Frankfurt). Connections and stored records are encrypted, but there is no end-to-end encryption. The web version is served through Cloudflare, and phone notifications pass through your device\'s notification service.',
+    'The question you ask ZETA, the text or photo you attach and related team records go to Google for an answer, or to NVIDIA if Google cannot answer. Registered member names are replaced with codes, but not everything you write can be hidden. These companies may use what is written to improve their services. Don\'t write personal or confidential information to ZETA.',
+    'These services are outside Türkiye. Your data is not sold or used for advertising.',
+  ] },
+  { baslik: 'For how long?', maddeler: [
+    'For as long as you are a member. When you leave the team your account is closed and your name stays in the season archive.',
+    'If you delete your account or ask for deletion, your records are deleted 14 days later. They leave the encrypted backups within 8 weeks at the latest.',
+    'Deleted automatically: notifications after 14 days, accounts that never used an invite after 30 days, ZETA question counts after 90 days, unused invites and inactive device records after 6 months, activity logs after 2 years.',
+  ] },
+  { baslik: 'What are your rights?', maddeler: [
+    `Under Article 11 of the Law you may learn whether your data is processed, why, and who receives it; ask for it to be corrected or deleted and for recipients to be told; object to a result about you produced solely by automated systems; and claim compensation for damage. In the app you can download and correct your data and delete your account yourself. For anything else write to ${ILETISIM}; you get a free reply within 30 days at the latest. If the reply doesn't satisfy you, you can complain to the Turkish Personal Data Protection Board.`,
+  ] },
+  { baslik: 'Other people\'s rights', maddeler: [
+    'Don\'t share someone else\'s phone number, ID or private information. Make sure people know before you upload a photo of them; photos are removed when a person in them asks.',
+    'Only upload files and images you have the right to share.',
+  ] },
+]
+
 function AydinlatmaMetni() {
+  const { ayar } = useS()
   return (
     <div className="secilebilir" style={{ lineHeight: 1.55 }}>
-      {METIN.map((b) => (
+      {(ayar.dil === 'en' ? METIN_EN : METIN).map((b) => (
         <section key={b.baslik} style={{ marginBottom: 14 }}>
           <div style={{ fontWeight: 650, marginBottom: 3 }}>{b.baslik}</div>
           {b.maddeler.map((m) => <p key={m} style={{ margin: '0 0 6px' }}>{m}</p>)}
