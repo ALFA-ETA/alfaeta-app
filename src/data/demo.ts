@@ -42,7 +42,10 @@ export interface UyeBaglanti {
   sitedeGoster?: boolean
 }
 export interface UyeSiteProfil {
+  /** Üç izin de tek yerde durur (Ayarlar > Web & Bağlantılar ve taahhütnamenin açık rıza adımı). Yalnız true izin sayılır. */
   gorunsun?: boolean
+  fotoIzin?: boolean
+  sosyalIzin?: boolean
   foto?: string
   bio?: string
 }

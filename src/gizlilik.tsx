@@ -10,21 +10,22 @@ import { dosyaIndir } from './xlsx'
 import { ZETA_IZIN_SURUM, zetaIzinBagla, zetaIzniVar } from './zeta'
 import { mezunMu, zaman, type DemoVeri, type Uye } from './data/demo'
 
-export const AYDINLATMA_SURUM = 1
+export const AYDINLATMA_SURUM = 2
 const ILETISIM = 'gtualfaeta@gmail.com'
 
-const METIN: { baslik: string; maddeler: string[] }[] = [
+/** İmzalanan taahhütnamenin 1. eki de bu metindir (src/TaahhutnameAdimlar.tsx) */
+export const METIN: { baslik: string; maddeler: string[] }[] = [
   { baslik: 'Verilerinden kim sorumlu?', maddeler: [
     `Gebze Teknik Üniversitesi Robotik ve Otomasyon Kulübü bünyesindeki Alfa Eta Elektrikli Araç Takımı. İstekleri takım kaptanları yanıtlar. Her konuda ${ILETISIM} adresine yazabilirsin.`,
   ] },
   { baslik: 'Hangi bilgiler tutuluyor?', maddeler: [
     'Hesap: adın, e-postan, birimin, rolün ve katılış yılın. Şifren okunamaz biçimde saklanır, kimse göremez.',
     'Senin eklediklerin: fotoğraf, doğum günün (yıl tutulmaz), bölümün, bağlantıların, mesajların, ses kayıtların, raporların ve dosyaların.',
-    'Takım çalışması: görevlerin, yoklama kayıtların, imzaladığın taahhütname (adın, imzan ve yazarsan öğrenci numaran), giriş yaptığın cihazlar ve yaptığın işlemlerin kaydı.',
+    'Takım çalışması: görevlerin, yoklama kayıtların, imzaladığın taahhütname (adın, imzan, verdiğin izinler ve yazarsan öğrenci numaran), giriş yaptığın cihazlar ve yaptığın işlemlerin kaydı.',
   ] },
   { baslik: 'Neden ve hangi dayanakla?', maddeler: [
     'Takımın işini yürütmek, görev dağıtmak, güvenliği sağlamak ve sezon arşivini tutmak için. Bilgiler uygulamaya senin girmenle ve uygulamayı kullanmanla otomatik toplanır.',
-    'Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Web sitesinde görünmen ve ZETA\'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.',
+    'Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Adının ve fotoğrafının web sitesinde görünmesi, fotoğraf ve videolarının sosyal medyada paylaşılması ve ZETA\'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.',
   ] },
   { baslik: 'Kim görebilir?', maddeler: [
     'Profilini ve e-postanı takım üyeleri, mesajları o kanalı görebilenler görür.',
@@ -33,6 +34,7 @@ const METIN: { baslik: string; maddeler: string[] }[] = [
   ] },
   { baslik: 'Nerede duruyor, kime gidiyor?', maddeler: [
     'Veriler Supabase\'in Almanya\'daki (Frankfurt) sunucusunda durur. Bağlantı ve sunucudaki kayıtlar şifrelidir ama uçtan uca şifreleme yoktur. Uygulamanın web sürümü Cloudflare üzerinden açılır, telefon bildirimleri cihazının bildirim servisinden geçer.',
+    'Taahhütnameyi uygulamada mail koduyla imzalarsan imzalı PDF\'in bir kopyası takımın Gmail hesabından senin mailine gider. O kopya uygulamadaki kayıtların silinse de mail kutularında kalabilir, silinmesini isteyebilirsin.',
     'ZETA\'ya sorduğun soru, eklediğin metin ya da fotoğraf ve ilgili takım kayıtları cevap için Google\'a, o cevap veremezse NVIDIA\'ya gider. Kayıtlı üye adları kodla değiştirilir ama yazdığın her şey gizlenemez. Bu şirketler yazılanları hizmetlerini geliştirmek için kullanabilir. ZETA\'ya kişisel ya da gizli bilgi yazma.',
     'Bu hizmetler yurt dışındadır. Verilerin satılmaz, reklam için kullanılmaz.',
   ] },
@@ -58,11 +60,11 @@ const METIN_EN: typeof METIN = [
   { baslik: 'What is stored?', maddeler: [
     'Account: your name, email, unit, role and joining year. Your password is stored in unreadable form and nobody can see it.',
     'What you add: photo, birthday (no year), department, links, messages, voice recordings, reports and files.',
-    'Team work: your tasks, attendance records, the commitment form you sign (your name, signature and, if you enter it, student number), the devices you sign in on and a log of your actions.',
+    'Team work: your tasks, attendance records, the commitment form you sign (your name, signature, the permissions you give and, if you enter it, student number), the devices you sign in on and a log of your actions.',
   ] },
   { baslik: 'Why, and on what legal basis?', maddeler: [
     'To run the team, assign tasks, keep things secure and maintain the season archive. Data is collected when you enter it and automatically as you use the app.',
-    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Appearing on the website and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
+    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Showing your name and photo on the website, sharing your photos and videos on social media and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
   ] },
   { baslik: 'Who can see it?', maddeler: [
     'Team members can see your profile and email. Messages are seen by those who can see that channel.',
@@ -71,6 +73,7 @@ const METIN_EN: typeof METIN = [
   ] },
   { baslik: 'Where is it kept, who receives it?', maddeler: [
     'Data is kept on Supabase servers in Germany (Frankfurt). Connections and stored records are encrypted, but there is no end-to-end encryption. The web version is served through Cloudflare, and phone notifications pass through your device\'s notification service.',
+    'If you sign the commitment form in the app with an email code, a copy of the signed PDF is sent to your email from the team\'s Gmail account. That copy may remain in the mailboxes after your records in the app are deleted; you can ask for it to be deleted.',
     'The question you ask ZETA, the text or photo you attach and related team records go to Google for an answer, or to NVIDIA if Google cannot answer. Registered member names are replaced with codes, but not everything you write can be hidden. These companies may use what is written to improve their services. Don\'t write personal or confidential information to ZETA.',
     'These services are outside Türkiye. Your data is not sold or used for advertising.',
   ] },
@@ -88,7 +91,7 @@ const METIN_EN: typeof METIN = [
   ] },
 ]
 
-function AydinlatmaMetni() {
+export function AydinlatmaMetni() {
   const { ayar } = useS()
   return (
     <div className="secilebilir" style={{ lineHeight: 1.55 }}>
