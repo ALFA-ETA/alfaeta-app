@@ -65,11 +65,11 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
   ] },
   ttr: { ad: 'TTR İlerleyişi', adimlar: [
     { baslik: 'TTR İlerleyişi', metin: 'Teknik Tasarım Raporu\'nun bölüm bölüm durumu: kim yazıyor, ne kadar bitti, son gün ne zaman.' },
-    { hedef: { s: '.ttr-halka, .ttr-ust' }, baslik: 'Genel ilerleme', metin: 'Raporun ne kadarının bittiği ve teslime kalan gün.' },
+    { hedef: { s: '.ttr-halka, .ttr-ust' }, baslik: 'Genel ilerleme', metin: 'Raporun ne kadarının bittiği ve teslime kalan gün. Son haftaların hızı yetmiyorsa üstte uyarı çıkar.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Benim bölümlerim', metin: 'Sadece senin sorumlu olduğun bölümleri görmek için.' },
     { hedef: blok('Birimlere göre'), baslik: 'Birimlere göre', metin: 'Her birimin bölümlerinin ne kadar bittiği.' },
     { hedef: { s: '.ttr-sartname' }, baslik: 'Şartname ve yazım kuralları', metin: 'Tıklayınca açılır. Rapor formatı ve sayfa sınırı gibi kurallar. Uymayan madde kırmızıyla uyarır.' },
-    { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır.' },
+    { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır. Bölümü destekleyen test kayıtlarını ve dosyaları Kanıtlar altına bağlayabilirsin.' },
   ] },
   ekip: { ad: 'Ekip', adimlar: [
     { baslik: 'Ekip', metin: 'Takımdaki herkes, birimlerine göre. Takım kaptanı en üstte, her birimin kaptanı taç simgesiyle.' },

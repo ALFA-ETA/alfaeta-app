@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev } from '../data/demo'
-import { TTR_DURUM, ttrListesi } from '../data/ttr'
+import { TTR_DURUM, ttrHiz, ttrListesi, ttrTeslim } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
@@ -49,6 +49,10 @@ export default function Bugun() {
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
+  // Rapor bu hızla yetişmeyecekse kaptanlara haftada bir düşer
+  if (s.kaptan && ttrHiz(ttrListesi(veri), ttrTeslim(veri)).sonuc === 'yetismez') {
+    tumBildirim.push({ id: `ttr-hiz-${b.slice(0, 7)}-${Math.ceil(Number(b.slice(8, 10)) / 7)}`, ik: 'alert', u: undefined, baslik: 'TTR bu hızla yetişmez', alt: `Son teslim ${tr.kisa(ttrTeslim(veri))}`, zaman: `${b}T00:00`, git: () => s.git({ sayfa: 'ttr' }) })
+  }
   const sonRaporum = veri.raporlar.filter((r) => r.uye === ben!.id).sort((a, c) => c.tarih.localeCompare(a.tarih))[0]
   const raporBekliyor = !sonRaporum || sonRaporum.tarih < gun(-6)
   if (raporBekliyor) {
