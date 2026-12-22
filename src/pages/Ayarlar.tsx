@@ -178,7 +178,7 @@ function WebBaglantilar() {
     }
   }
 
-  const siteGorunur = sp.gorunsun !== false
+  const siteGorunur = sp.gorunsun === true   // site de yalnız açıkça verilen izni sayar
   const sitedeBaglanti = b.sitedeGoster !== false
   const onizlemeUye: Uye = { ...u, foto: sp.foto ?? u.foto }
   const aktifBaglantilar = baglantiListesi(b)
