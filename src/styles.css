@@ -2168,6 +2168,8 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .bugun-alt { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .bugun-yan { display: grid; gap: 14px; min-width: 0; }
 .bugun-duyuru { width: 100%; }
+.yazma > input { min-width: 0; }
+
 .bk-satir { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--cizgi); }
 .bk-satir:first-of-type { border-top: 0; padding-top: 2px; }
 .bk-yazi { flex: 1; min-width: 0; }
@@ -2294,6 +2296,7 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .gd-asama button { font-size: 12.5px; padding-inline: 2px; }
   .sekme { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .ml-birimler { max-width: 100%; overflow-x: auto; }
+  .ttr-liste-bas { flex-wrap: wrap; } .ttr-liste-arac { width: 100%; justify-content: space-between; }
   .ust { flex-wrap: wrap; padding: 12px 16px; } .ust > * { min-width: 0; }
   .icerik { padding: 16px 16px calc(86px + env(safe-area-inset-bottom)); }
   /* Tablo yerine satır kartı */
