@@ -16,8 +16,9 @@ import GorselKirp from '../GorselKirp'
 import { KISAYOLLAR, kisayolAl, kisayolTuslar, kisayolYazi, KMD, olaydanKisayol, VARSAYILAN_KISAYOLLAR, type KisayolId } from '../kisayol'
 import { baglantiListesi, GitHubIkon, githubTemizle, LinkedInIkon, linkedinTemizle, webTemizle } from '../baglanti'
 import { disAc } from '../ui'
+import { GizlilikBolumu } from '../gizlilik'
 
-type Bolum = 'hesap' | 'profil' | 'site' | 'etkinlik' | 'gorunum' | 'bildirim' | 'kisayollar' | 'hakkinda'
+type Bolum = 'hesap' | 'gizlilik' | 'profil' | 'site' | 'etkinlik' | 'gorunum' | 'bildirim' | 'kisayollar' | 'hakkinda'
 const TONLAR = [TAKIM_TON, '#E0782E', '#C9A227', '#2E9E5B', '#1E9AA8', '#3E7BE0', '#7C5CE0', '#B54AC4', '#6B7280']
 
 export default function AyarlarPenceresi() {
@@ -25,7 +26,7 @@ export default function AyarlarPenceresi() {
   const { katman, katmanAc, t } = s
   const ilk = (katman?.split(':')[1] as Bolum) || 'profil'
   const [bolum, setBolum] = useState<Bolum>(ilk)
-  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['site', 'Web & Bağlantılar', 'globe'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['hakkinda', t('Hakkında'), 'info']]
+  const menu: [Bolum, string, string][] = [['hesap', t('Hesabım'), 'shield'], ['profil', t('Profilim'), 'smile'], ['site', 'Web & Bağlantılar', 'globe'], ['etkinlik', 'Etkinlik durumu', 'activity'], ['gorunum', t('Görünüm'), 'palette'], ['bildirim', t('Bildirimler'), 'bell'], ['kisayollar', 'Kısayollar', 'keyboard'], ['gizlilik', 'Gizlilik ve verilerim', 'lock'], ['hakkinda', t('Hakkında'), 'info']]
   return (
     <Pencere kapat={() => katmanAc(null)} genislik={820} style={{ padding: 0, display: 'flex', height: 600, overflow: 'hidden' }}>
       <div className="ayar-sol" style={{ width: 210, background: 'var(--panel2)', borderRight: '1px solid var(--cizgi)', padding: '20px 10px' }}>
@@ -40,6 +41,7 @@ export default function AyarlarPenceresi() {
         {bolum === 'kisayollar' && <Kisayollar />}
         {bolum === 'hesap' && <Hesap />}
         {bolum === 'etkinlik' && <Etkinlik />}
+        {bolum === 'gizlilik' && <GizlilikBolumu hesabaGit={() => setBolum('hesap')} />}
         {bolum === 'hakkinda' && <Hakkinda />}
       </div>
     </Pencere>
@@ -444,11 +446,12 @@ function Hesap() {
   }, [buId, u.id])
   const maske = mail.replace(/^([^@]{2})[^@]*/, (_, a) => `${a}${'•'.repeat(8)}`)
   const guncelle = (p: Partial<Uye>) => s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ...p } : x)) }))
-  const [g, a, y] = (u.dogum ?? '--').split('-').reverse()
-  const dogumAyarla = (gun?: string, ay?: string, yil?: string) => {
-    const [y0, a0, g0] = (u.dogum ?? '2005-01-01').split('-')
-    guncelle({ dogum: `${yil ?? y0}-${ay ?? a0}-${gun ?? g0}` })
-    s.tost('Doğum tarihin kaydedildi')
+  const [g, a] = (u.dogum ?? '--').split('-').reverse()
+  // Yıl istenmez ve saklanmaz: kutlama için gün ve ay yeter (veritabanı da yılı 2000 yapar)
+  const dogumAyarla = (gun?: string, ay?: string) => {
+    const [, a0, g0] = (u.dogum ?? '2000-01-01').split('-')
+    guncelle({ dogum: `2000-${ay ?? a0}-${gun ?? g0}` })
+    s.tost('Doğum günün kaydedildi')
   }
   const kisiler = ['enes', 'cengiz', 'mustafa', 'yusuf'].map((id) => s.veri.uyeler.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
   return (
@@ -465,12 +468,11 @@ function Hesap() {
       </div>
 
       <div className="form-baslik" style={{ margin: '22px 0 4px' }}>Kişisel bilgiler</div>
-      <div className="etk" style={{ marginBottom: 10 }}>Doğum gününde ZETA #genel kanalında seni kutlar. Doğum yılın kimseye gösterilmez.</div>
+      <div className="etk" style={{ marginBottom: 10 }}>Doğum gününde ZETA #genel kanalında seni kutlar. Yıl istenmez ve saklanmaz.</div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <I n="cake" s={17} c="var(--soluk)" />
         <Secici<string> genislik={84} yer="Gün" deger={g || undefined} degis={(v) => dogumAyarla(v)} secenekler={Array.from({ length: 31 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), ad: String(i + 1) }))} />
         <Secici<string> genislik={130} yer="Ay" deger={a || undefined} degis={(v) => dogumAyarla(undefined, v)} secenekler={AYLAR.map((ad, i) => ({ id: String(i + 1).padStart(2, '0'), ad }))} />
-        <Secici<string> genislik={96} yer="Yıl" deger={y || undefined} degis={(v) => dogumAyarla(undefined, undefined, v)} secenekler={Array.from({ length: 16 }, (_, i) => ({ id: String(2010 - i), ad: String(2010 - i) }))} />
       </div>
 
       <div className="form-baslik" style={{ margin: '24px 0 8px' }}>Giriş yapılan cihazlar</div>
@@ -649,9 +651,11 @@ function SilPenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
         <>
           <div className="etk" style={{ margin: '4px 0 10px' }}>Hesabın 14 gün sonra, <b>{tarihYaz}</b> tarihinde kalıcı olarak silinir. Bu süre içinde giriş yaparsan silme iptal olur.</div>
           <ul className="madde">
-            <li>Profilin, fotoğrafın, okul mailin ve şifren silinir.</li>
-            <li>Mesajların, raporların ve yoklama kayıtların silinir.</li>
+            <li>Profilin, fotoğrafın, mailin, şifren ve ZETA sohbetlerin silinir.</li>
+            <li>Mesajların, raporların, taahhütnamen ve yoklama kayıtların silinir.</li>
             <li>Dosya Arşivi'ne yüklediğin dosyalar da silinir.</li>
+            <li>Sezon arşivinde adın yerine “Eski üye” yazar.</li>
+            <li>Galeriye eklediğin fotoğraflar, takımın görev ve test kayıtları ile başkalarının mesajlarında geçen adın kalır. Bunlar için kaptanına yaz.</li>
             <li>Takım kaptanı etkinlik kaydında bu isteği görür.</li>
           </ul>
           <div className="form-satir" style={{ marginTop: 12 }}><label>Onaylamak için adını ve soyadını yaz: <b>{u.ad}</b></label><input className="alan" value={ad} onChange={(e) => { setAd(e.target.value); setHata('') }} placeholder={u.ad} /></div>

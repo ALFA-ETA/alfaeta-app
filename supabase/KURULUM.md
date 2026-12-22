@@ -35,7 +35,7 @@ Supabase'in kendi mail servisi saatte sadece birkaç mail gönderir, takım içi
 ## 4. Takım kaptanına ilk davet kodu
 SQL Editor'de (kendi okul mailiyle değiştir):
 ```sql
-select ilk_kaptan_daveti('yusuf.turhan@gtu.edu.tr', 'Yusuf Turhan');
+select ilk_kaptan_daveti('ad.soyad@gtu.edu.tr', 'Ad Soyad');
 ```
 Çıkan `AE-XXXX-XXXX` kodunu Yusuf'a ilet. Yusuf uygulamada **Takıma katıl** > okul maili > maile gelen kod > davet kodu > şifre adımlarıyla girer, kurulum sihirbazı açılır. Birim kaptanlarını orada davet eder, onlar da kendi birimlerini.
 

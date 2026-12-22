@@ -50,6 +50,8 @@ export interface Uye {
   id: string; ad: string; birim: BirimId; rol: Rol; etiketler: string[]; katilis: number
   durum: Durum; uygulama?: string; uygulamaDk?: number; proje?: string; mail?: string; donduruldu?: boolean; ayrildi?: string; ayrilisDurum?: KadroDurum; ayrilisNot?: string; silinecek?: string; sonGorulme: string; aktifGun: number; bio?: string; foto?: string; banner?: string; bannerKonum?: BannerKonum; dogum?: string; okul?: { fakulte: string; bolum: string }
   gecmis?: { sezon: string; birim: string; rol: string }[]
+  /** Aydınlatma metnini okuduğu sürüm ve zaman (src/gizlilik.tsx) */
+  aydinlatma?: { surum: number; zaman: string }
   /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
   sezonRozetler?: Record<string, string[]>
   /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
@@ -155,7 +157,8 @@ export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur'];
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export type KadroDurum = 'tam' | 'yari' | 'ayrildi'
 export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari: 'Yarı dönemde ayrıldı', ayrildi: 'Sezon içinde ayrıldı' }
-export interface KadroKisi { id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string; durum?: KadroDurum; not?: string }
+/** siteOnay: hesabı olmayan kişinin adının sitede görünmesine onay verdiğini kaptan işaretler */
+export interface KadroKisi { siteOnay?: boolean; id: string; ad: string; birim: BirimId; rol: 'kaptan' | 'birimKaptani' | 'uye' | 'pilot'; uye?: string; gorev?: string; durum?: KadroDurum; not?: string }
 export const KADRO_ROL: Record<KadroKisi['rol'], string> = { kaptan: 'Takım Kaptanı', birimKaptani: 'Birim Kaptanı', uye: 'Üye', pilot: 'Pilot' }
 export interface TaahhutnameSablon { ad: string; ref: string; yukleyen?: string; tarih?: string }
 export interface PistKontrolOge { id: string; ad: string; birim: BirimId; tamam: boolean; onaylayan?: string }
@@ -341,52 +344,53 @@ export const SEZON_YILI = 2026
 /** İçinde bulunulan sezonun başladığı yıl (sezon Eylül'de başlar); kıdem ve davet yılı bundan hesaplanır */
 export const sezonYili = (d = new Date()) => Math.max(SEZON_YILI, d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1)
 
+// Demo kişileri uydurmadır: repo herkese açık, gerçek üye adı yazma
 export const UYELER: Uye[] = [
-  { id: 'yusuf', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: 2024, durum: 'on', sonGorulme: 'şimdi', aktifGun: 6, bio: 'Alfa Eta 2026–27 takım kaptanı.',
+  { id: 'yusuf', ad: 'Yusuf Aksoy', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: 2024, durum: 'on', sonGorulme: 'şimdi', aktifGun: 6, bio: 'Alfa Eta 2026–27 takım kaptanı.',
     gecmis: [{ sezon: '2025–26', birim: 'Genel', rol: 'Kaptan Yardımcısı' }, { sezon: '2024–25', birim: 'Mekanik', rol: 'Üye' }] },
-  { id: 'cengiz', ad: 'Cengiz Özberk Yağız', birim: 'elektronik', rol: 'kaptan', etiketler: ['AKS'], katilis: 2024, durum: 'on', uygulama: 'KiCad', uygulamaDk: 74, proje: 'AKS_kart', sonGorulme: 'şimdi', aktifGun: 6,
+  { id: 'cengiz', ad: 'Cengiz Demir', birim: 'elektronik', rol: 'kaptan', etiketler: ['AKS'], katilis: 2024, durum: 'on', uygulama: 'KiCad', uygulamaDk: 74, proje: 'AKS_kart', sonGorulme: 'şimdi', aktifGun: 6,
     gecmis: [{ sezon: '2025–26', birim: 'Elektronik', rol: 'Üye' }, { sezon: '2024–25', birim: 'Elektronik', rol: 'Üye' }] },
-  { id: 'hatice', ad: 'Hatice Şevval Güler', birim: 'elektronik', rol: 'kaptan', etiketler: ['İzolasyon İzleme Cihazı'], katilis: 2025, durum: 'idle', sonGorulme: '20 dk önce', aktifGun: 5,
+  { id: 'hatice', ad: 'Hatice Yıldırım', birim: 'elektronik', rol: 'kaptan', etiketler: ['İzolasyon İzleme Cihazı'], katilis: 2025, durum: 'idle', sonGorulme: '20 dk önce', aktifGun: 5,
     gecmis: [{ sezon: '2025–26', birim: 'Elektronik', rol: 'Üye' }] },
-  { id: 'mustafa', ad: 'Mustafa Kışla', birim: 'mekanik', rol: 'kaptan', etiketler: ['Şasi/Rollcage Sistemi', 'Pilot'], katilis: 2023, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 58, proje: 'Şasi v4', sonGorulme: 'şimdi', aktifGun: 5,
+  { id: 'mustafa', ad: 'Mustafa Çelik', birim: 'mekanik', rol: 'kaptan', etiketler: ['Şasi/Rollcage Sistemi', 'Pilot'], katilis: 2023, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 58, proje: 'Şasi v4', sonGorulme: 'şimdi', aktifGun: 5,
     gecmis: [{ sezon: '2025–26', birim: 'Mekanik', rol: 'Birim Kaptan Yrd.' }, { sezon: '2024–25', birim: 'Mekanik', rol: 'Üye' }, { sezon: '2023–24', birim: 'Mekanik', rol: 'Üye' }] },
-  { id: 'gulsum', ad: 'Gülsüm Karabayır', birim: 'kompozit', rol: 'kaptan', etiketler: ['Kalıp'], katilis: 2024, durum: 'off', sonGorulme: 'dün 22:10', aktifGun: 4,
+  { id: 'gulsum', ad: 'Gülsüm Aydın', birim: 'kompozit', rol: 'kaptan', etiketler: ['Kalıp'], katilis: 2024, durum: 'off', sonGorulme: 'dün 22:10', aktifGun: 4,
     gecmis: [{ sezon: '2025–26', birim: 'Kompozit', rol: 'Birim Kaptan Yrd.' }, { sezon: '2024–25', birim: 'Kompozit', rol: 'Üye' }] },
-  { id: 'enes', ad: 'Enes Araz', birim: 'elektronik', rol: 'uye', etiketler: ['BMS', 'Batarya'], katilis: 2026, durum: 'on', uygulama: 'KiCad', uygulamaDk: 23, proje: 'BMS_kart', sonGorulme: 'şimdi', aktifGun: 5, bio: 'BMS ve batarya tarafındayım.' },
-  { id: 'muhammed', ad: 'Muhammed Kartal', birim: 'elektronik', rol: 'uye', etiketler: ['BMS'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4, dogum: `2005-${gun(0).slice(5)}` },
-  { id: 'omer', ad: 'Ömer Musab Barel', birim: 'elektronik', rol: 'uye', etiketler: ['Motor Sürücü'], katilis: 2024, durum: 'on', uygulama: 'MATLAB', uygulamaDk: 12, sonGorulme: 'şimdi', aktifGun: 3 },
-  { id: 'cihan', ad: 'Cihan Taşdemir', birim: 'elektronik', rol: 'uye', etiketler: ['Telemetri'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4 },
-  { id: 'batuhan', ad: 'Batuhan M. Yıldız', birim: 'elektronik', rol: 'uye', etiketler: ['AKS'], katilis: 2026, durum: 'off', sonGorulme: '4 gün önce', aktifGun: 1 },
-  { id: 'bera', ad: 'Bera İ. İpekçi', birim: 'elektronik', rol: 'uye', etiketler: ['Batarya'], katilis: 2025, durum: 'idle', sonGorulme: '15 dk önce', aktifGun: 3 },
-  { id: 'hamza', ad: 'Hamza E. Balahoroğlu', birim: 'elektronik', rol: 'uye', etiketler: ['Yerleşik Şarj Birimi'], katilis: 2026, durum: 'off', sonGorulme: 'dün 19:30', aktifGun: 4 },
-  { id: 'ibrahim', ad: 'İbrahim Soyupak', birim: 'mekanik', rol: 'uye', etiketler: ['Şasi/Rollcage Sistemi'], katilis: 2024, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 95, sonGorulme: 'şimdi', aktifGun: 5 },
-  { id: 'oguzhan', ad: 'Oğuzhan Doğan', birim: 'mekanik', rol: 'uye', etiketler: ['Fren Sistemi'], katilis: 2025, durum: 'off', sonGorulme: '3 saat önce', aktifGun: 4 },
-  { id: 'talha', ad: 'Talha Durak', birim: 'mekanik', rol: 'uye', etiketler: ['Direksiyon Sistemi'], katilis: 2026, durum: 'dnd', sonGorulme: '10 dk önce', aktifGun: 3 },
-  { id: 'enescan', ad: 'Enes Can Sancak', birim: 'kompozit', rol: 'uye', etiketler: ['Kalıp'], katilis: 2025, durum: 'off', sonGorulme: 'dün 18:00', aktifGun: 3 },
-  { id: 'elif', ad: 'Elif Kavak', birim: 'kompozit', rol: 'uye', etiketler: ['Gövde/Kabuk'], katilis: 2026, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 31, proje: 'Gövde kalıbı', sonGorulme: 'şimdi', aktifGun: 5 },
-  { id: 'yusufb', ad: 'Yusuf Barut', birim: 'kompozit', rol: 'uye', etiketler: ['Yolcu Koltuğu'], katilis: 2025, durum: 'off', sonGorulme: '2 gün önce', aktifGun: 2 },
-  { id: 'zeynep', ad: 'Zeynep K.', birim: 'sosyal', rol: 'uye', etiketler: ['Sosyal Medya'], katilis: 2025, durum: 'on', uygulama: 'Canva', uygulamaDk: 40, sonGorulme: 'şimdi', aktifGun: 5 },
-  { id: 'beyza', ad: 'Beyza Köksal', birim: 'sosyal', rol: 'uye', etiketler: ['Tasarım'], katilis: 2026, durum: 'off', sonGorulme: 'dün 21:00', aktifGun: 3 },
+  { id: 'enes', ad: 'Enes Kaya', birim: 'elektronik', rol: 'uye', etiketler: ['BMS', 'Batarya'], katilis: 2026, durum: 'on', uygulama: 'KiCad', uygulamaDk: 23, proje: 'BMS_kart', sonGorulme: 'şimdi', aktifGun: 5, bio: 'BMS ve batarya tarafındayım.' },
+  { id: 'muhammed', ad: 'Muhammed Şahin', birim: 'elektronik', rol: 'uye', etiketler: ['BMS'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4, dogum: `2005-${gun(0).slice(5)}` },
+  { id: 'omer', ad: 'Ömer Arslan', birim: 'elektronik', rol: 'uye', etiketler: ['Motor Sürücü'], katilis: 2024, durum: 'on', uygulama: 'MATLAB', uygulamaDk: 12, sonGorulme: 'şimdi', aktifGun: 3 },
+  { id: 'cihan', ad: 'Cihan Koç', birim: 'elektronik', rol: 'uye', etiketler: ['Telemetri'], katilis: 2025, durum: 'on', sonGorulme: 'şimdi', aktifGun: 4 },
+  { id: 'batuhan', ad: 'Batuhan Kurt', birim: 'elektronik', rol: 'uye', etiketler: ['AKS'], katilis: 2026, durum: 'off', sonGorulme: '4 gün önce', aktifGun: 1 },
+  { id: 'bera', ad: 'Bera Özkan', birim: 'elektronik', rol: 'uye', etiketler: ['Batarya'], katilis: 2025, durum: 'idle', sonGorulme: '15 dk önce', aktifGun: 3 },
+  { id: 'hamza', ad: 'Hamza Polat', birim: 'elektronik', rol: 'uye', etiketler: ['Yerleşik Şarj Birimi'], katilis: 2026, durum: 'off', sonGorulme: 'dün 19:30', aktifGun: 4 },
+  { id: 'ibrahim', ad: 'İbrahim Şimşek', birim: 'mekanik', rol: 'uye', etiketler: ['Şasi/Rollcage Sistemi'], katilis: 2024, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 95, sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'oguzhan', ad: 'Oğuzhan Yavuz', birim: 'mekanik', rol: 'uye', etiketler: ['Fren Sistemi'], katilis: 2025, durum: 'off', sonGorulme: '3 saat önce', aktifGun: 4 },
+  { id: 'talha', ad: 'Talha Erdem', birim: 'mekanik', rol: 'uye', etiketler: ['Direksiyon Sistemi'], katilis: 2026, durum: 'dnd', sonGorulme: '10 dk önce', aktifGun: 3 },
+  { id: 'enescan', ad: 'Enes Can Acar', birim: 'kompozit', rol: 'uye', etiketler: ['Kalıp'], katilis: 2025, durum: 'off', sonGorulme: 'dün 18:00', aktifGun: 3 },
+  { id: 'elif', ad: 'Elif Güneş', birim: 'kompozit', rol: 'uye', etiketler: ['Gövde/Kabuk'], katilis: 2026, durum: 'on', uygulama: 'Fusion 360', uygulamaDk: 31, proje: 'Gövde kalıbı', sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'yusufb', ad: 'Yusuf Tekin', birim: 'kompozit', rol: 'uye', etiketler: ['Yolcu Koltuğu'], katilis: 2025, durum: 'off', sonGorulme: '2 gün önce', aktifGun: 2 },
+  { id: 'zeynep', ad: 'Zeynep Avcı', birim: 'sosyal', rol: 'uye', etiketler: ['Sosyal Medya'], katilis: 2025, durum: 'on', uygulama: 'Canva', uygulamaDk: 40, sonGorulme: 'şimdi', aktifGun: 5 },
+  { id: 'beyza', ad: 'Beyza Uçar', birim: 'sosyal', rol: 'uye', etiketler: ['Tasarım'], katilis: 2026, durum: 'off', sonGorulme: 'dün 21:00', aktifGun: 3 },
 ]
 
 // Hesapsız arşiv kayıtları (eski üyeler, mezunlar)
 const ESKI_UYELER_DEMO: { ad: string; birim: string; rol: string; sezon: string }[] = [
-  { ad: 'Metehan Gümüşoğlu', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2025-26' },
-  { ad: 'Taha Alparslan Atabey', birim: 'Elektronik', rol: 'Birim Lideri · Yedek Pilot', sezon: '2025-26' },
-  { ad: 'Ali İrfan Akı', birim: 'Mekanik', rol: 'Birim Lideri', sezon: '2025-26' },
-  { ad: 'Halil Hamza Altuntaş', birim: 'Kompozit', rol: 'Birim Lideri', sezon: '2025-26' },
-  { ad: 'Berra Barkın', birim: 'Sosyal Medya', rol: 'Birim Lideri', sezon: '2025-26' },
-  { ad: 'Feyza Kılıç', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2024-25' },
-  { ad: 'Serhat Ali Sargın', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2023-24' },
+  { ad: 'Metin Eski', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2025-26' },
+  { ad: 'Tarık Eski', birim: 'Elektronik', rol: 'Birim Lideri · Yedek Pilot', sezon: '2025-26' },
+  { ad: 'Alper Eski', birim: 'Mekanik', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Halil Eski', birim: 'Kompozit', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Burcu Eski', birim: 'Sosyal Medya', rol: 'Birim Lideri', sezon: '2025-26' },
+  { ad: 'Fatma Eski', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2024-25' },
+  { ad: 'Serkan Eski', birim: 'Genel', rol: 'Takım Kaptanı', sezon: '2023-24' },
 ]
 /** Online sürümde örnek eski üye listesi yok: geçmiş kadroyu kaptan Sezonlar'dan ekler */
 export const ESKI_UYELER = DEMO ? ESKI_UYELER_DEMO : []
 
 export const SEZONLAR: Sezon[] = [
-  { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20, sinavlar: [{ id: 'final', ad: 'Final haftası', bas: gun(haftaGunu(3, 0)), son: gun(haftaGunu(4, 4)) }] },
-  { id: '2025-26', ad: '2025–26', aktif: false, kaptan: 'Metehan Gümüşoğlu', arac: 'YANKI', sonuc: 'Gebze yarış haftasına katıldı', uyeSayisi: 36 },
-  { id: '2024-25', ad: '2024–25', aktif: false, kaptan: 'Feyza Kılıç', arac: '—', sonuc: 'Elektromobil finalisti, kendi yolcu koltuğu', uyeSayisi: 30 },
-  { id: '2023-24', ad: '2023–24', aktif: false, kaptan: 'Serhat Ali Sargın', arac: '—', sonuc: 'Bilgi eklenmedi', uyeSayisi: 0 },
+  { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Aksoy', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20, sinavlar: [{ id: 'final', ad: 'Final haftası', bas: gun(haftaGunu(3, 0)), son: gun(haftaGunu(4, 4)) }] },
+  { id: '2025-26', ad: '2025–26', aktif: false, kaptan: 'Metin Eski', arac: 'YANKI', sonuc: 'Gebze yarış haftasına katıldı', uyeSayisi: 36 },
+  { id: '2024-25', ad: '2024–25', aktif: false, kaptan: 'Fatma Eski', arac: '—', sonuc: 'Elektromobil finalisti, kendi yolcu koltuğu', uyeSayisi: 30 },
+  { id: '2023-24', ad: '2023–24', aktif: false, kaptan: 'Serkan Eski', arac: '—', sonuc: 'Bilgi eklenmedi', uyeSayisi: 0 },
   { id: '2022-23', ad: '2022–23', aktif: false, kaptan: '—', arac: 'ETAFLY', sonuc: 'Finalist, ilk araç', uyeSayisi: 0 },
 ]
 
@@ -581,8 +585,8 @@ export function demoVeri(): DemoVeri {
     { id: 'm3', kanal: 'elektronik', yazar: 'enes', zaman: zaman(0, '12:47'), metin: 'Daly ile yerli BMS karşılaştırmasını Dosya Arşivi\'ne ekledim, bakabilir misiniz?', ek: { ad: 'BMS_Karari_Daly_mi_Yerli_mi.pdf', tur: 'pdf', boyut: '1,2 MB' }, tepki: 4 },
     { id: 'm4', kanal: 'elektronik', yazar: 'muhammed', zaman: zaman(0, '13:20'), metin: '3. modülde dengesizlik var, yarın 18.00\'de tekrar ölçelim mi? @Enes' },
     { id: 'msm', kanal: 'elektronik', yazar: 'cengiz', zaman: zaman(0, '13:52'), metin: '', ses: '0:14' },
-    { id: 'm4b', kanal: 'elektronik', yazar: 'hatice', zaman: zaman(0, '14:05'), metin: '@Elektronik perşembe 18.00\'de CAN testi var, laptopunuzu getirin. @Enes Araz BMS kartını da getirir misin?' },
-    { id: 'mdg', kanal: 'genel', yazar: 'alfaeta', zaman: zaman(0, '09:00'), metin: '@herkes Bugün @Muhammed Kartal\'ın Doğum Günü! 🎂', dogumGunu: 'muhammed', tepki: 9 },
+    { id: 'm4b', kanal: 'elektronik', yazar: 'hatice', zaman: zaman(0, '14:05'), metin: '@Elektronik perşembe 18.00\'de CAN testi var, laptopunuzu getirin. @Enes Kaya BMS kartını da getirir misin?' },
+    { id: 'mdg', kanal: 'genel', yazar: 'alfaeta', zaman: zaman(0, '09:00'), metin: '@herkes Bugün @Muhammed Şahin\'ın Doğum Günü! 🎂', dogumGunu: 'muhammed', tepki: 9 },
     { id: 'm4c', kanal: 'genel', yazar: 'yusuf', zaman: zaman(0, '09:35'), metin: '@herkes cumartesi 10.00 genel çalışma, sezon planını konuşacağız. @Kaptanlar 9.30\'da gelin.', sabit: true, tepkiler: { '👍': ['cengiz', 'mustafa', 'hatice', 'ibrahim', 'elif'], '🔥': ['muhammed', 'omer'] } },
     { id: 'man', kanal: 'genel', yazar: 'yusuf', zaman: zaman(0, '09:40'), metin: 'Cumartesi kaç kişi geliyoruz, işaretleyin:', anket: { soru: 'Cumartesi genel çalışmaya gelebilecek misin?', secenekler: [{ ad: 'Geliyorum', oy: ['cengiz', 'hatice', 'mustafa', 'ibrahim', 'elif', 'omer', 'muhammed', 'talha'] }, { ad: 'Geç gelirim', oy: ['gulsum', 'zeynep'] }, { ad: 'Gelemiyorum', oy: ['batuhan'] }] } },
     { id: 'm5', kanal: 'genel', yazar: 'zeynep', zaman: zaman(-1, '19:02'), metin: 'Cumartesi çalışmasında fotoğraf çekeceğim, galeriye eklenecek.' },
@@ -656,7 +660,7 @@ function KAYITLAR(): Kayit[] {
     k('k5', 'hatice', 'yoklama', 'Elektronik çalışmasında yoklama aldı', zaman(-6, '20:05'), 'CAN haberleşme · 6/8 kişi geldi'),
     k('k6', 'mustafa', 'yoklama', 'Mekanik çalışmasında yoklama aldı', zaman(-4, '19:10'), 'Şasi kesim · 4/4 kişi geldi'),
     k('k7', 'ibrahim', 'rapor', 'Haftalık rapor yazdı', zaman(-4, '18:02'), 'Şasi boruları kesildi, 1 ek'),
-    k('k8', 'yusuf', 'rol', 'Mustafa Kışla kişisine Pilot rolünü verdi', zaman(-3, '20:41')),
+    k('k8', 'yusuf', 'rol', 'Mustafa Çelik kişisine Pilot rolünü verdi', zaman(-3, '20:41')),
     k('k9', 'yusuf', 'davet', 'Davet kodu oluşturdu', zaman(-3, '20:30'), 'Elektronik · 2026 katılımlı'),
     k('k10', 'bera', 'gorev', 'Ön şarj direnci seçimi görevini bitirdi', zaman(-3, '17:48')),
     k('k11', 'yusuf', 'kanal', '#genel kanalını düzenledi', zaman(-3, '12:15'), 'Renk değişti'),
@@ -669,7 +673,7 @@ function KAYITLAR(): Kayit[] {
 
 /** Sıfırdan başlayan uygulama: sadece takım kaptanı, üç temel kanal, boş sezon. */
 export function bosVeri(): DemoVeri {
-  const kaptan: Uye = { id: 'kaptan', ad: 'Yusuf Turhan', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: SEZON_YILI, durum: 'on', sonGorulme: 'şimdi', aktifGun: 1 }
+  const kaptan: Uye = { id: 'kaptan', ad: 'Yusuf Aksoy', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: SEZON_YILI, durum: 'on', sonGorulme: 'şimdi', aktifGun: 1 }
   return {
     uyeler: [{ ...kaptan, mail: okulMaili(kaptan.ad) }], gorevler: [], raporlar: [], etkinlikler: [], yoklama: {}, yoklamaDetay: {}, duyurular: [], mesajlar: [], testler: [], dosyalar: [], malzemeler: [],
     sezonlar: [{ id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: kaptan.ad, uyeSayisi: 1 }], galeri: [], kurallarOkuyan: [], kurallar: [], davetler: [], kayitlar: [], emojiler: [], ttr: ttrBos(),
