@@ -7,6 +7,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (hızlı arıza kaydı, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Bugün ve Test Günlüğü'nde "Arıza bildir" (`src/hizliAriza.tsx`): fotoğraf çek, bir cümle yaz, kaydet. Kayıt `testler` tablosuna `eksik: true` ile düşer.
+  - Eksik kayıt bildirenin "Senden beklenenler" listesinde "Tamamla" düğmesiyle durur; alt sistemi seçilip kaydedilince tamamlanır.
+  - Fotoğraf yüklenemezse form açık kalır (tekrar dene ya da fotoğrafsız kaydet). Test Günlüğü ayrıntısında fotoğraflar artık doğrudan görünür.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
