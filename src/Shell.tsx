@@ -19,6 +19,7 @@ import TeknikHazirlik from './pages/TeknikHazirlik'
 import Kurulum from './pages/Kurulum'
 import Takvim from './pages/Takvim'
 import Ekip from './pages/Ekip'
+import UyeKartlari from './pages/UyeKartlari'
 import Arsiv from './pages/Arsiv'
 import Sezonlar, { SezonSayfasi } from './pages/Sezonlar'
 import Kanal from './pages/Kanal'
@@ -132,6 +133,7 @@ function Icerik() {
   const { ben, konum, sezon, aktifSezonId } = useS()
   if (mezunMu(ben)) {
     if (konum.sayfa === 'ekip') return <Ekip />
+    if (konum.sayfa === 'kartlar') return <UyeKartlari />
     if (konum.sayfa === 'sezon' || sezon !== aktifSezonId) return <SezonSayfasi />
     return <Sezonlar />
   }
@@ -146,6 +148,7 @@ function Icerik() {
     case 'malzeme': return <MalzemeSayfasi />
     case 'takvim': return <Takvim />
     case 'ekip': return <Ekip />
+    case 'kartlar': return <UyeKartlari />
     case 'arsiv': return <Arsiv />
     case 'sezonlar': return <Sezonlar />
     case 'kanal': return <Kanal key={konum.kanal} />
@@ -175,13 +178,13 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   // Kenar çubuğu grupları: başlık '' = başlıksız (Bugün). Başlıklar katlanabilir.
   const gruplar: [string, MOge[]][] = mezun
     ? [['Arşiv', aktif
-        ? [['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]
-        : [['sezon', 'flag', 'Sezon sayfası'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]]]
+        ? [['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları']]
+        : [['sezon', 'flag', 'Sezon sayfası'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları']]]]
     : aktif
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
         ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
-        ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+        ['Takım', [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
@@ -337,8 +340,8 @@ function AraPenceresi() {
   const sonuc = useMemo(() => {
     const k = q.trim().toLocaleLowerCase('tr')
     const sayfalar: [SayfaId, string, string][] = mezun
-      ? [['ekip', 'users', 'Ekip'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
-      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      ? [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))

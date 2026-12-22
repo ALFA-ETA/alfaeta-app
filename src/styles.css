@@ -943,7 +943,6 @@ textarea, textarea.alan { resize: none !important; }
 .baglanti-liste { display: flex; flex-wrap: wrap; gap: 7px; }
 .baglanti-oge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--cizgi); color: var(--yazi); font-size: 12.5px; font-weight: 550; cursor: pointer; transition: background .12s, border-color .12s; }
 .baglanti-oge:hover { background: var(--dolgu); border-color: color-mix(in srgb, var(--ton) 35%, var(--cizgi)); }
-.site-onizleme { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--cizgi); }
 .gorev-liste { min-width: 0; }
 .gorev-detay { display: grid; gap: 12px; min-width: 0; }
 .sezon-arac { min-height: 150px; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 12px 20px; margin-bottom: 16px; border-bottom: 1px solid var(--cizgi); }
@@ -2162,6 +2161,37 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .dosya-tasi-btn { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--panel); border: 1px solid var(--cizgi); color: var(--yazi); opacity: 0; transition: opacity .12s, border-color .12s; }
 .dosya-kart:hover .dosya-tasi-btn, .dosya-tasi-btn:focus-visible { opacity: 1; }
 .dosya-tasi-btn:hover { border-color: var(--ton); color: var(--ton-yazi); }
+
+/* Üye Kartları */
+.uye-kart-duzen { display: grid; grid-template-columns: 230px minmax(0, 640px); gap: 28px; align-items: start; padding-bottom: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--cizgi); }
+.uye-kart-form h3, .uye-kart-bas h3 { margin: 0; }
+.uye-kart-form .form-satir { margin-top: 12px; }
+.uye-kart-form label { display: flex; align-items: center; gap: 7px; }
+.uye-kart-alanlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
+.uye-kart-bas { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.uye-kart-ara { padding: 3px 10px; width: 210px; margin-left: auto; }
+.uye-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.uye-kart { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cizgi); border-radius: 12px; background: var(--panel); }
+.uye-kart-foto { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, var(--panel2)); color: var(--c); font-size: 44px; font-weight: 700; }
+.uye-kart-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.uye-kart-ic { display: flex; flex-direction: column; gap: 3px; flex: 1; padding: 12px 14px 14px; }
+.uye-kart-ad { font-size: 15px; overflow-wrap: anywhere; }
+.uye-kart-birim { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--c) 78%, var(--yazi)); }
+.uye-kart-bio { margin: 5px 0 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.uye-kart-bag { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+.uye-kart-bag button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; }
+.uye-kart-bag button:hover { background: var(--dolgu); }
+.uye-kart-yukle { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--panel); color: var(--yazi); border: 1px solid var(--cizgi); cursor: pointer; }
+.uye-kart-yukle:hover, .uye-kart-yukle:focus-within { border-color: var(--ton); color: var(--ton-yazi); }
+.uye-kart-yol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; display: grid; gap: 3px; }
+.uye-kart-yol li { display: flex; gap: 8px; }
+.uye-kart-yol span { color: var(--soluk); flex-shrink: 0; }
+@media (max-width: 760px) {
+  .uye-kart-duzen { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .uye-kart-on { width: 200px; }
+  .uye-kart-ara { width: 100%; margin-left: 0; }
+  .uye-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
 
 /* ---------- Bugün: senden beklenenler, hafta şeridi, teslimler (22.12.2026) ---------- */
 .bugun-akis { display: grid; gap: 14px; }

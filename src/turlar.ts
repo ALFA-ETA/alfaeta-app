@@ -77,6 +77,10 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ana input' }, baslik: 'Ara', metin: 'İsimle ya da alanla (BMS, şasi, kalıp…) arayabilirsin.' },
     { hedef: { s: '.ana .agac-kart' }, baslik: 'Profil kartı', metin: 'Bir kişiye tıklayınca profil kartı açılır: bölümü, alanları, kaç sezondur takımda olduğu ve şu an hangi programı kullandığı.' },
   ] },
+  kartlar: { ad: 'Üye Kartları', adimlar: [
+    { baslik: 'Üye Kartları', metin: 'Herkesin fotoğrafı, birimi, bölümü ve bağlantıları. Takımın web sitesi de bilgiyi buradan alır.' },
+    { hedef: { s: '.uye-kart-form' }, baslik: 'Senin kartın', metin: 'Bölümünü, tanıtımını ve LinkedIn gibi bağlantılarını buradan düzenle. Sen açmadıkça kartın web sitesinde görünmez.' },
+  ] },
   arsiv: { ad: 'Dosya Arşivi', adimlar: [
     { baslik: 'Dosya Arşivi', metin: 'Takımın bütün dosyaları: raporlara eklenenler, TTR sürümleri, çizimler, fotoğraflar. Geçmiş sezonlar da burada.' },
     { hedef: { s: '.ana .izgara > :first-child' }, baslik: 'Klasör ağacı', metin: 'Sezon > Birim > Alan diye ayrılır. Raporuna eklediğin dosya otomatik olarak birimine ve alanına düşer.' },

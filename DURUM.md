@@ -7,6 +7,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (Enes; sürüm numarası değişmedi): Üye Kartları sayfası (`src/pages/UyeKartlari.tsx`): fotoğraf, birim, bölüm, tanıtım, e-posta, LinkedIn/GitHub/site bağlantıları, katılım yılı ve sezon sezon görevler. Ayarlar'daki "Web & Bağlantılar" sekmesinin yerini aldı. Fotoğrafı üye ya da kaptan yükler; kart sitede ancak üye açınca (`siteProfil.gorunsun === true`) görünür. Sitedeki e-posta `siteProfil.eposta` alanıdır, giriş maili (`mail`) yayınlanmaz. `0014_uye_karti.sql` 22.12'de canlıya uygulandı.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
