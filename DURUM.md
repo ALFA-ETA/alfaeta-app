@@ -7,6 +7,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- **Mesaj ve dosya yetkileri (22.12.2026, `0017_mesaj_ve_dosya_yetkileri.sql`, CANLIDA):** mesajın yazarı ve kanalı sonradan değişmez; tepki, oy ve "gördüm" kişi başına sunucuda birleştirilir; kanal dosyası ve sesli mesajı kanalı görenler açar. Yeni bir depo klasörü eklerken iki `dosyalar` politikasındaki listeye bak. Rapor ekleri Dosya Arşivi'ne düştüğü için bütün üyelere açıktır.
 - 22.12.2026 (gerçek bildirimler, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Kime ne gideceğine veritabanı karar verir (`0015_bildirimler.sql`: tetikleyiciler + 5 dakikada bir `hatirlatma_uret`). Telefon ve tarayıcıya `bildirim-gonder` işlevi Web Push ile yollar (uygulama kapalıyken de gelir), masaüstü uygulaması `bildirimler` tablosunu canlı dinler (yalnız açıkken). Cihaz tarafı `src/bildirim.tsx` ve `public/sw.js`.
   - Gidenler: görev (yeni, hatırlatma, geri gönderme, onay bekleyen), etiket, duyuru, toplantı, kritik arıza. Zamanlı: toplantıdan 15 dk önce ve başlarken, son günden bir gün önce 10.00, raporu olmayana pazar 20.00.
