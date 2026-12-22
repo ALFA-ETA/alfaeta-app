@@ -31,6 +31,11 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Fotoğraf ve PDF önizlemesi telefonda ve tablette tam ekran açılır, ekrandan taşmaz. İki parmakla ve çift dokunuşla büyür, parmakla gezilir. Ortak bileşen `src/GorselGoruntuleyici.tsx` (Arşiv, profil fotoğrafı); PDF `src/PdfGoruntuleyici.tsx`.
   - Pencere, açılır liste, menü ve formlardaki taşmalar `src/styles.css` içinde "Telefon ve tablet düzeltmeleri" bölümünde.
   - Yalnız Chromium'da telefon/tablet boyutlarıyla denendi; gerçek iPhone'da (Safari) denenmedi.
+- 22.12.2026 (tekrarlayan takvim, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Takvim > Ekle: "Tekrar" (her hafta / iki haftada bir, son tarih). Her tarih ayrı `etkinlikler` kaydıdır, ortak `seri` alanıyla bağlanır (`src/tekrar.tsx`); yoklama, yanıtlar ve toplantı hatırlatması (0015) her tarihte ayrı çalışır. Düzenle ve Sil "yalnız bu" ya da "bu ve sonrakiler" diye sorar, geçmiş kayıtlara dokunmaz.
+  - Serinin yalnız ilk toplantısında `hatirlat.simdi` açıktır: 12 toplantı eklenince 12 değil bir bildirim gider. Bu kuralı bozma.
+  - Sınav haftaları aktif sezonun kaydında (`sezon.sinavlar`), kaptan Takvim > Ekle > Sınav haftası ile girer; tekrarlayan kayıtlar bu haftaları atlayabilir.
+  - `zeta` işlevi artık takvimi bugünden itibaren sırayla okur (önceden rastgele 40 kayıt); canlıya almak için işlev yeniden yayınlanmalı.
 - 21.12.2026 (kod incelemesi, Claude; sürüm numarası değişmedi): v0.5.5 ile v0.6.4 arasında gelen kod tek tek gözden geçirildi.
   - Eşitleme: tam okuma 30 sn yerine canlı bağlantı varken 15 dk'da, yokken 60 sn'de bir. Okuma sırasında gelen canlı değişiklikler kaybolmaz.
   - Giriş ve cihazlar: "Çıkış yap" yalnız bu cihazı kapatır (önceden bütün cihazları kapatıyordu), "Kaldır" o cihazın oturumunu gerçekten kapatır (0012 gerekir), üyeliği olmayan hesap davet kodu adımına gider.

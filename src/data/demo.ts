@@ -113,6 +113,8 @@ export interface Etkinlik {
   yer?: string; link?: string; gundem?: string; duzenleyen: string; katilimci: BirimId | 'kaptanlar'
   /** Planlayanın bildirim seçimi: hemen haber ver, 15 dk önce, başlarken (yoksa hepsi açık) */
   hatirlat?: { simdi: boolean; onbes: boolean; baslarken: boolean }
+  /** Tekrarlayan kayıt: aynı seriden gelenler aynı değeri taşır, her tarih ayrı kayıttır (src/tekrar.tsx) */
+  seri?: string
 }
 export interface Duyuru { id: string; yazar: string; zaman: string; baslik: string; metin: string; hedef: BirimId; gordum: string[] }
 export interface KuralGuncellemeOzet {
@@ -169,8 +171,10 @@ export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
   { id: 'pk-guv', ad: 'Yangın söndürücü, yalıtımlı eldiven ve pilot ekipmanı', birim: 'genel', tamam: false },
   { id: 'pk-ttr', ad: 'TTR, elektrik şeması ve teknik kontrol belgeleri hazır', birim: 'genel', tamam: false },
 ]
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
+export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
+/** Takvimde görünen sınav dönemi (vize, final). bas ve son dahildir. */
+export interface SinavHaftasi { id: string; ad: string; bas: string; son: string }
 export interface Teslim { id: string; ad: string; tarih: string; renk: string; yaris?: boolean }
 // 2027 takvimi açıklanmadı, 2026 takvimine göre tahmini. Kaptan Sezon ayarları > Araç ve yarışma'dan değiştirir.
 export const VARSAYILAN_TESLIMLER: Teslim[] = [
@@ -279,6 +283,7 @@ export function aktifSezonGuncelle(l: Sezon[], f: (z: Sezon) => Sezon): Sezon[] 
 /** Başlangıç yılından sezon kimliği ve adı: 2026 → { id: '2026-27', ad: '2026–27' } */
 export const sezonKimlik = (y: number) => ({ id: `${y}-${String(y + 1).slice(2)}`, ad: `${y}–${String(y + 1).slice(2)}` })
 export const sezonBasYil = (id: string) => Number(id.slice(0, 4))
+export const sezonSinavlari = (z?: Sezon) => z?.sinavlar ?? []
 export const sezonTeslimleri = (z?: Sezon) => z?.teslimler ?? VARSAYILAN_TESLIMLER
 export interface GaleriFoto { id: string; sezon: string; aciklama: string; renk: string; resim?: string; tarih?: string; yukleyen?: string }
 export type Goren = BirimId | 'kaptanlar'
@@ -378,7 +383,7 @@ const ESKI_UYELER_DEMO: { ad: string; birim: string; rol: string; sezon: string 
 export const ESKI_UYELER = DEMO ? ESKI_UYELER_DEMO : []
 
 export const SEZONLAR: Sezon[] = [
-  { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20 },
+  { id: '2026-27', ad: '2026–27', aktif: true, kaptan: 'Yusuf Turhan', arac: 'Yeni araç (tasarımda)', sonuc: 'Sezon devam ediyor', uyeSayisi: 20, sinavlar: [{ id: 'final', ad: 'Final haftası', bas: gun(haftaGunu(3, 0)), son: gun(haftaGunu(4, 4)) }] },
   { id: '2025-26', ad: '2025–26', aktif: false, kaptan: 'Metehan Gümüşoğlu', arac: 'YANKI', sonuc: 'Gebze yarış haftasına katıldı', uyeSayisi: 36 },
   { id: '2024-25', ad: '2024–25', aktif: false, kaptan: 'Feyza Kılıç', arac: '—', sonuc: 'Elektromobil finalisti, kendi yolcu koltuğu', uyeSayisi: 30 },
   { id: '2023-24', ad: '2023–24', aktif: false, kaptan: 'Serhat Ali Sargın', arac: '—', sonuc: 'Bilgi eklenmedi', uyeSayisi: 0 },
@@ -416,7 +421,7 @@ export const TAKIM_BILGI: TakimBilgi = {
 function etkinlikUret(): Etkinlik[] {
   const l: Etkinlik[] = []
   for (let h = -5; h <= 5; h++) {
-    l.push({ id: `g${h}`, tarih: gun(haftaGunu(h, 5)), saat: '10:00', bitis: '14:00', baslik: 'Genel çalışma', birim: 'genel', yer: 'Atölye', duzenleyen: 'yusuf', katilimci: 'genel', gundem: 'Haftalık durum, birim sunumları' })
+    l.push({ id: `g${h}`, tarih: gun(haftaGunu(h, 5)), saat: '10:00', bitis: '14:00', baslik: 'Genel çalışma', birim: 'genel', yer: 'Atölye', duzenleyen: 'yusuf', katilimci: 'genel', gundem: 'Haftalık durum, birim sunumları', seri: 'genel-haftalik' })
     l.push({ id: `e${h}`, tarih: gun(haftaGunu(h, 1)), saat: '18:00', bitis: '20:00', baslik: ['BMS hücre testi', 'CAN haberleşme', 'Motor sürücü ayarı', 'Telemetri kartı', 'BMS kartı lehim', 'Şarj birimi testi', 'İzolasyon ölçümü', 'BMS hücre testi', 'AKS PCB', 'CAN testi', 'Batarya montajı'][h + 5], birim: 'elektronik', yer: 'Elektronik Lab', duzenleyen: 'cengiz', katilimci: 'elektronik' })
     l.push({ id: `m${h}`, tarih: gun(haftaGunu(h, 3)), saat: '16:00', bitis: '19:00', baslik: ['Şasi ölçü', 'Fren hesabı', 'Direksiyon', 'Şasi kesim', 'Fren montajı', 'Şasi kaynağı', 'Roll cage', 'Şasi kaynağı', 'Kapı mekanizması', 'Roll cage testi', 'Montaj provası'][h + 5], birim: 'mekanik', yer: 'Atölye', duzenleyen: 'mustafa', katilimci: 'mekanik' })
     l.push({ id: `k${h}`, tarih: gun(haftaGunu(h, 2)), saat: '15:00', bitis: '18:00', baslik: ['Kalıp tasarımı', 'Kalıp hazırlık', 'Kalıp', 'Malzeme sayımı', 'Kalıp', 'Laminasyon', 'Kalıp zımpara', 'Laminasyon', 'Koltuk kalıbı', 'Kabuk birleştirme', 'Boya hazırlık'][h + 5], birim: 'kompozit', yer: 'Kompozit Atölyesi', duzenleyen: 'gulsum', katilimci: 'kompozit' })

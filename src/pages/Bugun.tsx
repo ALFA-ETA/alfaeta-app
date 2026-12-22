@@ -54,7 +54,8 @@ export default function Bugun() {
       const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
       return e && u && e.tarih >= b ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
     }),
-    ...veri.etkinlikler.filter((e) => bt.toplanti && e.hatirlat?.simdi !== false && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!)).slice(0, 1).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
+    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı: haftalık toplantı diğerlerini gizlemesin
+    ...siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!))).slice(0, 2).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
