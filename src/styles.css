@@ -1723,9 +1723,21 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 
 /* Adobe Acrobat tarzı PDF görüntüleyici */
 .pdf-kapsayici { width: 100%; height: 100%; display: flex; min-height: 0; background: #1c1c20; color: #e8e8ec; }
-.pdf-alan { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.pdf-sayfa-sar { display: grid; place-items: center; flex-shrink: 0; }
-.pdf-canvas { background: #fff; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: block; }
+/* Dosya önizleme: kutunun satır ve sütunu sabit, büyük belge ya da dik fotoğraf pencereyi genişletemez */
+.pencere.onizleme { width: min(1020px, calc(100vw - 48px)); height: min(88vh, 860px); display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.pencere.onizleme.tam { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; gap: 10px; padding: 14px; }
+.onizleme-kutu { flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; background: #1e1e22; border: 1px solid var(--cizgi); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; position: relative; }
+.gg-kutu { width: 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; position: relative; }
+.gg-arac { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; background: rgba(18, 18, 22, .78); color: #fff; font-size: 12px; font-weight: 550; backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.gg-arac button { color: #fff; padding: 0 4px; font-size: 14px; line-height: 1; }
+.gg-arac .gg-sifirla { background: rgba(255,255,255,.14); padding: 2px 7px; border-radius: 99px; font-size: 11px; }
+.galeri-buyuk { border-radius: 12px; overflow: hidden; aspect-ratio: 16/10; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.galeri-arac { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.pdf-alan { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px; touch-action: pan-x pan-y; }
+/* En az alan kadar, gerekirse sayfa kadar geniş: yakınlaşınca sayfanın sol kenarına da ulaşılır */
+.pdf-sayfalar { width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pdf-sayfa-sar { flex-shrink: 0; background: #fff; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.pdf-canvas { width: 100%; height: 100%; border-radius: 4px; display: block; }
 .pdf-arac { width: 64px; flex-shrink: 0; background: #26262b; border-left: 1px solid rgba(255,255,255,.1); padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 5px; overflow-y: auto; user-select: none; }
 .pdf-sayfa-kutu { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
 .pdf-sayfa-kutu input { width: 42px; height: 30px; text-align: center; border-radius: 7px; border: 1px solid rgba(255,255,255,.22); background: #1a1a1e; color: #fff; font: inherit; font-size: 13px; font-weight: 600; outline: none; }
@@ -2119,15 +2131,103 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .yk-ozet { grid-template-columns: 1fr; gap: 10px; }
   .takvim-hucre { min-height: 56px; padding: 3px; font-size: 11px; }
   .rt-hucre { min-height: 48px; padding: 3px; }
-  .pdf-kapsayici { flex-direction: column; }
-  .pdf-alan { padding: 10px; }
-  .pdf-arac { width: 100%; flex-direction: row; justify-content: center; border-left: 0; border-top: 1px solid rgba(255,255,255,.1); padding: 6px 8px; overflow-x: auto; }
-  .pdf-ayrac { width: 1px; height: 22px; margin: 0 3px; }
-  .pdf-sayfa-kutu { flex-direction: row; width: auto; }
-  .pdf-btn { width: 38px; height: 32px; }
   .ust .btn { padding: 6px 9px; font-size: 12.5px; }
 }
 
+/* Telefon ve tablet düzeltmeleri (22.12.2026) */
+@media (max-width: 900px), (max-height: 500px) and (hover: none) {
+  /* Fotoğraf ve PDF tam ekran açılır; çentik ve alt çizgi payı içeride */
+  .uyg-liste { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .ortu:has(> .onizleme) { padding: 0; }
+  .pencere.onizleme, .pencere.onizleme.tam {
+    width: 100vw !important; max-width: 100vw !important; height: 100vh; height: 100dvh; max-height: none !important; border-radius: 0; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .pencere.onizleme > :not(.kapat, .onizleme-kutu) { padding-left: 14px; padding-right: 58px !important; }
+  .pencere.onizleme > .kapat { top: calc(5px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; }
+  .pencere.onizleme > b { min-height: 40px; line-height: 40px; }
+  .onizleme-kutu { border-radius: 0; border-width: 1px 0 0; }
+  .tam-ekran-btn { display: none !important; }
+  /* Pencereler çentiğin ve alt çizginin altına girmesin */
+  .ortu { grid-template-columns: minmax(0, 1fr); padding: calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)); }
+  .pencere { max-width: 100% !important; max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
+  .galeri-pencere { padding: 54px 14px 16px; }
+  .galeri-pencere .galeri-buyuk { aspect-ratio: auto; height: min(62dvh, 125vw); }
+  .takim-kart { left: 10px !important; right: 10px; width: auto !important; max-width: 480px; max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); top: calc(72px + env(safe-area-inset-top)) !important; overflow-y: auto !important; }
+  .mesaj.sana { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+  .tost-alan { width: max-content; max-width: calc(100vw - 32px); bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) {
+  /* Ayar bölümleri tek satırda yana kayar, gruplar alt alta binmez */
+  .ta-sol-ic > div:not(.ta-takim, .etk) { display: contents; }
+  .ta-sol-ic > .etk { display: none; }
+}
+@media (max-height: 500px) and (hover: none) {
+  .pencere.ara-pencere { margin-top: 0 !important; }
+  .ara-pencere > div { max-height: calc(100dvh - 96px) !important; }
+  /* Yatay telefonda PDF çubuğu yanda kalır ve kaydırmadan sığar */
+  .pencere.onizleme { padding-top: 6px !important; gap: 6px !important; }
+  .pencere.onizleme > .kapat { top: 1px; }
+  .pdf-alan { padding: 10px 12px; }
+  .pdf-arac { padding: 6px 4px; gap: 2px; justify-content: space-evenly; }
+  .pdf-arac .pdf-ayrac, .pdf-yuzde { display: none; }
+  .pdf-btn { height: auto; flex: 0 1 40px; min-height: 28px; }
+}
+@media (max-width: 700px) {
+  .pdf-kapsayici { flex-direction: column; }
+  .pdf-alan { padding: 8px; }
+  .pdf-arac { width: 100%; flex-direction: row; justify-content: space-evenly; gap: 2px; border-left: 0; border-top: 1px solid rgba(255,255,255,.1); padding: 6px 8px; overflow: visible; }
+  .pdf-arac .pdf-ayrac, .pdf-yuzde { display: none; }
+  .pdf-sayfa-kutu { flex-direction: row; width: auto; gap: 6px; }
+  .pdf-sayfa-kutu input { height: 36px; font-size: 16px; }
+  .pdf-btn { width: auto; flex: 0 1 48px; min-width: 34px; height: 44px; }
+  .galeri-arac { flex-wrap: wrap; justify-content: flex-end; }
+  .blok h3:has(> .galeri-arac) { flex-wrap: wrap; }
+  /* Kanal başlığı: arama kutusu kalan yere sığar */
+  .etiket-girdi input { min-width: 0; text-overflow: ellipsis; }
+  .ust > .kanal-arac:has(.arac-ara) { width: 100%; }
+  .ust > .kanal-arac .kanal-arac { flex: 1; min-width: 0; }
+  .kanal-arac > div:has(> .arac-ara) { flex: 1; min-width: 0; }
+  .arac-ara, .arac-ara:focus-within, .arac-ara.dolu { width: auto; }
+  .dogum-alt { flex-wrap: wrap; }
+  .dogum-alt .btn { margin-top: 0; width: 100%; justify-content: center; }
+  .duyuru-bas { flex-wrap: wrap; }
+  .duyuru-bas .secici { width: 100% !important; margin-left: 0 !important; }
+  .pencere-alt { flex-wrap: wrap; justify-content: flex-end; }
+  .pencere-alt > .etk { flex: 1 1 100% !important; }
+  .rapor-alt { flex-wrap: wrap; }
+  .rapor-alt > .etk { order: 3; flex-basis: 100%; }
+  .rt-ust { flex-wrap: wrap; }
+  .rt-ust > div { margin: 0 !important; width: 100%; justify-content: space-between; }
+  .pencere .rapor-takvim { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .oy-pencere { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .oy-sekmeler { border-right: 0; border-bottom: 1px solid var(--cizgi); }
+  /* Haftalık takvim yana kayar, gün sütunları okunur kalır */
+  .hafta-izgara { grid-template-columns: repeat(7, minmax(112px, 1fr)) !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Kanal ayarları: bölümler üstte, içerik tam genişlikte */
+  .ka { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: min(680px, calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+  .ka-nav { flex-direction: row; overflow-x: auto; padding: 10px 52px 10px 10px; border-right: 0; border-bottom: 1px solid var(--cizgi); }
+  .ka-nav .ka-kanal, .ka-nav hr { display: none; }
+  .ka-nav button { white-space: nowrap; flex-shrink: 0; }
+  .ka-govde { padding: 18px 16px; }
+  .ka-alt { flex-wrap: wrap; justify-content: flex-end; }
+  .ka-izin { grid-template-columns: minmax(0, 1fr); }
+  .ka-roller { position: static; }
+  .ka-satir { gap: 12px; }
+}
+@media (max-width: 640px) {
+  /* Kapat düğmesi yana kayan ayar sekmelerinin üstüne binmesin */
+  .pencere:has(> .ayar-sol) > .kapat { top: 6px; right: 6px; background: var(--panel2); box-shadow: -10px 0 10px var(--panel2); z-index: 2; }
+}
+@media (max-width: 350px) {
+  .anket-avlar { display: none; }
+}
+@media (hover: none) {
+  .gg-arac:not(:has(button)) { display: none; }
+  .gg-arac { gap: 2px; padding: 2px 8px 2px 12px; }
+  .gg-arac button { min-width: 44px; height: 44px; font-size: 20px; }
+  .gg-arac .gg-sifirla { height: 32px; font-size: 13px; padding: 0 12px; }
+}
 @media (max-width: 760px) {
   .giris-ekran { padding: 0; place-items: stretch; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .giris-kart { grid-template-columns: 1fr; grid-template-rows: auto 1fr; width: 100%; min-height: 100dvh; border-radius: 0; box-shadow: none; overflow: visible; }

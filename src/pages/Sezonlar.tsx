@@ -3,6 +3,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_DURUM, K
 import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import GorselGoruntuleyici from '../GorselGoruntuleyici'
 import { resimYukle } from '../depo'
 import { UyeKarti } from './Ekip'
 
@@ -358,9 +359,9 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
       </div>
       {liste.length === 0 && <div className="bos">Bu sezonda fotoğraf yok.</div>}
       {buyuk && (
-        <Pencere kapat={() => { setBuyukId(null); setDuzenle(false) }} genislik={760}>
-          <div style={{ borderRadius: 12, overflow: 'hidden', background: buyuk.renk, aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
-            {buyuk.resim ? <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
+        <Pencere kapat={() => { setBuyukId(null); setDuzenle(false) }} genislik={760} sinif="galeri-pencere">
+          <div className="galeri-buyuk" style={{ background: buyuk.renk }}>
+            {buyuk.resim ? <GorselGoruntuleyici key={buyuk.id} fare={false}>{(stil) => <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111', ...stil }} />}</GorselGoruntuleyici> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
           </div>
           {!duzenle ? (
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
@@ -455,7 +456,7 @@ export default function Sezonlar() {
         </div>
         <div className="blok">
           <h3>Galeri
-            <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="galeri-arac">
               <Secici<string> kucuk sagaYasla genislik={150} deger={filtre} degis={setFiltre} secenekler={[{ id: 'hepsi', ad: 'Tüm sezonlar' }, ...veri.sezonlar.map((z) => ({ id: z.id, ad: z.ad }))]} />
               {(ben!.birim === 'sosyal' || ben!.rol !== 'uye') && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
             </span>
@@ -549,7 +550,7 @@ export function SezonSayfasi() {
         <div className="blok">
           <h3>
             Kadro
-            <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="galeri-arac">
               <Sekme secenek={[['agac', 'Ekip ağacı'], ['liste', 'Liste']]} deger={gorunum} degis={setGorunum} />
               {ana && !z.aktif && <button className="btn ince kucuk" onClick={() => setEkle({ acik: true })}><I n="user-plus" s={13} /> Kişi ekle</button>}
             </span>
