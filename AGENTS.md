@@ -61,6 +61,6 @@ Otomatik test paketi yok. Değişikliği tip kontrolü ve uygulamayı açıp bak
 - Bir güncelleme yayınlanacağı zaman **hepsi aynı anda güncellenir**:
   1. `package.json` ve `src-tauri/tauri.conf.json` içindeki sürüm numarası birlikte artırılır (`vX.Y.Z`), `surum-notlari/vX.Y.Z.md` dosyasına bu sürümde neyin değiştiği üyelerin anlayacağı dille yazılır (dosya yoksa derleme durur; herkese açık sayfada görünür) ve değişiklikler `main`'e birleştirilir (Web/PWA otomatik yayınlanır).
   2. Hemen ardından aynı commit için `vX.Y.Z` etiketi itilir (`git tag vX.Y.Z && git push origin vX.Y.Z`); `.github/workflows/derleme.yml` Mac/Windows/Linux paketlerini derler.
-  3. Derleme biter bitmez `ALFA-ETA/alfaeta-indir` üzerindeki taslak sürüm yayınlanır (`draft: false`, `make_latest: true`), böylece masaüstü uygulaması da otomatik güncellemeyi anında alır.
+  3. Üç derleme de başarılıysa sürüm `ALFA-ETA/alfaeta-indir` üzerinde kendiliğinden yayınlanır (`derleme.yml`, `yayinla` işi) ve masaüstü uygulaması otomatik güncellemeyi alır. Biri başarısızsa sürüm taslak kalır: nedeni düzeltilir, taslak elle yayınlanmaz.
   4. Supabase Edge Function veya veritabanı migration değişikliği varsa aynı yayınla birlikte canlıya alınır.
 - Sadece web/mobil güncellenip masaüstü eski sürümde bırakılmaz; "güncelleme yayınlandı" denildiğinde bilgisayar, telefon ve tabletin tamamı aynı sürümü çalıştırır.
