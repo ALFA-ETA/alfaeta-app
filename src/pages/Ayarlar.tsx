@@ -4,7 +4,7 @@ import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '.
 import { buCihazId, cihazBilgisiAl, cihazKaldir, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
 import { Anahtar, Av, BirimRozet, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { dosyaYukle, resimYukle } from '../depo'
-import { ONLINE, sb } from '../online'
+import { geciciIstemci, ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
@@ -409,9 +409,12 @@ function Hesap() {
   const s = useS()
   const { ben, t } = s
   const u = ben!
-  const mail = u.mail ?? ''
+  // Online: giriş maili asıl hesaptan okunur (üye kaydındaki mail eski kalmış olabilir)
+  const [girisMail, setGirisMail] = useState('')
+  useEffect(() => { if (ONLINE && sb) void sb.auth.getSession().then(({ data }) => setGirisMail(data.session?.user.email ?? '')) }, [u.mail])
+  const mail = girisMail || (u.mail ?? '')
   const [mailGor, setMailGor] = useState(false)
-  const [pencere, setPencere] = useState<'ad' | 'sifre' | 'dondur' | 'sil' | null>(null)
+  const [pencere, setPencere] = useState<'ad' | 'mail' | 'sifre' | 'dondur' | 'sil' | null>(null)
   const buId = `${u.id}:${buCihazId()}`
   const ilkCihaz = tarayiciCihaz()
   const [cihazlar, setCihazlar] = useState([
@@ -462,7 +465,7 @@ function Hesap() {
         <div className="hk-ust"><Av u={u} s={72} durum kenar="var(--panel2)" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 750 }}>{u.ad}</div><div className="etk">{rolAdi(u)}</div></div></div>
         <div className="hk-govde">
           <HesapSatir ad="Ad Soyad" deger={u.ad}><button className="btn ince kucuk" onClick={() => setPencere('ad')}>Düzenle</button></HesapSatir>
-          <HesapSatir ad="Okul maili" deger={<>{mailGor ? mail : maske} <button className="giris-link" onClick={() => setMailGor(!mailGor)}>{mailGor ? 'Gizle' : 'Göster'}</button></>}><span className="etk" style={{ fontSize: 12 }}><I n="lock" s={12} /> Değiştirilemez</span></HesapSatir>
+          <HesapSatir ad="E-posta" deger={<>{mailGor ? mail : maske} <button className="giris-link" onClick={() => setMailGor(!mailGor)}>{mailGor ? 'Gizle' : 'Göster'}</button></>}><button className="btn ince kucuk" onClick={() => setPencere('mail')}>Değiştir</button></HesapSatir>
           <HesapSatir ad="Şifre" deger="••••••••••"><button className="btn ince kucuk" onClick={() => setPencere('sifre')}>Şifreyi değiştir</button></HesapSatir>
         </div>
       </div>
@@ -539,6 +542,7 @@ function Hesap() {
       </div>}
 
       {pencere === 'ad' && <AdPenceresi kapat={() => setPencere(null)} />}
+      {pencere === 'mail' && <MailPenceresi mail={mail} degisti={setGirisMail} kapat={() => setPencere(null)} />}
       {pencere === 'sifre' && <SifrePenceresi mail={mail} kapat={() => setPencere(null)} />}
       {pencere === 'dondur' && <DondurPenceresi kapat={() => setPencere(null)} />}
       {pencere === 'sil' && <SilPenceresi mail={mail} kapat={() => setPencere(null)} />}
@@ -596,6 +600,88 @@ function SifrePenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
       <SifreKurallari sifre={yeni} />
       {hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 8 }}>{hata}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Şifreyi değiştir</button></div>
+    </Pencere>
+  )
+}
+
+/** Yeni maile kod gider; şifre ve kod doğruysa `mail-degistir` işlevi giriş mailini değiştirir. Eski kutuya erişim gerekmez. */
+function MailPenceresi({ mail, degisti, kapat }: { mail: string; degisti: (m: string) => void; kapat: () => void }) {
+  const s = useS()
+  const [adim, setAdim] = useState<'mail' | 'kod'>('mail')
+  const [yeni, setYeni] = useState('')
+  const [sifre, setSifre] = useState('')
+  const [kod, setKod] = useState('')
+  const [hata, setHata] = useState('')
+  const [bekle, setBekle] = useState(false)
+  const istemci = useRef<ReturnType<typeof geciciIstemci> | null>(null)
+  const jeton = useRef('')   // kod bir kez kullanılır; işlev hata verirse aynı jetonla yeniden denenir
+  const m = yeni.trim().toLowerCase()
+  const authHatasi = (t: string) => /expired|invalid/i.test(t) ? 'Kod yanlış ya da süresi dolmuş. Yeni kod iste.' : /rate|seconds/i.test(t) ? 'Çok sık denedin. Biraz bekleyip tekrar dene.' : 'Bir sorun oldu, tekrar dene.'
+
+  const kodGonder = async () => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return setHata('Geçerli bir e-posta adresi gir.')
+    if (m === mail.toLowerCase()) return setHata('Bu zaten hesabının maili.')
+    if (s.veri.uyeler.some((x) => x.id !== s.ben!.id && x.mail?.toLowerCase() === m)) return setHata('Bu mail başka bir üyeye ait.')
+    if (!sifre) return setHata('Şifreni gir.')
+    if (!(await sifreDogru(mail, sifre))) return setHata('Şifren yanlış.')
+    if (ONLINE) {
+      istemci.current ??= geciciIstemci()
+      const { error } = await istemci.current.auth.signInWithOtp({ email: m, options: { shouldCreateUser: true } })
+      if (error) return setHata(authHatasi(error.message))
+    }
+    jeton.current = ''; setKod(''); setAdim('kod')
+  }
+
+  const onayla = async () => {
+    if (!/^\d{6,8}$/.test(kod.trim())) return setHata('Maile gelen kodu gir.')
+    if (ONLINE && sb) {
+      if (!jeton.current) {
+        const { data, error } = await istemci.current!.auth.verifyOtp({ email: m, token: kod.trim(), type: 'email' })
+        if (error || !data.session) return setHata(authHatasi(error?.message ?? ''))
+        jeton.current = data.session.access_token
+      }
+      const { error } = await sb.functions.invoke('mail-degistir', { body: { yeniJeton: jeton.current, sifre } })
+      if (error) {
+        const cevap = (error as { context?: unknown }).context
+        const govde = cevap instanceof Response ? await cevap.json().catch(() => null) as { hata?: string } | null : null
+        return setHata(govde?.hata ?? 'Mail değiştirilemedi, tekrar dene.')
+      }
+      await sb.auth.refreshSession()   // oturumdaki mail de yenilensin
+      await s.yenile()
+    } else {
+      sifreKaydet(m, sifre)
+      s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === s.ben!.id ? { ...x, mail: m } : x)) }))
+      s.kaydet('hesap', 'e-postasını değiştirdi')
+    }
+    try { localStorage.setItem('alfaeta-son-mail', m) } catch { /* */ }
+    degisti(m); s.tost('E-postan değişti'); kapat()
+  }
+
+  const calistir = (is: () => Promise<void>) => {
+    if (bekle) return
+    setHata(''); setBekle(true)
+    void is().catch(() => setHata('Bağlantı kurulamadı, tekrar dene.')).finally(() => setBekle(false))
+  }
+  const hataSatiri = hata && <div style={{ color: '#D93838', fontSize: 12.5, marginTop: 8 }}>{hata}</div>
+  return (
+    <Pencere kapat={kapat} genislik={440}>
+      <h2>E-postanı değiştir</h2>
+      {adim === 'mail' ? (
+        <>
+          <div className="etk" style={{ marginBottom: 14 }}>Yeni adresine bir kod göndereceğiz. Eski mailine ulaşman gerekmez. Bundan sonra girişte ve şifre sıfırlarken yeni adresini kullanırsın.</div>
+          <div className="form-satir"><label>Yeni e-posta</label><input className="alan" type="email" autoComplete="email" placeholder="ornek@gmail.com" autoFocus value={yeni} onChange={(e) => setYeni(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && calistir(kodGonder)} /></div>
+          <div className="form-satir" style={{ marginBottom: 6 }}><label>Şifre</label><SifreAlan deger={sifre} degis={setSifre} yer="Şifren" enter={() => calistir(kodGonder)} /></div>
+          {hataSatiri}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={bekle} onClick={() => calistir(kodGonder)}>Kod gönder</button></div>
+        </>
+      ) : (
+        <>
+          <div className="etk" style={{ marginBottom: 14 }}><b>{m}</b> <span>adresine gelen kodu yaz. Gelmediyse istenmeyen klasörüne bak.</span>{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</div>
+          <input className="alan" aria-label="Kod" placeholder="000000" inputMode="numeric" autoComplete="one-time-code" maxLength={8} autoFocus value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && calistir(onayla)} style={{ letterSpacing: '.3em', fontSize: 18 }} />
+          {hataSatiri}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}><button className="giris-link" disabled={bekle} onClick={() => calistir(kodGonder)}>Yeni kod iste</button><span style={{ flex: 1 }} /><button className="btn ince" onClick={() => { setHata(''); setAdim('mail') }}>Geri</button><button className="btn" disabled={bekle} onClick={() => calistir(onayla)}>E-postayı değiştir</button></div>
+        </>
+      )}
     </Pencere>
   )
 }
