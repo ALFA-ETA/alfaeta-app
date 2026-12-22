@@ -4,7 +4,7 @@ import * as L from 'lucide-react'
 import { birim, ETKINLIK_RENK, sezonYili, TOPLANTI_RENK, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
 
-const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck,
+const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck, repeat: L.Repeat,
   flag: L.Flag, zap: L.Zap, cog: L.Cog, layers: L.Layers, camera: L.Camera, 'scroll-text': L.ScrollText, megaphone: L.Megaphone,
   'message-square': L.MessageSquare, sun: L.Sun, 'list-checks': L.ListChecks, 'file-text': L.FileText, flask: L.FlaskConical,
   calendar: L.Calendar, 'party-popper': L.PartyPopper, users: L.Users, user: L.User, images: L.Images, search: L.Search, settings: L.Settings, 'chevron-down': L.ChevronDown,
