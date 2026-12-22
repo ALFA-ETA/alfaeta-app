@@ -52,6 +52,8 @@ export interface Uye {
   gecmis?: { sezon: string; birim: string; rol: string }[]
   /** Aydınlatma metnini okuduğu sürüm ve zaman (src/gizlilik.tsx) */
   aydinlatma?: { surum: number; zaman: string }
+  /** ZETA'ya yazdıklarının yurt dışındaki yapay zekâ hizmetlerine gitmesine açık rızası; geri alınca silinir */
+  zetaIzin?: { surum: number; zaman: string }
   /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
   sezonRozetler?: Record<string, string[]>
   /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
