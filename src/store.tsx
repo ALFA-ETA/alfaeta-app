@@ -14,7 +14,8 @@ import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
 
 export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
-export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string }
+/** kayit: sayfada açılacak kayıt (ör. Kaptan Paneli > Görevler'de bir görev) */
+export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string; kayit?: string }
 
 export interface Ayarlar {
   tema: 'acik' | 'koyu' | 'sistem'; ton: string; yazi: 'kucuk' | 'normal' | 'buyuk'; yan: 'sol' | 'sag'; renkliYan: boolean; dil: Dil; canlilik?: number; yanGizli?: boolean; pitMod?: 'atolye' | 'pist' | 'yonetim'
@@ -140,6 +141,8 @@ function eksikTamamla(v: DemoVeri): DemoVeri {
   if (t.yoklama === undefined) t.yoklama = {}
   // 03.12.2026: malzeme listesi sonradan geldi; örnek verili demoya örnek malzemeler eklenir
   if (t.malzemeler === undefined) t.malzemeler = v.uyeler.some((u) => u.id === 'yusuf') ? malzemeOrnek() : []
+  // 22.12.2026: çalışma yanıtları. Online'da tanımsız bırakılır: tablo yoksa düğmeler görünmez
+  if (!ONLINE && t.yanitlar === undefined) t.yanitlar = []
   return t as unknown as DemoVeri
 }
 
@@ -165,6 +168,7 @@ export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
     dosyalar: v.dosyalar.filter((f) => kal(f.yukleyen)),
     yoklama,
     ...(yoklamaDetay ? { yoklamaDetay } : {}),
+    ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => kal(y.uye)) } : {}),
     duyurular: v.duyurular.map((x) => ({ ...x, gordum: x.gordum.filter(kal) })),
     kurallarOkuyan: v.kurallarOkuyan.filter(kal),
     ...(v.roller ? { roller: v.roller.map((r) => (r.uyeler ? { ...r, uyeler: r.uyeler.filter(kal) } : r)) } : {}),

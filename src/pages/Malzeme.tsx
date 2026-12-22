@@ -7,18 +7,18 @@ import MalzemeIceAktar from './MalzemeIceAktar'
 import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, I, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+import { Av, I, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
+import Siparisler, { MalzemeIste, miktarYaz, OLCU, siparisAsama, SiparisEylem, type Talep } from './MalzemeSiparis'
 import { zetaSor } from '../zeta'
 
 const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
-const OLCU: MalzemeBirim[] = ['adet', 'm', 'm²', 'kg', 'L', 'paket', 'makara', 'rulo']
 const DURUM: Record<'bitti' | 'az' | 'yeterli' | 'siparis' | 'talep', [string, string]> = {
   bitti: ['Bitti', '#D93838'], az: ['Az kaldı', '#E5A11B'], yeterli: ['Yeterli', '#2E9E5B'], siparis: ['Sipariş verildi', '#3E7BE0'], talep: ['Alınmalı', '#E0782E'],
 }
 /** Uygulamanın web adresi (QR etiketleri telefonda burayı açar) */
 const WEB_ADRES = 'https://alfaeta-app.gtualfaeta.workers.dev'
 const simdi = () => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
-const say = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
+const say = miktarYaz
 const alinacak = (m: Malzeme) => !m.arsiv && (malzemeDurum(m) !== 'yeterli' || !!m.talep)
 /** Satırda gösterilen durum: sipariş ve talep, eşik durumunun önüne geçer */
 const gorunenDurum = (m: Malzeme): keyof typeof DURUM => (m.siparis ? 'siparis' : malzemeDurum(m) !== 'yeterli' ? malzemeDurum(m) : m.talep ? 'talep' : 'yeterli')
@@ -29,6 +29,10 @@ export default function MalzemeSayfasi() {
   const tr = useTarih()
   const [b, setB] = useState<BirimId>(BIRIMLER_M.includes(ben!.birim) ? ben!.birim : 'elektronik')
   const [gorunum, setGorunum] = useState<'hepsi' | 'eksik' | 'alinacak' | 'siparis'>('hepsi')
+  const [sekme, setSekme] = useState<'stok' | 'siparis'>(s.konum.sayfa === 'malzeme' && s.konum.sekme === 'siparis' ? 'siparis' : 'stok')
+  const [sipBirim, setSipBirim] = useState<BirimId | 'hepsi'>('hepsi')
+  const [iste, setIste] = useState<Malzeme | true | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [kat, setKat] = useState('hepsi')
   const [ara, setAra] = useState('')
   const [sec, setSec] = useState<string | null>(null)
@@ -110,6 +114,19 @@ export default function MalzemeSayfasi() {
     const geldi = fark > 0 && n > m.min
     guncelle(m.id, { miktar: n, ...(geldi ? { siparis: undefined, talep: undefined } : {}) }, fark > 0 ? 'ekledi' : 'kullandı', fark)
   }
+  const talepGonder = (t: Talep, m?: Malzeme) => {
+    const kisi = ben!.id, tarih = bugunStr()
+    const talep: Malzeme['talep'] = { kisi, tarih, adet: t.adet, fiyat: t.fiyat, link: t.link, not: t.not, gerek: t.gerek, ...(ben!.rol === 'kaptan' ? { onay: { kisi, tarih } } : {}) }
+    const metin = `satın alma talebi açtı (${say(t.adet!)} ${m?.olcu ?? t.olcu})${t.not ? `: ${t.not}` : ''}`
+    if (m) guncelle(m.id, { talep }, metin)
+    else {
+      const yeniM: Malzeme = { id: yeniId('ml'), birim: ben!.birim, ad: t.ad, kategori: 'Sarf', miktar: 0, olcu: t.olcu, min: 0, talep, gecmis: [{ zaman: simdi(), kisi, metin }] }
+      s.guncelle((v) => ({ ...v, malzemeler: [...(v.malzemeler ?? []), yeniM] }))
+    }
+    s.kaydet('malzeme', 'Satın alma talebi açtı', `${m?.ad ?? t.ad} (${say(t.adet!)} ${m?.olcu ?? t.olcu})`)
+    s.tost(ben!.rol === 'kaptan' ? 'İstek siparişlere eklendi' : 'İstek birim kaptanının onayına gönderildi')
+    setIste(null)
+  }
   const excel = async () => {
     const { xlsxOlustur, dosyaIndir } = await import('../xlsx')
     const bas = ['Malzeme', 'Kod', 'Takma ad', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Yer', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
@@ -153,24 +170,33 @@ export default function MalzemeSayfasi() {
 
   return (
     <>
-      <Ust baslik={t('Malzeme Listesi')} alt={`${birim(b).ad} · ${birimin.length} kalem · ${say_(alinacak) ? `${say_(alinacak)} alınacak` : 'eksik yok'}`}>
-        <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {duzenler(b) && birimin.length > 0 && (
-            <button className={`btn ince${secimModu ? ' ml-sec-aktif' : ''}`} onClick={() => secimModu ? secimiKapat() : setSecimModu(true)} title="Toplu silmek veya QR etiket çıkarmak için seç">
-              <I n={secimModu ? 'x' : 'list-checks'} s={15} /> {secimModu ? 'Seçimi kapat' : 'Seç'}
-            </button>
-          )}
-          {liste.length > 0 && <button className="btn ince" onClick={() => void qrYazdir()} title="Dolap/kutu için yazdırılabilir QR etiketleri"><I n="tag" s={15} /> QR Etiket</button>}
-          {duzenler(b) && <button className="btn ince" onClick={() => setIce(true)} title="Excel ya da CSV dosyasından listeye aktar"><I n="upload" s={15} /> İçe aktar</button>}
-          <button className="btn ince" onClick={excel} title="Tüm birimler ve alınacaklar listesi"><I n="download" s={15} /> Excel'e aktar</button>
-          {duzenler(b) && <button className="btn" onClick={() => setYeni(true)}><I n="plus" s={15} /> Malzeme ekle</button>}
+      <Ust baslik={t('Malzeme Listesi')} alt={sekme === 'siparis' ? (sipBirim === 'hepsi' ? 'Tüm birimler' : birim(sipBirim).ad) : `${birimin.length} kalem · ${say_(alinacak) ? `${say_(alinacak)} alınacak` : 'eksik yok'}`}>
+        <div className="sag" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button type="button" className="btn ince" aria-label="Diğer işlemler" title="Diğer işlemler" aria-haspopup="menu" onClick={(e) => { const k = e.currentTarget.getBoundingClientRect(); setMenu({ x: k.right - 250, y: k.bottom + 6 }) }}><I n="more" s={17} /></button>
+          {sekme === 'stok' && duzenler(b) && <button className="btn ince" onClick={() => setYeni(true)}>Malzeme ekle</button>}
+          {BIRIMLER_M.includes(ben!.birim) && <button className="btn" onClick={() => setIste(true)}><I n="plus" s={15} /> Malzeme iste</button>}
         </div>
       </Ust>
+      {menu && (
+        <SagMenu x={menu.x} y={menu.y} genislik={250} kapat={() => setMenu(null)}>
+          <MenuOge ikon="download" ad="Excel'e aktar" onClick={() => { setMenu(null); void excel() }} />
+          {sekme === 'stok' && duzenler(b) && <MenuOge ikon="upload" ad="Excel'den içe aktar" onClick={() => { setMenu(null); setIce(true) }} />}
+          {sekme === 'stok' && liste.length > 0 && <MenuOge ikon="tag" ad="QR etiketi yazdır" alt={seciliIdler.length ? 'Seçilen malzemeler' : 'Listedeki malzemeler'} onClick={() => { setMenu(null); qrYazdir() }} />}
+          {sekme === 'stok' && duzenler(b) && birimin.length > 0 && <MenuOge ikon="list-checks" ad={secimModu ? 'Seçimi kapat' : 'Birden çok seç'} alt="Toplu silmek ya da QR etiketi için" onClick={() => { setMenu(null); if (secimModu) secimiKapat(); else setSecimModu(true) }} />}
+        </SagMenu>
+      )}
       <div className="icerik">
-        <div className="ml-birimler" style={{ marginBottom: 12 }}>{BIRIMLER_M.map((bi) => { const n = tum.filter((m) => m.birim === bi && alinacak(m)).length; return <button key={bi} className={b === bi ? 'secili' : ''} style={{ ['--c' as string]: birim(bi).renk }} onClick={() => { setB(bi); setKat('hepsi'); secimiKapat() }}><i />{birim(bi).kisa}{n ? <em>{n}</em> : null}</button> })}</div>
+        <div className="ml-sekmeler">
+          <Sekme secenek={[['stok', 'Stok'], ['siparis', `Siparişler ${tum.filter((m) => { const x = siparisAsama(m); return x && x !== 'geldi' }).length}`]]} deger={sekme} degis={(x) => { setSekme(x); secimiKapat() }} />
+          <div className="ml-birimler">
+            {sekme === 'siparis' && <button className={sipBirim === 'hepsi' ? 'secili' : ''} onClick={() => setSipBirim('hepsi')}>Tüm birimler</button>}
+            {BIRIMLER_M.map((bi) => { const n = sekme === 'stok' ? tum.filter((m) => m.birim === bi && alinacak(m)).length : 0; return <button key={bi} className={(sekme === 'stok' ? b : sipBirim) === bi ? 'secili' : ''} style={{ ['--c' as string]: birim(bi).renk }} onClick={() => { if (sekme === 'siparis') { setSipBirim(bi); return } setB(bi); setKat('hepsi'); secimiKapat() }}><i />{birim(bi).kisa}{n ? <em>{n}</em> : null}</button> })}
+          </div>
+        </div>
+        {sekme === 'siparis' ? <Siparisler tum={tum} b={sipBirim} guncelle={guncelle} sec={setSec} /> : <>
         <div className="ml-ozet">
           {([['Kalem', birimin.length, 'package', 'var(--soluk)', 'hepsi'], ['Az kaldı', say_((m) => malzemeDurum(m) === 'az'), 'alert', '#E5A11B', 'eksik'], ['Bitti', say_((m) => malzemeDurum(m) === 'bitti'), 'x', '#D93838', 'eksik'], ['Alınacak', say_(alinacak), 'shopping-cart', '#E0782E', 'alinacak'], ['Sipariş verildi', say_((m) => !!m.siparis), 'truck', '#3E7BE0', 'siparis']] as const).map(([ad, n, ik, c, g]) => (
-            <button key={ad} className={`ml-kutu ${gorunum === g && g !== 'hepsi' ? 'secili' : ''}`} style={{ ['--c' as string]: c }} onClick={() => setGorunum(g)}><I n={ik} s={16} /><b>{n}</b><span>{ad}</span></button>
+            <button key={ad} className={`ml-kutu ${gorunum === g && g !== 'hepsi' ? 'secili' : ''}`} style={{ ['--c' as string]: c }} onClick={() => setGorunum(gorunum === g ? 'hepsi' : g)}><I n={ik} s={16} /><b>{n}</b><span>{ad}</span></button>
           ))}
         </div>
         <form className="ml-bot" onSubmit={(e) => { e.preventDefault(); void zetaMalzemeSor() }}>
@@ -182,7 +208,6 @@ export default function MalzemeSayfasi() {
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
-          <Sekme secenek={[['hepsi', 'Tümü'], ['eksik', 'Eşiğin altında'], ['alinacak', 'Alınacaklar'], ['siparis', 'Siparişte']]} deger={gorunum} degis={setGorunum} />
           <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? 'Miktarı − / + ile ya da sayıya tıklayıp güncelle' : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
         </div>
         {secimModu && duzenler(b) && (
@@ -224,15 +249,16 @@ export default function MalzemeSayfasi() {
                     </td>
                   )}
                   <td className="ml-ad-h"><b>{m.ad}</b>{m.kod && <span className="ml-kod">{m.kod}</span>}<div className="etk">{[m.takmaAd && `"${m.takmaAd}"`, m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
-                  <td className="etk">{m.kategori}</td>
-                  <td onClick={(e) => { if (!secimModu) e.stopPropagation() }}><Miktar m={m} duzen={!secimModu && duzenler(m.birim)} degis={(n) => miktarDegis(m, n)} /></td>
-                  <td className="etk">{say(m.min)} {m.olcu}</td>
-                  <td><Rozet c={DURUM[d][1]}>{DURUM[d][0]}</Rozet></td>
-                  <td>{son && <span className="ml-son"><Av u={s.uye(son.kisi)} s={20} /><span className="etk">{tr.kisa(son.zaman.slice(0, 10))}</span></span>}</td>
+                  <td className="etk ml-gizle">{m.kategori}</td>
+                  <td className="ml-sayi" onClick={(e) => { if (!secimModu) e.stopPropagation() }}><Miktar m={m} duzen={!secimModu && duzenler(m.birim)} degis={(n) => miktarDegis(m, n)} /></td>
+                  <td className="etk ml-gizle">{say(m.min)} {m.olcu}</td>
+                  <td className="ml-durum"><Rozet c={DURUM[d][1]}>{DURUM[d][0]}</Rozet></td>
+                  <td className="ml-gizle">{son && <span className="ml-son"><Av u={s.uye(son.kisi)} s={20} /><span className="etk">{tr.kisa(son.zaman.slice(0, 10))}</span></span>}</td>
                 </tr>) })}</tbody>
             </table>
           )}
         </div>
+        </>}
       </div>
       {topluSilOnay && (
         <Pencere kapat={() => setTopluSilOnay(false)} genislik={440}>
@@ -250,7 +276,8 @@ export default function MalzemeSayfasi() {
           </div>
         </Pencere>
       )}
-      {secili && <Detay m={secili} duzen={duzenler(secili.birim)} kaptan={kaptanMi(secili.birim)} kapat={() => setSec(null)} guncelle={guncelle} miktarDegis={(n) => miktarDegis(secili, n)} />}
+      {secili && <Detay m={secili} duzen={duzenler(secili.birim)} kaptan={kaptanMi(secili.birim)} kapat={() => setSec(null)} guncelle={guncelle} miktarDegis={(n) => miktarDegis(secili, n)} iste={() => { setSec(null); setIste(secili) }} />}
+      {iste && <MalzemeIste b={ben!.birim} ilk={iste === true ? undefined : iste} liste={tum} kapat={() => setIste(null)} gonder={talepGonder} />}
       {ice && <MalzemeIceAktar b={b} kapat={() => setIce(false)} />}
       {yeni && <Form b={b} kategoriler={kategoriler} kapat={() => setYeni(false)} kaydet={(m) => {
         const yeniM: Malzeme = { ...m, id: yeniId('ml'), gecmis: [{ zaman: simdi(), kisi: ben!.id, metin: 'listeye ekledi', degisim: m.miktar }] }
@@ -277,14 +304,10 @@ function Miktar({ m, duzen, degis }: { m: Malzeme; duzen: boolean; degis: (n: nu
   )
 }
 
-function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme; duzen: boolean; kaptan: boolean; kapat: () => void; guncelle: (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => void; miktarDegis: (n: number) => void }) {
+function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis, iste }: { m: Malzeme; duzen: boolean; kaptan: boolean; kapat: () => void; guncelle: (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => void; miktarDegis: (n: number) => void; iste: () => void }) {
   const s = useS()
   const tr = useTarih()
   const [duzenle, setDuzenle] = useState(false)
-  const [talepNot, setTalepNot] = useState('')
-  const [talepAdet, setTalepAdet] = useState('')
-  const [talepFiyat, setTalepFiyat] = useState('')
-  const [talepLink, setTalepLink] = useState('')
   const d = gorunenDurum(m)
   const kim = (id: string) => s.uye(id)?.ad.split(' ')[0] ?? 'Biri'
   if (duzenle) return <Form b={m.birim} ilk={m} kategoriler={[...new Set([...(MALZEME_KATEGORI[m.birim] ?? []), m.kategori])]} kapat={() => setDuzenle(false)} kaydet={(y) => { guncelle(m.id, y, 'bilgilerini düzenledi'); s.tost('Kaydedildi'); setDuzenle(false) }} />
@@ -303,12 +326,12 @@ function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme;
         {m.tedarikci && <div><I n="truck" s={14} /><span>{m.tedarikci}</span></div>}
         {m.not && <div><I n="file-text" s={14} /><span>{m.not}</span></div>}
         {m.talep && (
-          <div style={{ color: '#E0782E' }}>
+          <div>
             <I n="shopping-cart" s={14} />
             <span>
               {kim(m.talep.kisi)} {tr.kisa(m.talep.tarih)} tarihinde talep açtı
               {m.talep.adet ? ` · ${say(m.talep.adet)} ${m.olcu}` : ''}
-              {m.talep.fiyat ? ` · ~${m.talep.fiyat}` : ''}
+              {m.talep.fiyat ? ` · ~${m.talep.fiyat}` : ''}{m.talep.gerek ? ` · ${tr.kisa(m.talep.gerek)} için` : ''}
               {m.talep.not ? `: ${m.talep.not}` : '.'}
               {m.talep.link && /^https?:\/\//i.test(m.talep.link) && (
                 <> · <a href={m.talep.link} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Ürün linki</a></>
@@ -316,36 +339,13 @@ function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis }: { m: Malzeme;
             </span>
           </div>
         )}
-        {m.siparis && <div style={{ color: '#3E7BE0' }}><I n="truck" s={14} /><span>{kim(m.siparis.kisi)} {tr.kisa(m.siparis.tarih)} tarihinde sipariş verdi. Geldiğinde tek tıkla stoğa ekleyebilirsin.</span></div>}
+        {m.siparis && <div><I n="truck" s={14} /><span>{kim(m.siparis.kisi)} {tr.kisa(m.siparis.tarih)} tarihinde sipariş verdi. Gelince "Geldi"ye basıp miktarı yaz, stoğa eklenir.</span></div>}
       </div>
       {duzen && (
         <div className="ml-eylem">
-          {!m.talep && !m.siparis && (
-            <div className="ml-talep" style={{ flexWrap: 'wrap', gap: 6, width: '100%' }}>
-              <input className="alan" style={{ width: 92 }} type="number" min="1" step="any" placeholder={`Adet (${m.olcu})`} value={talepAdet} onChange={(e) => setTalepAdet(e.target.value)} />
-              <input className="alan" style={{ width: 110 }} placeholder="Tahmini fiyat" value={talepFiyat} onChange={(e) => setTalepFiyat(e.target.value)} />
-              <input className="alan" style={{ flex: 1, minWidth: 160 }} placeholder="Ürün linki (isteğe bağlı)" value={talepLink} onChange={(e) => setTalepLink(e.target.value)} />
-              <input className="alan" style={{ flex: 1, minWidth: 160 }} placeholder="Neden lazım? (isteğe bağlı)" value={talepNot} onChange={(e) => setTalepNot(e.target.value)} />
-              <button className="btn ince" onClick={() => {
-                const adetNum = Number(talepAdet.replace(',', '.'))
-                const adet = Number.isFinite(adetNum) && adetNum > 0 ? adetNum : undefined
-                guncelle(m.id, { talep: { kisi: s.ben!.id, tarih: bugunStr(), not: talepNot.trim() || undefined, adet, fiyat: talepFiyat.trim() || undefined, link: talepLink.trim() || undefined } }, `satın alma talebi açtı${adet ? ` (${say(adet)} ${m.olcu})` : ''}${talepNot.trim() ? `: ${talepNot.trim()}` : ''}`)
-                s.kaydet('malzeme', 'Satın alma talebi açtı', `${m.ad}${adet ? ` (${say(adet)} ${m.olcu})` : ''}`)
-                setTalepNot(''); setTalepAdet(''); setTalepFiyat(''); setTalepLink('')
-              }}><I n="shopping-cart" s={14} /> Talep aç</button>
-            </div>
-          )}
+          {!m.talep && !m.siparis && <button className="btn ince" onClick={iste}><I n="shopping-cart" s={14} /> Malzeme iste</button>}
           {m.talep && !m.siparis && <button className="btn ince" onClick={() => guncelle(m.id, { talep: undefined }, 'satın alma talebini iptal etti')}>Talebi kaldır</button>}
-          {kaptan && alinacak(m) && !m.siparis && <button className="btn" onClick={() => { guncelle(m.id, { siparis: { kisi: s.ben!.id, tarih: bugunStr() } }, 'sipariş verildi olarak işaretledi'); s.kaydet('malzeme', 'Malzeme siparişini işaretledi', m.ad); s.tost('Sipariş verildi olarak işaretlendi') }}><I n="truck" s={14} /> Sipariş verildi</button>}
-          {m.siparis && (
-            <button className="btn" onClick={() => {
-              const eklenecek = m.talep?.adet ?? Math.max(1, Math.ceil(m.min - m.miktar + 1))
-              // Eşiği aşmasa da sipariş kapanır; hâlâ azsa "Az kaldı" olarak yeniden alınacaklara düşer
-              guncelle(m.id, { miktar: +(m.miktar + eklenecek).toFixed(3), siparis: undefined, talep: undefined }, 'siparişi teslim aldı', eklenecek)
-              s.kaydet('malzeme', 'Sipariş teslim alındı', `${m.ad} (+${say(eklenecek)} ${m.olcu})`)
-              s.tost(`Stoğa +${say(eklenecek)} ${m.olcu} eklendi`)
-            }}><I n="check" s={14} /> Geldi (+{say(m.talep?.adet ?? Math.max(1, Math.ceil(m.min - m.miktar + 1)))} {m.olcu})</button>
-          )}
+          <SiparisEylem m={m} guncelle={guncelle} />
           {kaptan && m.siparis && <button className="btn ince" onClick={() => guncelle(m.id, { siparis: undefined }, 'sipariş işaretini kaldırdı')}>Siparişi iptal et</button>}
           <span style={{ flex: 1 }} />
           <button className="btn ince" onClick={() => setDuzenle(true)}><I n="pencil" s={14} /> Düzenle</button>

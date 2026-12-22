@@ -167,7 +167,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const aktif = sezon === s.aktifSezonId
   const mezun = mezunMu(ben)
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
-  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).length
+  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g) && g.asama !== 'kontrol').length
 
   const haftaOnce = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)
   const raporYok = !veri.raporlar.some((r) => r.uye === ben!.id && r.tarih >= haftaOnce)
