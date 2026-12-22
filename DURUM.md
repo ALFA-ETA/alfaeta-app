@@ -20,6 +20,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 - 22.12.2026 (TTR takibi, fikir 18-19; migration gerekmez, sürüm numarası değişmedi):
   - "Bu hızla yetişmez": `ttrHiz` (`src/data/ttr.ts`) son 4 haftanın puan ağırlıklı ilerlemesini teslim gününe uzatır. İlk yüklemeden 14 gün geçmeden hüküm vermez. Uyarı TTR sayfasında herkese, Bugün bildirimlerinde kaptanlara haftada bir çıkar. Durum geçişleri artık `Bolum.gecmis` alanında tutulur.
   - Kanıtlar: bölümün sorumlusu ve kaptanlar test/arıza kaydı ve arşiv dosyası bağlar (`Bolum.testler`, `Bolum.dosyalar`); test kaydından bölüme geri dönülür. Bölümün puanına düşen yaklaşık sayfa da görünür (200 sayfa puana göre bölünür).
+- 22.12.2026 (Malzeme Excel içe aktarma ve çoklu seçim, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - İçe aktarmada ayrı açılır kutu ızgarası kaldırıldı: Excel'in ilk satırları tablo olarak görünür, her sütunun üstünden "bu sütunda ne var" seçilir. Başlık satırı satır numarasına tıklanarak değiştirilir. Altta aktarılınca nasıl görüneceği.
+  - Sütun tahmini düzeldi: "Stok Miktarı", "Raf No" gibi başlıklar içinde geçen kelimeyle de tanınır; "Sıra No", "Birim Fiyat", "Tutar" hiçbir alana düşmez (önce sıra no kod ya da miktar sanılıyordu); başlığı boş sütunlar da seçilebilir.
+  - Malzeme listesinde görünür "Seç" düğmesi, Shift ile aralık seçimi; seçilenlere toplu sil, kategori değiştir, QR etiketi. Toplu silme kaydı silmez, arşive alır ve geçmişe yazar (önceden listeden düşürüyordu).
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
