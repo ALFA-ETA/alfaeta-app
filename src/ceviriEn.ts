@@ -354,6 +354,8 @@ export const EN_EK: Record<string, string> = {
   "Mesajların, raporların, taahhütnamen ve yoklama kayıtların silinir.": "Your messages, reports, commitment form and attendance records are deleted.",
   "Sezon arşivinde adın yerine “Eski üye” yazar.": "The season archive shows “Former member” instead of your name.",
   "Galeriye eklediğin fotoğraflar, takımın görev ve test kayıtları ile başkalarının mesajlarında geçen adın kalır. Bunlar için kaptanına yaz.": "Photos you added to the gallery, the team's task and test records and your name in other people's messages remain. Write to your captain about these.",
+  "Kısayollar": "Shortcuts",
+  "Web & Bağlantılar": "Web & links",
   "Okul maili": "School email",
   "Gizle": "Hide",
   "Göster": "Show",
