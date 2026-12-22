@@ -59,7 +59,7 @@ Otomatik test paketi yok. Değişikliği tip kontrolü ve uygulamayı açıp bak
 ## Eşzamanlı Yayın Kuralı (Bilgisayar + Telefon + Tablet — KESİN KURAL)
 - **Tüm platformlar her zaman aynı sürümde olur:** Bilgisayar (Mac, Windows, Linux — Tauri) ile telefon ve tablet (iOS, iPadOS, Android — Cloudflare Workers Web/PWA) arasında sürüm farkı bırakılmaz.
 - Bir güncelleme yayınlanacağı zaman **hepsi aynı anda güncellenir**:
-  1. `package.json` ve `src-tauri/tauri.conf.json` içindeki sürüm numarası birlikte artırılır (`vX.Y.Z`) ve değişiklikler `main`'e birleştirilir (Web/PWA otomatik yayınlanır).
+  1. `package.json` ve `src-tauri/tauri.conf.json` içindeki sürüm numarası birlikte artırılır (`vX.Y.Z`), `surum-notlari/vX.Y.Z.md` dosyasına bu sürümde neyin değiştiği üyelerin anlayacağı dille yazılır (dosya yoksa derleme durur; herkese açık sayfada görünür) ve değişiklikler `main`'e birleştirilir (Web/PWA otomatik yayınlanır).
   2. Hemen ardından aynı commit için `vX.Y.Z` etiketi itilir (`git tag vX.Y.Z && git push origin vX.Y.Z`); `.github/workflows/derleme.yml` Mac/Windows/Linux paketlerini derler.
   3. Derleme biter bitmez `ALFA-ETA/alfaeta-indir` üzerindeki taslak sürüm yayınlanır (`draft: false`, `make_latest: true`), böylece masaüstü uygulaması da otomatik güncellemeyi anında alır.
   4. Supabase Edge Function veya veritabanı migration değişikliği varsa aynı yayınla birlikte canlıya alınır.
