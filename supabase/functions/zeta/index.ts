@@ -581,8 +581,8 @@ Deno.serve(async (req) => {
   const bos = Promise.resolve({ data: [] as Record<string, unknown>[] })
   const [malzemeRes, uyelerRes, sezonRes, duyuruRes, raporRes, testRes, ttrRes, dosyaRes, etkinlikRes, gorevRes, ghOzet, ekipReadme, kurallar, hatlar, dtcYaml, kuralGuncRes, kuralBelgeRes] = await Promise.all([
     malzemeLazim ? sb.from('malzemeler').select('id, veri').eq('arsiv', false).limit(500) : bos,
-    sb.from('uyeler').select('veri').eq('arsiv', false).limit(400),   // adları koda çevirmek için her soruda okunur, kadro yalnız gerekince gönderilir
-    !sadeSelam && mod === 'genel' ? sb.from('sezonlar').select('veri').eq('arsiv', false).limit(20) : bos,
+    sb.from('uyeler').select('veri, arsiv').limit(600),   // adları koda çevirmek için her soruda okunur, kadro yalnız gerekince gönderilir
+    sb.from('sezonlar').select('veri, arsiv').limit(40),   // eski kadro adları da kodlanır
     takvimGorevLazim ? sb.from('duyurular').select('id, veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(8) : bos,
     teknikKayitLazim ? sb.from('raporlar').select('id, veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(25) : bos,
     teknikKayitLazim ? sb.from('testler').select('id, veri').eq('arsiv', false).order('olusturma', { ascending: false }).limit(25) : bos,
@@ -648,11 +648,13 @@ Deno.serve(async (req) => {
     bolumler.push(`MALZEME LİSTESİ (${malzemeler.length} kalem):\n${malzemeMetin}`)
   }
 
-  const tumUyeler = ((uyelerRes.data ?? []) as { veri: Record<string, unknown> }[]).map((r) => r.veri)
+  const uyeSatirlari = (uyelerRes.data ?? []) as { veri: Record<string, unknown>; arsiv?: boolean }[]
+  const sezonSatirlari = (sezonRes.data ?? []) as { veri: Record<string, unknown>; arsiv?: boolean }[]
+  const tumUyeler = uyeSatirlari.filter((r) => !r.arsiv).map((r) => r.veri)
   const kodlayici = new AdKodlayici([
-    ...tumUyeler.map((x) => String(x.ad ?? '')),
+    ...uyeSatirlari.map((r) => String(r.veri.ad ?? '')),   // arşivdekiler de
     ...repoAdlar,
-    ...((sezonRes.data ?? []) as { veri: Record<string, unknown> }[]).map((r) => String(r.veri.kaptan ?? '')),
+    ...sezonSatirlari.flatMap((r) => [String(r.veri.kaptan ?? ''), ...(Array.isArray(r.veri.kadro) ? (r.veri.kadro as { ad?: unknown }[]).map((k) => String(k?.ad ?? '')) : [])]),
   ].filter((x) => /^[\p{L}.\s'-]{3,60}$/u.test(x)))
   // Kadro yalnız kişilerle ilgili sorularda gönderilir
   const kadroLazim = !sadeSelam && mod === 'genel' && (/(\bkim|kadro|kaptan|üye|uye|ekip|birimde|sorumlu|ki[şs]i|mezun|ka[çc] ki[şs]i|tak[ıi]mda)/iu.test(soru) || /Üye-\d/.test(kodlayici.gizle(soru)))
@@ -675,8 +677,8 @@ Deno.serve(async (req) => {
         }).join('\n'),
       )
     }
-    const sezonlar = (sezonRes.data ?? []).map((r) => r.veri as Record<string, unknown>)
-    if (sezonlar.length && (kadroLazim || /sezon|geçen|geçmiş|eski|derece|sonuç|araç/i.test(soru))) {
+    const sezonlar = sezonSatirlari.filter((r) => !r.arsiv).map((r) => r.veri)
+    if (!sadeSelam && sezonlar.length && (kadroLazim || /sezon|geçen|geçmiş|eski|derece|sonuç|araç/i.test(soru))) {
       bolumler.push('SEZONLAR:\n' + sezonlar.map((z) => `- ${z.ad}${z.aktif ? ' (Aktif)' : ''} | Kaptan: ${z.kaptan ?? '—'}${z.arac ? ` | Araç: ${z.arac}` : ''}${z.sonuc ? ` | ${z.sonuc}` : ''}`).join('\n'))
     }
     const duyurular = satirlar(duyuruRes)
