@@ -93,11 +93,31 @@ export default function MalzemeSayfasi() {
     if (!duzenler(b) || seciliIdler.length === 0) return
     const silSet = new Set(seciliIdler)
     const silinenAdlar = birimin.filter((m) => silSet.has(m.id)).map((m) => m.ad)
-    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).filter((m) => !silSet.has(m.id)) }))
+    // Silme yok: seçilenler tek tek "Listeden kaldır" gibi arşive düşer, geçmişleri kayıtlarda kalır
+    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => silSet.has(m.id) ? { ...m, arsiv: true, gecmis: [...m.gecmis, { zaman: simdi(), kisi: ben!.id, metin: 'listeden kaldırdı (toplu)' }] } : m) }))
     const ozet = silinenAdlar.slice(0, 5).join(', ') + (silinenAdlar.length > 5 ? ` (+${silinenAdlar.length - 5})` : '')
     s.kaydet('malzeme', `${birim(b).kisa} listesinden ${silSet.size} malzeme sildi`, ozet)
-    s.tost(`${silSet.size} malzeme silindi`)
+    s.tost(`${silSet.size} malzeme listeden kaldırıldı`)
     secimiKapat()
+  }
+  const [topluKat, setTopluKat] = useState(false)
+  const topluKategori = (k: string) => {
+    const set = new Set(seciliIdler)
+    if (!duzenler(b) || !set.size || !k.trim()) return
+    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => set.has(m.id) && m.kategori !== k ? { ...m, kategori: k, gecmis: [...m.gecmis, { zaman: simdi(), kisi: ben!.id, metin: `kategorisini "${k}" yaptı` }] } : m) }))
+    s.kaydet('malzeme', `${birim(b).kisa} listesinde ${set.size} malzemenin kategorisini değiştirdi`, k)
+    s.tost(`${set.size} malzeme "${k}" kategorisine taşındı`)
+    setTopluKat(false)
+  }
+  // Shift ile tıklayınca son tıklanan satırla arası seçilir (Excel'deki gibi)
+  const [sonTik, setSonTik] = useState<string | null>(null)
+  const satirTik = (id: string, shift: boolean) => {
+    const a = sonTik ? liste.findIndex((m) => m.id === sonTik) : -1, z = liste.findIndex((m) => m.id === id)
+    if (shift && a >= 0 && z >= 0) {
+      const ac = !secilenler.has(id)
+      setSecilenler((once) => { const y = new Set(once); liste.slice(Math.min(a, z), Math.max(a, z) + 1).forEach((m) => { if (ac) y.add(m.id); else y.delete(m.id) }); return y })
+    } else satirSecToggle(id)
+    setSonTik(id)
   }
 
   const guncelle = (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => {
@@ -208,7 +228,8 @@ export default function MalzemeSayfasi() {
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
-          <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? 'Miktarı − / + ile ya da sayıya tıklayıp güncelle' : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
+          <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? (secimModu ? 'Satırlara tıklayıp seç · Shift ile aralık seçilir' : 'Miktarı − / + ile ya da sayıya tıklayıp güncelle') : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
+          {duzenler(b) && birimin.length > 0 && <button type="button" className={`btn ince kucuk${secimModu ? ' ml-sec-aktif' : ''}`} onClick={() => { if (secimModu) secimiKapat(); else setSecimModu(true) }}><I n="list-checks" s={14} /> {secimModu ? 'Seçimi kapat' : 'Seç'}</button>}
         </div>
         {secimModu && duzenler(b) && (
           <div className="ml-secim-cubuk">
@@ -216,10 +237,12 @@ export default function MalzemeSayfasi() {
               <I n="check-check" s={14} /> {tumGorunenSecili ? 'Seçimi temizle' : 'Tümünü seç'}
             </button>
             <span className="ml-secim-say">
-              {seciliIdler.length > 0 ? <><b>{seciliIdler.length}</b> malzeme seçildi</> : 'Silmek istediğin malzemeleri seç'}
+              {seciliIdler.length > 0 ? <><b>{seciliIdler.length}</b> malzeme seçildi</> : 'Malzemeleri seç: silebilir, kategorisini değiştirebilir ya da QR etiketi yazdırabilirsin'}
             </span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button type="button" className="btn ince kucuk" onClick={secimiKapat}>Vazgeç</button>
+              <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => qrYazdir()}><I n="tag" s={14} /> QR etiketi</button>
+              <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => setTopluKat(true)}><I n="folder" s={14} /> Kategori değiştir</button>
               <button type="button" className="btn kirmizi kucuk" disabled={seciliIdler.length === 0} onClick={() => setTopluSilOnay(true)}>
                 <I n="trash" s={14} /> Seçilenleri sil{seciliIdler.length > 0 ? ` (${seciliIdler.length})` : ''}
               </button>
@@ -242,7 +265,7 @@ export default function MalzemeSayfasi() {
                 </tr>
               </thead>
               <tbody>{liste.map((m) => { const d = gorunenDurum(m), son = m.gecmis[m.gecmis.length - 1], isSecili = secimModu && secilenler.has(m.id); return (
-                <tr key={m.id} onClick={() => secimModu ? satirSecToggle(m.id) : setSec(m.id)} className={[malzemeDurum(m) === 'bitti' ? 'bitti' : '', isSecili ? 'secili' : ''].filter(Boolean).join(' ')}>
+                <tr key={m.id} onClick={(e) => secimModu ? satirTik(m.id, e.shiftKey) : setSec(m.id)} className={[malzemeDurum(m) === 'bitti' ? 'bitti' : '', isSecili ? 'secili' : ''].filter(Boolean).join(' ')}>
                   {secimModu && duzenler(b) && (
                     <td className="ml-tik-h">
                       <span className={`ml-tik${isSecili ? ' secili' : ''}`}>{isSecili && <I n="check" s={12} />}</span>
@@ -264,7 +287,7 @@ export default function MalzemeSayfasi() {
         <Pencere kapat={() => setTopluSilOnay(false)} genislik={440}>
           <h2 style={{ margin: '0 0 8px' }}>Seçilen malzemeleri sil</h2>
           <p className="etk" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
-            <b>{seciliIdler.length}</b> malzeme {birim(b).kisa} listesinden kaldırılacak. Devam etmek istiyor musun?
+            <b>{seciliIdler.length}</b> malzeme {birim(b).kisa} listesinden kaldırılacak. Geçmişleri kayıtlarda kalır. Devam etmek istiyor musun?
           </p>
           <div className="ml-sil-liste">
             {birimin.filter((m) => secilenler.has(m.id)).slice(0, 6).map((m) => <div key={m.id}>{m.ad}</div>)}
@@ -276,6 +299,7 @@ export default function MalzemeSayfasi() {
           </div>
         </Pencere>
       )}
+      {topluKat && <TopluKategori n={seciliIdler.length} kategoriler={kategoriler} kapat={() => setTopluKat(false)} sec={topluKategori} />}
       {secili && <Detay m={secili} duzen={duzenler(secili.birim)} kaptan={kaptanMi(secili.birim)} kapat={() => setSec(null)} guncelle={guncelle} miktarDegis={(n) => miktarDegis(secili, n)} iste={() => { setSec(null); setIste(secili) }} />}
       {iste && <MalzemeIste b={ben!.birim} ilk={iste === true ? undefined : iste} liste={tum} kapat={() => setIste(null)} gonder={talepGonder} />}
       {ice && <MalzemeIceAktar b={b} kapat={() => setIce(false)} />}
@@ -396,6 +420,24 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
       </div>
       <div className="form-satir"><label>Not</label><input className="alan" value={f.not ?? ''} onChange={(e) => set({ not: e.target.value })} placeholder="Ör. sadece yarış aracı için, açık paket kullanılmasın" /></div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+    </Pencere>
+  )
+}
+
+function TopluKategori({ n, kategoriler, kapat, sec }: { n: number; kategoriler: string[]; kapat: () => void; sec: (k: string) => void }) {
+  const [k, setK] = useState(kategoriler[0] ?? '')
+  const [yeni, setYeni] = useState('')
+  const hedef = yeni.trim() || k
+  return (
+    <Pencere kapat={kapat} genislik={420}>
+      <h2 style={{ margin: '0 0 8px' }}>Kategori değiştir</h2>
+      <p className="etk" style={{ margin: '0 0 12px' }}><b>{n}</b> malzeme seçilen kategoriye taşınır.</p>
+      <div className="form-satir"><label>Kategori</label><Secici<string> genislik="100%" deger={k} degis={(x) => { setK(x); setYeni('') }} secenekler={kategoriler.map((x) => ({ id: x, ad: x }))} /></div>
+      <div className="form-satir"><label>ya da yeni kategori</label><input className="alan" value={yeni} placeholder="Yeni kategori adı" onChange={(e) => setYeni(e.target.value)} /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+        <button type="button" className="btn ince" onClick={kapat}>Vazgeç</button>
+        <button type="button" className="btn" disabled={!hedef} onClick={() => sec(hedef)}>Taşı</button>
+      </div>
     </Pencere>
   )
 }

@@ -7,6 +7,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (Malzeme Excel içe aktarma ve çoklu seçim, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - İçe aktarmada ayrı açılır kutu ızgarası kaldırıldı: Excel'in ilk satırları tablo olarak görünür, her sütunun üstünden "bu sütunda ne var" seçilir. Başlık satırı satır numarasına tıklanarak değiştirilir. Altta aktarılınca nasıl görüneceği.
+  - Sütun tahmini düzeldi: "Stok Miktarı", "Raf No" gibi başlıklar içinde geçen kelimeyle de tanınır; "Sıra No", "Birim Fiyat", "Tutar" hiçbir alana düşmez (önce sıra no kod ya da miktar sanılıyordu); başlığı boş sütunlar da seçilebilir.
+  - Malzeme listesinde görünür "Seç" düğmesi, Shift ile aralık seçimi; seçilenlere toplu sil, kategori değiştir, QR etiketi. Toplu silme kaydı silmez, arşive alır ve geçmişe yazar (önceden listeden düşürüyordu).
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
