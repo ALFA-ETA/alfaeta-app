@@ -2137,8 +2137,7 @@ button.pit-satir, button.pit-ad { text-align: left; }
 /* Telefon ve tablet düzeltmeleri (22.12.2026) */
 @media (max-width: 900px), (max-height: 500px) and (hover: none) {
   /* Fotoğraf ve PDF tam ekran açılır; çentik ve alt çizgi payı içeride */
-  .uyg-oge { min-width: 0; }
-  .uyg-oge > span { min-width: 0; overflow-wrap: anywhere; }
+  .uyg-liste { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .ortu:has(> .onizleme) { padding: 0; }
   .pencere.onizleme, .pencere.onizleme.tam {
     width: 100vw !important; max-width: 100vw !important; height: 100vh; height: 100dvh; max-height: none !important; border-radius: 0; gap: 10px;
