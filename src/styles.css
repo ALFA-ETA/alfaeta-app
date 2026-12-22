@@ -2501,3 +2501,5 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ml-bot-not > span:not(.am-bot-av) { flex: 1 1 220px; min-width: 0; }
   .ml-ice-ust .sekme { flex-wrap: wrap; }
 }
+/* İzin penceresi, telefonda ekranı kaplayan ZETA panelinin (z-index 120-130) üstünde açılır */
+.ortu:has(> .zeta-izin) { z-index: 200; }

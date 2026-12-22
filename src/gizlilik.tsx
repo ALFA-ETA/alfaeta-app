@@ -136,7 +136,7 @@ export function ZetaIzinPenceresi() {
   const vazgec = useCallback(() => bitir(false), [bitir])
   if (!acik) return null
   return (
-    <Pencere kapat={vazgec} genislik={460}>
+    <Pencere kapat={vazgec} genislik={460} sinif="zeta-izin">
       <h2>ZETA'ya izin veriyor musun?</h2>
       <p style={{ margin: '6px 0 10px', lineHeight: 1.55 }}>Sorduğun soru, eklediğin dosya ya da fotoğraf ve soruyla ilgili takım kayıtları cevap için yurt dışına, Google'a (o cevap veremezse NVIDIA'ya) gönderilir. Bu şirketler yazılanları hizmetlerini geliştirmek için kullanabilir.</p>
       <p className="etk" style={{ margin: 0, lineHeight: 1.55 }}>Üye adları kodla değiştirilir ama yazdığın her şey gizlenemez. İzin vermezsen uygulamanın geri kalanı aynı çalışır. İznini Ayarlar › Gizlilik ve verilerim bölümünden geri alabilirsin.</p>
