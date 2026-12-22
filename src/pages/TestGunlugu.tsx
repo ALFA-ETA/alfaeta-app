@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from 'react'
 import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test } from '../data/demo'
 import { yeniId } from '../hesap'
+import HizliAriza from '../hizliAriza'
 import { useS } from '../store'
-import { Av, BirimRozet, birimSecenek, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
+import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
 import TelemetriAnalizModal from '../TelemetriAnalizModal'
 
 export const SONUC: Record<Test['sonuc'], [string, string]> = {
@@ -22,6 +23,9 @@ export function olcumUygun(o: Olcum): boolean | null {
 }
 const simdi = () => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
 
+/** Tarayıcıda gösterilebilen, depoda duran fotoğraf (HEIC gösterilemez, dosya olarak kalır) */
+const fotoMu = (e: Ek) => !!e.ref && e.tur === 'gorsel' && !/\.heic$/i.test(e.ad)
+
 const Bolum = ({ b, children }: { b: string; children: ReactNode }) => <><div className="tg-bas">{b}</div><div className="tg-icerik">{children}</div></>
 
 export default function TestGunlugu() {
@@ -37,6 +41,8 @@ export default function TestGunlugu() {
   const [sec, setSec] = useState<string | null>(s.konum.sayfa === 'test' && s.konum.sekme !== 'yeni' ? s.konum.sekme ?? null : null)
   const [yeni, setYeni] = useState<{ ilk: Partial<Test>; duzenle?: Test } | null>(s.konum.sekme === 'yeni' ? { ilk: {} } : null)
   const [logAnalizAcik, setLogAnalizAcik] = useState(false)
+  const [hizli, setHizli] = useState(false)
+  const [foto, setFoto] = useState<Ek | null>(null)
   const [silOnay, setSilOnay] = useState<Test | null>(null)
   const [yorum, setYorum] = useState('')
   const q = ara.trim().toLocaleLowerCase('tr')
@@ -65,6 +71,7 @@ export default function TestGunlugu() {
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Sekme secenek={[['hepsi', t('Tümü')], ['test', t('Testler')], ['ariza', t('Arızalar')]]} deger={tur} degis={setTur} />
           <button type="button" className="btn ince" onClick={() => setLogAnalizAcik(true)}><I n="activity" s={15} /> CSV Analiz</button>
+          <button type="button" className="btn ince" onClick={() => setHizli(true)}><I n="camera" s={15} /> Arıza bildir</button>
           <button className="btn" onClick={() => setYeni({ ilk: {} })}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
         </div>
       </Ust>
@@ -84,8 +91,8 @@ export default function TestGunlugu() {
             {liste.map((x) => (
               <button key={x.id} onClick={() => setSec(x.id)} className="agac-kart" style={{ ['--c' as string]: SONUC[x.sonuc][1], border: 0, borderRadius: 9, background: secili?.id === x.id ? 'var(--dolgu)' : undefined, marginBottom: 2, alignItems: 'flex-start' }}>
                 <span style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${SONUC[x.sonuc][1]} 15%, var(--panel))`, color: SONUC[x.sonuc][1] }}><I n={x.tur === 'ariza' ? 'alert' : 'flask'} s={15} /></span>
-                <div style={{ minWidth: 0, flex: 1 }}><b>{x.baslik}</b><div className="etk">{tr.kisa(x.tarih)} · {x.altSistem} · {x.yapanlar.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ')}</div></div>
-                <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}><Rozet c={SONUC[x.sonuc][1]}>{SONUC[x.sonuc][0]}</Rozet>{x.onem === 'kritik' && x.sonuc !== 'cozuldu' && <Rozet c="#D93838">Kritik</Rozet>}</div>
+                <div style={{ minWidth: 0, flex: 1 }}><b>{x.baslik}</b><div className="etk">{tr.kisa(x.tarih)} · {x.altSistem || 'Alt sistem yazılmadı'} · {x.yapanlar.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ')}</div></div>
+                <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}><Rozet c={SONUC[x.sonuc][1]}>{SONUC[x.sonuc][0]}</Rozet>{x.onem === 'kritik' && x.sonuc !== 'cozuldu' && <Rozet c="#D93838">Kritik</Rozet>}{x.eksik && <Rozet c="#6B7280">Ayrıntı eksik</Rozet>}</div>
               </button>
             ))}
           </div>
@@ -103,13 +110,18 @@ export default function TestGunlugu() {
                 )}
               </div>
               <h2 style={{ margin: '4px 0 10px', fontSize: 18 }}>{secili.baslik}</h2>
+              {secili.eksik && (
+                <div className="tg-eksik"><span>Hızlı kayıt, ayrıntıları henüz yazılmadı.</span>
+                  {duzenleyebilir(secili) && <button type="button" className="btn ince kucuk" onClick={() => setYeni({ ilk: secili, duzenle: secili })}>Ayrıntıları tamamla</button>}
+                </div>
+              )}
               <div className="etk" style={{ fontWeight: 600, marginBottom: 4 }}>ALT SİSTEM · {secili.tur === 'ariza' ? 'BİLDİREN' : 'YAPANLAR'}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-                <b>{secili.altSistem}</b><span className="etk">·</span>
+                <b>{secili.altSistem || 'Yazılmadı'}</b><span className="etk">·</span>
                 {secili.yapanlar.map((id) => <span key={id} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Av u={s.uye(id)} s={20} />{s.uye(id)?.ad}</span>)}
                 {secili.sorumlu && <><span className="etk">· sorumlu</span><span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Av u={s.uye(secili.sorumlu)} s={20} />{s.uye(secili.sorumlu)?.ad}</span></>}
               </div>
-              <Bolum b={secili.tur === 'ariza' ? 'NE OLDU' : 'AMAÇ'}><div className="secilebilir">{secili.amac || <span className="etk">Yazılmamış</span>}</div></Bolum>
+              <Bolum b={secili.tur === 'ariza' ? 'NE OLDU' : 'AMAÇ'}><div className="secilebilir">{secili.amac || (secili.eksik && secili.baslik) || <span className="etk">Yazılmamış</span>}</div></Bolum>
               {secili.belirtiler && <Bolum b="BELİRTİLER">{secili.belirtiler}</Bolum>}
               {secili.cihazlar && <Bolum b="KULLANILAN CİHAZLAR">{secili.cihazlar}</Bolum>}
               {secili.kosullar && <Bolum b="TEST KOŞULLARI">{secili.kosullar}</Bolum>}
@@ -128,7 +140,8 @@ export default function TestGunlugu() {
               {secili.cozum && <div style={{ background: 'color-mix(in srgb, #2E9E5B 12%, var(--panel))', borderRadius: 10, padding: '9px 12px', marginBottom: 10 }}><b>{secili.tur === 'ariza' ? 'Kalıcı çözüm: ' : 'Çözüm: '}</b>{secili.cozum}</div>}
               {secili.sonrakiAdim && <Bolum b="SONRAKİ ADIM">{secili.sonrakiAdim}</Bolum>}
               {secili.iliskili && veri.testler.some((x) => x.id === secili.iliskili) && <Bolum b="İLİŞKİLİ KAYIT"><button className="giris-link" onClick={() => setSec(secili.iliskili!)}>{veri.testler.find((x) => x.id === secili.iliskili)!.baslik}</button></Bolum>}
-              {secili.ekler.length > 0 && <div className="etiket-satir" style={{ marginBottom: 12 }}>{secili.ekler.map((x, i) => <EkKart key={i} e={x} />)}</div>}
+              {secili.ekler.some(fotoMu) && <div className="tg-fotolar">{secili.ekler.filter(fotoMu).map((x) => <button key={x.ref} type="button" aria-label="Fotoğrafı büyüt" onClick={() => setFoto(x)}><DepoImg src={x.ref} alt={x.ad} /></button>)}</div>}
+              {secili.ekler.some((x) => !fotoMu(x)) && <div className="etiket-satir" style={{ marginBottom: 12 }}>{secili.ekler.filter((x) => !fotoMu(x)).map((x, i) => <EkKart key={i} e={x} />)}</div>}
               {duzenleyebilir(secili) && (
                 <div className="cizgi-ust" style={{ paddingTop: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span className="etk">Durumu güncelle:</span>
@@ -155,6 +168,8 @@ export default function TestGunlugu() {
         </div>
       </div>
       {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
+      {hizli && <HizliAriza kapat={() => setHizli(false)} kaydedildi={setSec} />}
+      {foto && <Pencere kapat={() => setFoto(null)} genislik={900}><div className="tg-foto-buyuk"><DepoImg src={foto.ref} alt={foto.ad} /><EkKart e={foto} /></div></Pencere>}
       {logAnalizAcik && <TelemetriAnalizModal kapat={() => setLogAnalizAcik(false)} testeAktar={(ilk) => setYeni({ ilk })} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
@@ -195,14 +210,15 @@ export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: 
       sonrakiAdim: f.sonrakiAdim?.trim() || undefined, iliskili: f.iliskili, nerede: ariza ? f.nerede ?? 'test' : undefined, onem: ariza ? f.onem ?? 'orta' : undefined,
       belirtiler: f.belirtiler?.trim() || undefined, olasiNeden: f.olasiNeden?.trim() || undefined, geciciOnlem: f.geciciOnlem?.trim() || undefined, sorumlu: f.sorumlu,
       gorevGrup: f.gorevGrup ?? duzenle?.gorevGrup,
+      eksik: (duzenle?.eksik && !f.altSistem) || undefined,   // alt sistemi seçilince hızlı kayıt tamamlanmış sayılır
       gecmis: duzenle
-        ? [...(duzenle.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin: 'kaydı düzenledi' }]
+        ? [...(duzenle.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin: duzenle.eksik && f.altSistem ? 'ayrıntıları tamamladı' : 'kaydı düzenledi' }]
         : [{ zaman: simdi(), kisi: ben!.id, metin: ariza ? 'arızayı bildirdi' : 'testi kaydetti', durum: sonuc }],
     }
     if (duzenle) {
       s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === duzenle.id ? t : x)) }))
       s.kaydet('test', `${ariza ? 'Arıza' : 'Test'} kaydını düzenledi: ${t.baslik}`)
-      s.tost('Kayıt güncellendi')
+      s.tost(t.eksik ? 'Kaydedildi. Tamamlamak için alt sistemi de seç.' : 'Kayıt güncellendi')
     } else {
       s.guncelle((v) => ({ ...v, testler: [t, ...v.testler] }))
       s.kaydet('test', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)

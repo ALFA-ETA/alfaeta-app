@@ -61,6 +61,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ana .izgara > :first-child' }, baslik: 'Kayıt listesi', metin: 'Sağdaki renkli etiket durumu gösterir: başarılı, sorunlu, açık arıza, çözüldü. Bir kayda tıklayınca ayrıntısı sağda açılır.' },
     { hedef: { s: '.tg-icerik, .ana .izgara > :last-child' }, baslik: 'Ayrıntı', metin: 'Amaç, kullanılan cihazlar, koşullar, adımlar ve ölçümler. Ölçüm tablosu sınırların içinde mi diye "Uygun / Uygun değil" yazar. Sorunlu bir testten tek tıkla arıza kaydı açabilirsin.' },
     { hedef: { s: '.tg-gecmis, .tg-yorum' }, baslik: 'Güncellemeler', metin: 'Kayda not ve durum güncellemesi yazılır, kim ne zaman ne yaptı zaman çizelgesinde görünür.' },
+    { hedef: dugme('Arıza bildir'), baslik: 'Arıza bildir', metin: 'Telefondan fotoğraf çek, bir cümle yaz, kaydet. Ayrıntıları sonra tamamlarsın. Aynı düğme Bugün sayfasında da var.' },
     { hedef: dugme('Yeni kayıt'), baslik: 'Yeni kayıt', metin: 'Test ya da arıza kaydı aç. Sadece başlık ve birim zorunlu, gerisini bildiğin kadar doldur.' },
   ] },
   ttr: { ad: 'TTR İlerleyişi', adimlar: [

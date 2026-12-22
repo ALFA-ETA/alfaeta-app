@@ -40,11 +40,11 @@ function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, ben
     const acik = veri.testler.filter((t) => t.tur === 'ariza' && t.sonuc !== 'cozuldu')
     if (q.includes('arıza') || q.includes('ariza')) {
       if (!acik.length) return 'Şu an açık arıza kaydı bulunmuyor.'
-      return `Açık arıza kayıtları (${acik.length}):\n` + acik.slice(0, 6).map((t) => `• ${t.baslik} (${t.altSistem}, ${t.tarih})`).join('\n')
+      return `Açık arıza kayıtları (${acik.length}):\n` + acik.slice(0, 6).map((t) => `• ${t.baslik} (${t.altSistem || 'alt sistem yazılmadı'}, ${t.tarih})`).join('\n')
     }
     const son = veri.testler.slice(0, 5)
     if (!son.length) return 'Henüz test kaydı girilmemiş.'
-    return `Son test/arıza kayıtları:\n` + son.map((t) => `• ${t.baslik} — ${t.altSistem} (${t.sonuc}, ${t.tarih})`).join('\n')
+    return `Son test/arıza kayıtları:\n` + son.map((t) => `• ${t.baslik} — ${t.altSistem || 'alt sistem yazılmadı'} (${t.sonuc}, ${t.tarih})`).join('\n')
   }
 
   // TTR soruları
