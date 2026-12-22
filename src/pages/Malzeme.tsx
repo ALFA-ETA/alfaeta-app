@@ -239,7 +239,7 @@ export default function MalzemeSayfasi() {
             <span className="ml-secim-say">
               {seciliIdler.length > 0 ? <><b>{seciliIdler.length}</b> malzeme seçildi</> : 'Malzemeleri seç: silebilir, kategorisini değiştirebilir ya da QR etiketi yazdırabilirsin'}
             </span>
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+            <div style={{ marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button type="button" className="btn ince kucuk" onClick={secimiKapat}>Vazgeç</button>
               <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => qrYazdir()}><I n="tag" s={14} /> QR etiketi</button>
               <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => setTopluKat(true)}><I n="folder" s={14} /> Kategori değiştir</button>

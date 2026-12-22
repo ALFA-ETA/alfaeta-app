@@ -7,6 +7,9 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
+  - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
+  - Yayın sırası (Enes'in onayıyla): 1) toplu PR'ı `main`'e birleştir (web yayınlanır), 2) `zeta` işlevini yeniden yayınla (takvim sorgusu), 3) aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır. Otomatik yayının ilk gerçek denemesi bu sürüm: `yayinla` işini izle. Yeni migration yok.
 - 22.12.2026 (gerçek bildirimler, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Kime ne gideceğine veritabanı karar verir (`0015_bildirimler.sql`: tetikleyiciler + 5 dakikada bir `hatirlatma_uret`). Telefon ve tarayıcıya `bildirim-gonder` işlevi Web Push ile yollar (uygulama kapalıyken de gelir), masaüstü uygulaması `bildirimler` tablosunu canlı dinler (yalnız açıkken). Cihaz tarafı `src/bildirim.tsx` ve `public/sw.js`.
   - Gidenler: görev (yeni, hatırlatma, geri gönderme, onay bekleyen), etiket, duyuru, toplantı, kritik arıza. Zamanlı: toplantıdan 15 dk önce ve başlarken, son günden bir gün önce 10.00, raporu olmayana pazar 20.00.

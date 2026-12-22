@@ -2461,8 +2461,6 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .tg-fotolar { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .tg-fotolar button { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--dolgu); }
 .tg-fotolar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tg-foto-buyuk { display: grid; gap: 12px; justify-items: center; padding-top: 22px; }
-.tg-foto-buyuk img { max-width: 100%; max-height: 72vh; border-radius: 10px; }
 /* Malzeme Excel içe aktarma: ham tablo üstünde sütun eşleştirme (19.12.2026) */
 .ml-adim-bas { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 8px; }
 .ml-adim-bas b { font-size: 14px; } .ml-adim-bas .etk { font-size: 12.5px; }
@@ -2479,3 +2477,8 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .ml-ham .ml-ham-no span { font-weight: 600; color: #2E9E5B; }
 .ml-ham .ml-ham-no button { min-width: 22px; height: 20px; border-radius: 5px; color: var(--soluk); }
 .ml-ham .ml-ham-no button:hover { background: var(--panel); color: var(--yazi); }
+@media (max-width: 640px) {
+  .ml-bot-not { flex-wrap: wrap; }
+  .ml-bot-not > span:not(.am-bot-av) { flex: 1 1 220px; min-width: 0; }
+  .ml-ice-ust .sekme { flex-wrap: wrap; }
+}

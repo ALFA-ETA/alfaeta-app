@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { yeniId } from '../hesap'
+import GorselGoruntuleyici from '../GorselGoruntuleyici'
 import HizliAriza from '../hizliAriza'
 import { useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
@@ -143,7 +144,6 @@ export default function TestGunlugu() {
               {secili.iliskili && veri.testler.some((x) => x.id === secili.iliskili) && <Bolum b="İLİŞKİLİ KAYIT"><button className="giris-link" onClick={() => setSec(secili.iliskili!)}>{veri.testler.find((x) => x.id === secili.iliskili)!.baslik}</button></Bolum>}
               {secili.ekler.some(fotoMu) && <div className="tg-fotolar">{secili.ekler.filter(fotoMu).map((x) => <button key={x.ref} type="button" aria-label="Fotoğrafı büyüt" onClick={() => setFoto(x)}><DepoImg src={x.ref} alt={x.ad} /></button>)}</div>}
               {secili.ekler.some((x) => !fotoMu(x)) && <div className="etiket-satir" style={{ marginBottom: 12 }}>{secili.ekler.filter((x) => !fotoMu(x)).map((x, i) => <EkKart key={i} e={x} />)}</div>}
-              {secili.ekler.length > 0 && <div className="etiket-satir" style={{ marginBottom: 12 }}>{secili.ekler.map((x, i) => <EkKart key={i} e={x} />)}</div>}
               {(() => { const l = ttrListesi(veri).filter((x) => x.testler?.includes(secili.id)); return l.length > 0 && <Bolum b="TTR BÖLÜMÜ"><div className="etiket-satir">{l.map((x) => <button key={x.id} type="button" className="giris-link" onClick={() => s.git({ sayfa: 'ttr', sekme: x.id })}>{x.ad}</button>)}</div></Bolum> })()}
               {duzenleyebilir(secili) && (
                 <div className="cizgi-ust" style={{ paddingTop: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -172,7 +172,7 @@ export default function TestGunlugu() {
       </div>
       {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
       {hizli && <HizliAriza kapat={() => setHizli(false)} kaydedildi={setSec} />}
-      {foto && <Pencere kapat={() => setFoto(null)} genislik={900}><div className="tg-foto-buyuk"><DepoImg src={foto.ref} alt={foto.ad} /><EkKart e={foto} /></div></Pencere>}
+      {foto && <Pencere kapat={() => setFoto(null)} sinif="onizleme" genislik={1020} style={{ width: undefined }}><div><EkKart e={foto} /></div><div className="onizleme-kutu"><GorselGoruntuleyici>{(stil) => <DepoImg src={foto.ref} alt={foto.ad} draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', ...stil }} />}</GorselGoruntuleyici></div></Pencere>}
       {logAnalizAcik && <TelemetriAnalizModal kapat={() => setLogAnalizAcik(false)} testeAktar={(ilk) => setYeni({ ilk })} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
