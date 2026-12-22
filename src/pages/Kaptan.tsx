@@ -1095,7 +1095,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
         if (!devam.includes(u.id)) return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
         return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
       }),
-      raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {}, ...(v.yanitlar ? { yanitlar: [] } : {}),
+      raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {}, ...(v.yanitlar ? { yanitlar: [] } : {}), ...(v.surusler ? { surusler: [] } : {}), ...(v.pistNotlari ? { pistNotlari: [] } : {}),
       etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),
       ttr: ttrBos(),
     }))

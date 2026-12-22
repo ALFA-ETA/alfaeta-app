@@ -7,6 +7,13 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (Pist Günü ve gerçek telemetri, fikir 13-14, Enes onayladı, Claude yazdı; sürüm numarası değişmedi):
+  - Menüde Takım Çalışması > Pist Günü: telemetri, pilot ve turlar, açık arızalar, pist notları tek sayfada (`src/pages/PistGunu.tsx`, Pit Duvarı'nın pist modu).
+  - `src/telemetri.ts`: LoRa alıcısı USB'den okunur (masaüstünde `src-tauri/src/telemetri.rs`, tarayıcıda Chrome/Edge Web Serial), CSV'ye yazılır, takıma özel Realtime kanalıyla yayınlanır. Araca ya da alıcıya yazan kod YOK, eklenmez.
+  - Okunan satırlar: `TLM,hız,sıcaklık,gerilim,Wh` (AKS'nin satırı) ve `zaman_ms;hız;sıcaklık;gerilim;Wh` (kitapçıktaki CSV sırası). Alıcı kartın kodu elektronik repoda yok: gerçek alıcı başka biçim yollarsa ekranda "satır okunamadı" ve satırın kendisi görünür, `satirCoz` ona göre güncellenir.
+  - Sahte veri: online'da kalktı (Pit Duvarı, Araç Modu; `AracCanli.tsx` yalnız pakette olan dört değeri gösterir). Demo'da "Örnek veri, araçtan gelmiyor" yazısıyla durur.
+  - `0020_pist_gunu.sql` CANLIDA DEĞİL: uygulanana kadar sürüş, tur, not ve takıma yayın kapalı; uygulama yine açılır.
+  - DENENMEDİ: gerçek alıcı ve Supabase üstünden canlı yayın. USB portunu aynı anda tek program açabilir (Bera'nın Electron izleme programı ile birlikte çalışmaz).
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
@@ -43,7 +50,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Sıradaki işler (Enes 15.12 onayladı)
 1. PR #1'i ana dala al; GitHub Actions ile Mac/Windows/Linux derleme + Windows/Linux açılış testi (sadece sürümde).
 2. Uygulamayı yeni Supabase'e bağla; önce Enes'in mailiyle uçtan uca giriş testi, sonra kaptanlara yeni davet.
-3. Yeni görseller (Mac: `AlfaEta/Alfa Eta Demo/antigravity-gorseller/`, 52 hazır, Kurban Bayramı eksik), rozet sistemi, "Pit Duvarı" arayüzü (3 mod: Atölye/Pist/Yönetim, sürüklenebilir paneller; araştırma `Alfa Eta Demo/arayuz-arastirma.md`). İlk sürümü `src/pages/PitDuvari.tsx` (kenar çubuğunda Bugün'ün altında); telemetri şimdilik sahte veri.
+3. Yeni görseller (Mac: `AlfaEta/Alfa Eta Demo/antigravity-gorseller/`, 52 hazır, Kurban Bayramı eksik), rozet sistemi, "Pit Duvarı" arayüzü (3 mod: Atölye/Pist/Yönetim, sürüklenebilir paneller; araştırma `Alfa Eta Demo/arayuz-arastirma.md`). İlk sürümü `src/pages/PitDuvari.tsx` (kenar çubuğunda Bugün'ün altında); telemetri 22.12.2026'da gerçek alıcıya bağlandı.
 4. Enes'in düzeltme listesi; Mac'te çalışıp Windows/Linux'ta bozulanlar (liste Enes'ten gelecek).
 
 ## Mac

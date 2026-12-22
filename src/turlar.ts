@@ -71,6 +71,10 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ttr-sartname' }, baslik: 'Şartname ve yazım kuralları', metin: 'Tıklayınca açılır. Rapor formatı ve sayfa sınırı gibi kurallar. Uymayan madde kırmızıyla uyarır.' },
     { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır.' },
   ] },
+  pist: { ad: 'Pist Günü', adimlar: [
+    { baslik: 'Pist Günü', metin: 'Test sürüşü ve yarışta bakılacak tek ekran: canlı telemetri, pilot ve turlar, açık arızalar, pist notları. Yalnız izlenir, buradan araca hiçbir şey gönderilmez.' },
+    { hedef: { s: '.pg-serit' }, baslik: 'Bağlantı', metin: 'LoRa alıcısı bir bilgisayara USB ile takılır, takımın geri kalanı aynı veriyi kendi cihazında görür. Son paketin kaç saniye önce geldiği burada yazar.' },
+  ] },
   ekip: { ad: 'Ekip', adimlar: [
     { baslik: 'Ekip', metin: 'Takımdaki herkes, birimlerine göre. Takım kaptanı en üstte, her birimin kaptanı taç simgesiyle.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Eski üyeler', metin: 'Geçmiş sezonlarda takımda olanlar da burada.' },

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, aktifSezonGuncelle, aracParcalari, birim, IZLEME, PARCA_DURUM, VARSAYILAN_ARAC, type AracKurulum, type AracParca, type BirimId, type Izleme, type ParcaDurum } from '../data/demo'
 import { yeniId } from '../hesap'
+import { ONLINE } from '../online'
 import { useS } from '../store'
 import { I, Pencere } from '../ui'
 
@@ -93,6 +94,7 @@ function Genel() {
   }
   const ornek = () => kaydet({ ...k, ad: k.ad || 'YANKI', model: { dosya: 'Genel Montaj (Rapor-Step).step', boyut: 96_400_000, tarih: bugunTarih(), ornek: true } }, 'YANKI örnek modeli eklendi')
   const sifirla = () => { yaz((x) => ({ ...x, durum: 'atolye', kuran: undefined, kurulumTarih: undefined, bulunan: undefined })); s.tost('Araç atölyeye alındı'); s.kaydet('arac', 'Araç Modu kurulumunu sıfırladı') }
+  const kur = (bulunan: string[]) => { yaz((x) => ({ ...x, ad: k.ad.trim(), durum: 'hazir', kuran: s.ben?.ad ?? '', kurulumTarih: bugunTarih(), bulunan })); s.kaydet('arac', 'Araç Modu kurulumunu tamamladı', k.ad) }
   const hazir = kayitli.durum === 'hazir'
   const eksik = !k.ad.trim() ? 'Önce araç adını gir' : !k.model ? 'Önce 3D modeli yükle' : ''
   const mb = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`)
@@ -102,7 +104,7 @@ function Genel() {
       <h1 className="ta-baslik">Genel ve bağlantı</h1>
       <div className={`amk-durum ${hazir ? 'hazir' : ''}`}>
         <span className="amk-ik">{hazir ? <I n="gauge" s={20} /> : <I n="wrench" s={20} />}</span>
-        <div><b>{hazir ? `${kayitli.ad} bağlı, Araç Modu canlı` : 'Araç atölyede'}</b><span>{hazir ? `${kayitli.kurulumTarih} tarihinde ${kayitli.kuran} kurdu. Herkes Araç Modu'nu izleyebilir.` : 'Üyeler Araç Modu\'na girince atölyeyi görür. Birimler parçalarını girip araç bağlanınca canlı izleme başlar.'}</span></div>
+        <div><b>{hazir ? ONLINE ? `${kayitli.ad} için canlı görünüm açık` : `${kayitli.ad} bağlı, Araç Modu canlı` : 'Araç atölyede'}</b><span>{hazir ? `${kayitli.kurulumTarih} tarihinde ${kayitli.kuran} kurdu. Herkes Araç Modu'nu izleyebilir.` : 'Üyeler Araç Modu\'na girince atölyeyi görür. Birimler parçalarını girip araç bağlanınca canlı izleme başlar.'}</span></div>
         {hazir && izin && <button className="btn ince kucuk" onClick={sifirla}><I n="rotate" s={13} /> Atölyeye al</button>}
       </div>
       {!izin && <div className="aa-salt"><I n="lock" s={13} /> Bu bölümü takım kaptanı düzenler. Sen kendi biriminin parçalarını soldan düzenleyebilirsin.</div>}
@@ -143,12 +145,12 @@ function Genel() {
         <fieldset disabled={!izin} className="aa-fs">
           <div className="amk-baglanti" style={{ marginBottom: 12 }}>{BAGLANTI.map((b) => <button key={b.id} className={k.baglanti === b.id ? 'secili' : ''} onClick={() => deg({ baglanti: b.id })}><b>{b.ad}</b><span>{b.alt}</span></button>)}</div>
         </fieldset>
-        <div className="etk" style={{ fontSize: 12.5, marginBottom: 10 }}>Uygulamanın açık olduğu bilgisayarı araca bağla. Uygulama aracı tarar, birimlerin girdiği parçaları ve sensörleri bulur, 3D görünümü oluşturur ve arızaları izlemeye başlar. Bağlantı yalnız dinler: uygulamadan araca hiçbir şey gönderilmez.</div>
-        {izin && <><button className="btn kirmizi" disabled={!!eksik} onClick={() => { kaydet(k, ''); setKurulum(true) }}><I n="zap" s={14} /> {hazir ? 'Yeniden tara ve kur' : 'Araca bağlan ve kur'}</button>
+        {!ONLINE && <div className="etk" style={{ fontSize: 12.5, marginBottom: 10 }}>Uygulamanın açık olduğu bilgisayarı araca bağla. Uygulama aracı tarar, birimlerin girdiği parçaları ve sensörleri bulur, 3D görünümü oluşturur ve arızaları izlemeye başlar. Bağlantı yalnız dinler: uygulamadan araca hiçbir şey gönderilmez.</div>}
+        {izin && <><button className="btn kirmizi" disabled={!!eksik} onClick={() => { kaydet(k, ''); if (ONLINE) kur([]); else setKurulum(true) }}><I n="zap" s={14} /> {ONLINE ? (hazir ? 'Bilgileri güncelle' : 'Canlı görünümü aç') : hazir ? 'Yeniden tara ve kur' : 'Araca bağlan ve kur'}</button>
           {eksik && <span className="etk" style={{ marginLeft: 10, fontSize: 12 }}>{eksik}</span>}</>}
-        <div className="ttr-uyari"><I n="info" s={13} /> Bu sürümde bağlantı ve tarama benzetilir, yüklenen dosya işlenmez ve 3D'de YANKI modeli gösterilir. Gerçek bağlantı sonraki sürümlerde eklenecek.</div>
+        <div className="ttr-uyari"><I n="info" s={13} /> {ONLINE ? 'Canlı değerler, Pist Günü sayfasında bağlanan LoRa alıcısından gelir.' : 'Demo sürümünde bağlantı ve tarama benzetilir.'} Yüklenen 3D dosya henüz işlenmez, Araç Modu'nda YANKI modeli gösterilir.</div>
       </div>
-      {kurulum && <KurulumPencere k={k} parcalar={parcalar} kapat={() => setKurulum(false)} bitti={(bulunan) => { yaz((x) => ({ ...x, ad: k.ad.trim(), durum: 'hazir', kuran: s.ben?.ad ?? '', kurulumTarih: bugunTarih(), bulunan })); s.kaydet('arac', 'Araç Modu kurulumunu tamamladı', k.ad) }} />}
+      {kurulum && <KurulumPencere k={k} parcalar={parcalar} kapat={() => setKurulum(false)} bitti={kur} />}
     </div>
   )
 }

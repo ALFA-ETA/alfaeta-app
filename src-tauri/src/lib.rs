@@ -1,3 +1,5 @@
+mod telemetri;
+
 use std::path::PathBuf;
 use std::process::Command;
 use tauri::Manager;
@@ -84,7 +86,8 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
-    .invoke_handler(tauri::generate_handler![dosya_kaydet, cihaz_bilgisi, uygulama_ikonu])
+    .manage(telemetri::SeriDurum::default())
+    .invoke_handler(tauri::generate_handler![dosya_kaydet, cihaz_bilgisi, uygulama_ikonu, telemetri::seri_portlar, telemetri::seri_ac, telemetri::seri_kapat, telemetri::telemetri_kaydet])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

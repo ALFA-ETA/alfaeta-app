@@ -1,5 +1,5 @@
-// Araç Modu (ÖRNEK TASARIM, 02.12.2026): YANKI'nın canlı telemetrisi tam ekran kokpit görünümünde.
-// Gerçekte veri: araç (LoRa) → çadır bilgisayarı → Supabase Realtime. Şimdilik sahte veri üretilir.
+// Araç Modu (02.12.2026): tam ekran araç görünümü. Online'da AracCanli gerçek telemetriyi gösterir;
+// bu dosyadaki Kokpit örnek tasarımdır, yalnız demo modunda ve uydurma veriyle çalışır.
 // Sadece izleme: yarışta uygulamadan araca hiçbir komut gitmez (kaptanlar dahil, telemetri tek yönlü).
 // Tek istisna Votol sürücüler sayfası: garajda USB kabloyla, yetkili kişi sürücü ayarı yazabilir.
 import { useEffect, useRef, useState } from 'react'
@@ -10,6 +10,7 @@ import { sesAcik, sesAyarla, sesDurdur, sesGaraj, sesYaris } from '../ses'
 import { aktifSezon, aracParcalari, birim, type AracKurulum, type BirimId } from '../data/demo'
 import Arac3D from './Arac3D'
 import GarajCanli from './GarajCanli'
+import AracCanli from './AracCanli'
 
 type Durum = 'iyi' | 'uyari' | 'ariza'
 interface Ornek { t: number; hiz: number; akim: number }
@@ -55,7 +56,7 @@ export default function AracModu() {
   return (
     <div className="am-kok">
       <div className="am-yatay-sar">
-        {k?.durum === 'hazir' ? <Kokpit k={k} /> : <Atolye k={k} />}
+        {k?.durum === 'hazir' ? ONLINE ? <AracCanli k={k} /> : <Kokpit k={k} /> : <Atolye k={k} />}
       </div>
     </div>
   )
@@ -190,6 +191,7 @@ function Kokpit({ k }: { k: AracKurulum }) {
       <div className="am-ust">
         <div className="am-baslik"><span className="am-logo"><img src="/logo-k.png" alt="" /></span><div><b>{k.ad.toLocaleUpperCase('tr')}</b><span>Araç Modu</span></div></div>
         <span className={`am-cip canli ${genel}`}><i />{ariza ? 'ARIZA' : 'CANLI'}</span>
+        <span className="am-cip" style={{ color: '#F5B53D' }}><L.Info size={14} /> Örnek veri, araçtan gelmiyor</span>
         <span className="am-cip"><L.Radio size={14} /> LoRa {d.rssi} dBm</span>
         <span className="am-cip"><L.Timer size={14} /> Son veri {d.paketYas.toFixed(1)} sn önce</span>
         <span className="am-cip"><L.Flag size={14} /> Tur 3 · {String(12 + Math.floor(d.t / 120)).padStart(2, '0')}:{String(Math.floor(d.t / 2) % 60).padStart(2, '0')}</span>

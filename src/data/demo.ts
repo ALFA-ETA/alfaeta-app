@@ -519,6 +519,12 @@ export function malzemeOrnek(): Malzeme[] {
   ]
 }
 
+/** Bir tur: süre ms, ortHiz km/s, maxSicak °C (en sıcak hücre), enerji harcanan Wh. Telemetri yoksa yalnız süre vardır. */
+export interface PistTur { no: number; pilot: string; bitis: string; sure: number; ortHiz?: number; maxSicak?: number; enerji?: number; /** Demo'da örnek veriyle kaydedildi */ ornek?: boolean }
+/** Pist sürüşü. bitis yoksa sürüyor; turBas süren turun başladığı an. Zamanlar ISO (UTC), tarih yerel gün. */
+export interface Surus { id: string; tarih: string; baslangic: string; turBas: string; bitis?: string; pilot: string; baslatan: string; turlar: PistTur[] }
+export interface PistNotu { id: string; tarih: string; kisi: string; zaman: string; metin: string; surus?: string; tur?: number }
+
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
@@ -531,6 +537,9 @@ export interface DemoVeri {
   malzemeler?: Malzeme[]
   /** Çalışmalara "Geliyorum / Gelemem" yanıtları. Tanımsızsa sunucuda tablo henüz yoktur ve düğmeler gizlenir. */
   yanitlar?: CalismaYaniti[]
+  /** Pist sürüşleri ve notları (0020). Tanımsızsa sunucuda tablo henüz yoktur. */
+  surusler?: Surus[]
+  pistNotlari?: PistNotu[]
 }
 
 export function demoVeri(): DemoVeri {

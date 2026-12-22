@@ -2322,3 +2322,47 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .bk-satir .btn, .gp-kart > .btn, .gd-dugmeler .btn, .sp-eylem .btn, .yn-cipler button, .yn-dugmeler .btn, .gd-asama button, .gorev-geri { min-height: 44px; }
   .gd-adim { padding: 12px 0; }
 }
+
+/* Pist günü: telemetri şeridi, ölçümler, turlar (PistGunu.tsx) */
+.pg-serit { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 9px 26px; border-bottom: 1px solid var(--cizgi); font-size: 13px; color: var(--soluk); }
+.pg-durum { display: inline-flex; align-items: center; gap: 7px; }
+.pg-durum i { width: 9px; height: 9px; border-radius: 99px; flex-shrink: 0; }
+.pg-durum b { color: var(--yazi); font-weight: 650; }
+.pg-dosya { min-width: 0; overflow-wrap: anywhere; }
+.pg-link { color: var(--yazi); text-decoration: underline; }
+.pg-eylem { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.pg-kotu { color: #c62f2f; }
+[data-tema='koyu'] .pg-kotu { color: #ff8a8a; }
+.pg-bozuk { flex-basis: 100%; font-size: 12.5px; overflow-wrap: anywhere; }
+.pg-olcumler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; padding-top: 6px; }
+@container (min-width: 760px) { .pg-olcumler { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pg-olcum > b { display: block; font-size: 30px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pg-olcum > b small { font-size: 13px; font-weight: 500; color: var(--soluk); }
+.pg-olcum > b.pg-yok { font-size: 17px; line-height: 34px; font-weight: 550; color: var(--soluk); }
+.pg-olcum-ust { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--soluk); white-space: nowrap; }
+.pg-olcum-ust small { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.pg-olcum-ust em { font-style: normal; font-weight: 650; display: inline-flex; align-items: center; gap: 4px; }
+.pg-olcum.asim > b, .pg-olcum.asim em { color: #c62f2f; }
+[data-tema='koyu'] .pg-olcum.asim > b, [data-tema='koyu'] .pg-olcum.asim em { color: #ff8a8a; }
+.pg-cizgi { display: block; width: 100%; height: 44px; margin-top: 4px; touch-action: pan-y; }
+.pg-kap { container-type: inline-size; }
+.pg-eski .pg-olcumler { opacity: .5; }
+.pg-alt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 10px; }
+.pg-surus { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px 0 10px; }
+.pg-sayac { display: block; font-size: 38px; line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pg-tur { min-height: 44px; padding-inline: 18px; font-size: 14px; }
+.pg-basla { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.pg-kaydir { overflow-x: auto; }
+.pg-turlar { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+.pg-turlar th { font-weight: 500; font-size: 12px; color: var(--soluk); }
+.pg-turlar th, .pg-turlar td { text-align: right; padding: 5px 0 5px 8px; white-space: nowrap; }
+.pg-turlar th:first-child, .pg-turlar td:first-child { text-align: left; padding-left: 0; }
+.pg-turlar tbody tr { border-top: 1px solid var(--cizgi); }
+.pg-not .ikon-btn { opacity: 0; align-self: flex-start; }
+.pg-not:hover .ikon-btn, .pg-not .ikon-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .pg-not .ikon-btn { opacity: .6; } }
+@media (max-width: 760px) {
+  .pg-serit { padding-inline: 14px; }
+  .pg-eylem { margin-left: 0; }
+  .pg-eylem .btn, .pg-alt .pit-alt { min-height: 44px; }
+}
