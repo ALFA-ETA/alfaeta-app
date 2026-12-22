@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useS } from './store'
 import { ONLINE, sb } from './online'
-import { I } from './ui'
-import { zetaPrAc, zetaSor, type ZetaEk, type ZetaMesaj, type ZetaMod, type ZetaSeviye } from './zeta'
-import { dosyaMetinCikar, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
+import { disAc, I } from './ui'
+import { yeniId } from './hesap'
+import { zetaOyla, zetaPrAc, zetaSor, type ZetaEk, type ZetaKaynak, type ZetaMesaj, type ZetaMod, type ZetaNeden, type ZetaOy, type ZetaSeviye } from './zeta'
+import ZetaKayitKart, { gorevKonum, kayitTurleri } from './ZetaKayit'
+import { dosyaMetinCikar, ekMetniSec, fotoDosyasi, fotoKucult, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 import { siraliSohbetler, ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
 
 const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
@@ -15,6 +17,9 @@ const KOMUTLAR: { ad: string; soru: string; mod: ZetaMod }[] = [
   { ad: 'Bu haftaki raporları özetle', soru: 'Son haftalık raporları kısaca özetle', mod: 'genel' },
 ]
 
+const NEDENLER: [ZetaNeden, string][] = [['yanlis', 'Yanlış bilgi'], ['eksik', 'Eksik cevap'], ['bulamadi', 'Kaydı bulamadı'], ['anlamadi', 'Soruyu anlamadı']]
+const KAYNAK_IKON: Record<ZetaKaynak['tur'], string> = { test: 'flask', ttr: 'file-check', rapor: 'file-text', gorev: 'list-checks', etkinlik: 'calendar', duyuru: 'megaphone', dosya: 'folder', malzeme: 'package', kural: 'scroll-text', repo: 'git-branch' }
+
 const OTURUM_ONEK = 'alfaeta-zeta-gecmis'
 const GENISLIK_ANAHTAR = 'alfaeta-zeta-genislik'
 const SEVIYE_ANAHTAR = 'alfaeta-zeta-seviye'
@@ -23,9 +28,9 @@ const VARSAYILAN_GENISLIK = 400
 const MIN_GENISLIK = 310
 
 const SEVIYELER: { id: ZetaSeviye; ad: string; aciklama: string }[] = [
-  { id: 'hizli', ad: 'Hızlı', aciklama: 'Gemini Flash-Lite · Günlük hızlı sorular' },
-  { id: 'dengeli', ad: 'Dengeli', aciklama: 'Gemini Flash · Teknik analiz ve kod' },
-  { id: 'pro', ad: 'Pro', aciklama: 'Gemini Pro · Derin mühendislik ve tasarım' },
+  { id: 'hizli', ad: 'Hızlı', aciklama: 'Flash-Lite · Günlük hızlı sorular' },
+  { id: 'dengeli', ad: 'Dengeli', aciklama: 'Flash · Teknik analiz ve kod' },
+  { id: 'pro', ad: 'Derin', aciklama: 'En güçlü ücretsiz Flash · Uzun düşünür' },
 ]
 
 function modelEtiket(m?: string | null): string {
@@ -99,7 +104,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const [surukle, setSurukle] = useState(false)
   const [gecmisAcik, setGecmisAcik] = useState(false)
   const [atacAcik, setAtacAcik] = useState(false)
-  const [ekler, setEkler] = useState<{ id: string; ad: string; metin: string; okunuyor: boolean }[]>([])
+  const [ekler, setEkler] = useState<{ id: string; ad: string; metin: string; okunuyor: boolean; resim?: string; foto?: boolean }[]>([])
   const [genislik, setGenislik] = useState<number>(() => {
     const kayitli = Number(localStorage.getItem(GENISLIK_ANAHTAR))
     return Number.isFinite(kayitli) && kayitli >= MIN_GENISLIK ? kayitli : VARSAYILAN_GENISLIK
@@ -288,24 +293,33 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const dosyaSecildi = async (fl: FileList | null) => {
     const { secilen, atlanan } = zetaDosyaFiltrele(fl, 3 - ekler.length)
     if (!secilen.length) { if (atlanan) s.tost('Uygun okunabilir dosya bulunamadı'); return }
-    if (secilen.some((f) => f.type.startsWith('image/'))) s.tost('ZETA görsellerin içini göremez, yalnız dosya adını alır')
-    else if (atlanan > 0) s.tost(`${secilen.length} dosya eklendi (${atlanan} dosya sınır/tür nedeniyle atlandı)`)
-    const taslak = secilen.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.webkitRelativePath || f.name, metin: '', okunuyor: true }))
+    // Fotoğraf hakkı ayrı ve sınırlıdır: soru başına en çok 2
+    let yer = 2 - ekler.filter((e) => e.foto).length
+    const alinan = secilen.filter((f) => !fotoDosyasi(f) || yer-- > 0)
+    const disarida = atlanan + secilen.length - alinan.length
+    if (disarida > 0) s.tost(`${disarida} dosya eklenmedi (soru başına en çok 3 dosya, 2 fotoğraf)`)
+    const taslak = alinan.map((f, i) => ({ id: `${Date.now()}-${i}`, ad: f.webkitRelativePath || f.name, metin: '', okunuyor: true, foto: fotoDosyasi(f) }))
     setEkler((once) => [...once, ...taslak])
-    for (let i = 0; i < secilen.length; i++) {
-      const metin = await dosyaMetinCikar(secilen[i])
+    for (let i = 0; i < alinan.length; i++) {
       const id = taslak[i].id
-      setEkler((once) => once.map((x) => (x.id === id ? { ...x, metin, okunuyor: false } : x)))
+      if (taslak[i].foto) {
+        const resim = await fotoKucult(alinan[i])
+        if (!resim) s.tost(`${alinan[i].name} açılamadı. JPG ya da PNG dene.`)
+        setEkler((once) => (resim ? once.map((x) => (x.id === id ? { ...x, resim, okunuyor: false } : x)) : once.filter((x) => x.id !== id)))
+      } else {
+        const metin = await dosyaMetinCikar(alinan[i])
+        setEkler((once) => once.map((x) => (x.id === id ? { ...x, metin, okunuyor: false } : x)))
+      }
     }
   }
 
   const gonder = async (metin?: string, ozelMod?: ZetaMod) => {
     const q = (metin ?? soru).trim()
     if ((!q && !ekler.length) || yukleniyor || ekler.some((e) => e.okunuyor)) return
-    const sorMetin = q || `Eklediğim ${ekler.map((e) => e.ad).join(', ')} dosyasını incele ve özetle.`
+    const sorMetin = q || (ekler.every((e) => e.foto) ? 'Fotoğrafta ne görüyorsun? Bir sorun varsa söyle.' : `Eklediğim ${ekler.map((e) => e.ad).join(', ')} dosyasını incele ve özetle.`)
     const secMod = ozelMod ?? 'genel'
     const simdi = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
-    const gonderEkler: ZetaEk[] = ekler.map((e) => ({ ad: e.ad, icerik: e.metin }))
+    const gonderEkler: ZetaEk[] = ekler.map((e) => (e.resim ? { ad: e.ad, icerik: '', resim: e.resim } : { ad: e.ad, icerik: ekMetniSec(e.metin, sorMetin) }))
     const kullaniciM: ZetaMesaj = {
       rol: 'user',
       metin: sorMetin,
@@ -333,11 +347,11 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     sonIstek.current = { sohbet: sohbetId, mod, ekler: istekEkler }
     setBekleyenId(sohbetId)
     try {
-      const r = await zetaSor(metin, mod, veri, ben?.birim, onceki, ben?.id, istekEkler, seviye)
+      const r = await zetaSor(metin, mod, veri, ben?.birim, onceki, ben?.id, istekEkler, seviye, kayitTurleri(ben))
       if (istekNo.current !== no) return
       setKaynak(r.kaynak)
       if (r.kaynak === 'ai') kotaGuncelle(r.kalan, r.limit, r.model)
-      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.hata ? { hata: true } : {}), ...(r.prOneri ? { prOneri: r.prOneri } : {}) }
+      const asistanM: ZetaMesaj = { rol: 'assistant', metin: r.cevap, ...(r.hata ? { hata: true } : {}), ...(r.prOneri ? { prOneri: r.prOneri } : {}), ...(r.kaynaklar?.length ? { kaynaklar: r.kaynaklar } : {}), ...(r.kayitlar?.length ? { kayitlar: r.kayitlar } : {}), ...(r.model ? { model: r.model } : {}), ...(r.yedekModel ? { yedekModel: true } : {}) }
       mesajlariDegistir(sohbetId, (l) => [...l, asistanM])
     } finally {
       if (istekNo.current === no) {
@@ -375,6 +389,33 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
     } finally {
       setPrYukleniyor(null)
     }
+  }
+
+  const mesajDegistir = (i: number, p: Partial<ZetaMesaj>) => { if (aktifId) mesajlariDegistir(aktifId, (l) => l.map((z, j) => (j === i ? { ...z, ...p } : z))) }
+
+  const oyla = async (i: number, oy: ZetaOy['oy'], neden?: ZetaNeden) => {
+    const m = mesajlar[i], sohbetId = aktifId
+    if (!m || !sohbetId) return
+    const eski = m.oy, yeni: ZetaOy = { id: eski?.id ?? yeniId('zo'), oy, neden }
+    const yaz = (o?: ZetaOy) => mesajlariDegistir(sohbetId, (l) => l.map((z, j) => (j === i ? { ...z, oy: o } : z)))
+    yaz(yeni)
+    if (!(await zetaOyla(yeni, m.model, m.kaynaklar))) { yaz(eski); s.tost('Değerlendirme kaydedilemedi') }
+  }
+
+  /** Telefonda panel ekranı kaplar; açılan kayıt görünsün diye kapanır */
+  const kayitAcildi = () => { if (window.innerWidth <= 760) kapat() }
+
+  const kaynakAc = (k: ZetaKaynak) => {
+    if (k.url) return void disAc(k.url)
+    if (!k.id) return
+    kayitAcildi()
+    if (k.tur === 'malzeme') { window.location.hash = `malzeme=${k.id}`; return }
+    if (k.tur === 'test') s.git({ sayfa: 'test', sekme: k.id })
+    else if (k.tur === 'ttr') s.git({ sayfa: 'ttr', sekme: k.id })
+    else if (k.tur === 'gorev') s.git(gorevKonum(veri, k.id, ben!, s.kaptan))
+    else if (k.tur === 'etkinlik') s.git({ sayfa: 'takvim', sekme: k.id })
+    else if (k.tur === 'duyuru') s.git({ sayfa: 'kanal', kanal: 'duyurular' })
+    else s.git({ sayfa: k.tur === 'rapor' ? 'raporlar' : 'arsiv' })
   }
 
   const yeniSohbet = () => {
@@ -518,14 +559,36 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
                       )}
                     </div>
                   )}
+                  {m.kayitlar?.map((k, ki) => (
+                    <ZetaKayitKart key={`${aktifId}-${i}-${ki}`} k={k} acildi={kayitAcildi} bitti={(sonuc) => mesajDegistir(i, { kayitlar: m.kayitlar!.map((x, xi) => (xi === ki ? { ...x, sonuc } : x)) })} />
+                  ))}
+                  {!!m.kaynaklar?.length && (
+                    <div className="zeta-kaynaklar">
+                      <span className="etk">Kaynak</span>
+                      {m.kaynaklar.map((k, ki) => <button key={ki} type="button" className="zeta-kaynak" title={k.ad} onClick={() => kaynakAc(k)}><I n={KAYNAK_IKON[k.tur]} s={12} /><span>{k.ad}</span></button>)}
+                    </div>
+                  )}
+                  {m.yedekModel && <div className="etk zeta-model-not">Seçtiğin model şu an dolu, {modelEtiket(m.model)} cevapladı.</div>}
                   {m.rol === 'assistant' && (
                     <div className="zeta-aksiyonlar">
                       <ZetaKopyalaBtn metin={m.metin} />
+                      {!m.hata && m.model && (
+                        <>
+                          <button type="button" className={`zeta-aksiyon-btn ${m.oy?.oy === 'iyi' ? 'secili' : ''}`} aria-label="İyi cevap" aria-pressed={m.oy?.oy === 'iyi'} title="İyi cevap" onClick={() => void oyla(i, 'iyi')}><I n="thumbs-up" s={13} /></button>
+                          <button type="button" className={`zeta-aksiyon-btn ${m.oy?.oy === 'kotu' ? 'secili' : ''}`} aria-label="Kötü cevap" aria-pressed={m.oy?.oy === 'kotu'} title="Kötü cevap" onClick={() => void oyla(i, 'kotu')}><I n="thumbs-down" s={13} /></button>
+                        </>
+                      )}
                       {i === mesajlar.length - 1 && !yukleniyor && (
                         <button type="button" className="zeta-aksiyon-btn" onClick={() => void yenidenUret()}>
                           <I n="rotate" s={12} /> Yeniden üret
                         </button>
                       )}
+                    </div>
+                  )}
+                  {m.oy?.oy === 'kotu' && !m.oy.neden && (
+                    <div className="zeta-kaynaklar">
+                      <span className="etk">Sorun neydi?</span>
+                      {NEDENLER.map(([id, ad]) => <button key={id} type="button" className="zeta-kaynak" onClick={() => void oyla(i, 'kotu', id)}>{ad}</button>)}
                     </div>
                   )}
                 </div>
@@ -558,14 +621,14 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             {ekler.map((ek) => (
               <div key={ek.id} className="zeta-ek-kart">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <I n="file-text" s={13} c="var(--ton)" />
+                  {ek.resim ? <img className="zeta-ek-foto" src={ek.resim} alt="" /> : <I n={ek.foto ? 'image' : 'file-text'} s={13} c="var(--ton)" />}
                   <b style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ek.ad}</b>
                   {ek.okunuyor && <span className="etk" style={{ fontSize: 11 }}>Okunuyor…</span>}
                   <button type="button" className="ikon-btn" style={{ width: 20, height: 20, marginLeft: 'auto' }} aria-label="Kaldır" onClick={() => setEkler((o) => o.filter((x) => x.id !== ek.id))}>
                     <I n="x" s={11} />
                   </button>
                 </div>
-                <div className="etk" style={{ fontSize: 11 }}>Yalnızca bu sohbet için okunur, Dosya Arşivine kaydedilmez.</div>
+                <div className="etk" style={{ fontSize: 11 }}>{ek.foto ? 'Kaydedilmez. İnsan yüzü görünen fotoğraf ekleme.' : 'Yalnızca bu soru için okunur, Dosya Arşivine kaydedilmez.'}</div>
               </div>
             ))}
           </div>
@@ -611,7 +674,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
               type="file"
               multiple
               hidden
-              accept=".pdf,.kicad_sch,.kicad_pcb,.kicad_pro,.kicad_sym,.md,.txt,.csv,.yaml,.yml,.json,.c,.h,.cpp,.hpp,.py,.ino,.ts,.tsx,.js,image/*"
+              accept=".pdf,.kicad_sch,.kicad_pcb,.kicad_pro,.kicad_sym,.md,.txt,.csv,.yaml,.yml,.json,.c,.h,.cpp,.hpp,.py,.ino,.ts,.tsx,.js,.heic,image/*"
               onChange={(e) => { void dosyaSecildi(e.target.files); e.target.value = '' }}
             />
             <input
@@ -733,7 +796,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
             )}
           </div>
         </div>
-        <div className="zeta-dipnot">ZETA hata yapabilir · Sohbetin yalnızca sana özeldir.</div>
+        <div className="zeta-dipnot">ZETA hata yapabilir. Sorular Google'a gider, kişisel bilgi yazma.</div>
       </form>
       </aside>
     </>

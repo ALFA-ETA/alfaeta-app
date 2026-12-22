@@ -31,7 +31,7 @@ const METIN: { baslik: string; maddeler: string[] }[] = [
   ] },
   { baslik: 'Nerede duruyor, kime gidiyor?', maddeler: [
     'Veriler Supabase\'in Almanya\'daki (Frankfurt) sunucusunda durur. Bağlantı ve sunucudaki kayıtlar şifrelidir ama uçtan uca şifreleme yoktur. Uygulamanın web sürümü Cloudflare üzerinden açılır, telefon bildirimleri cihazının bildirim servisinden geçer.',
-    'ZETA\'ya sorduğun soru, eklediğin metin ve ilgili takım kayıtları cevap için Google\'a, o cevap veremezse NVIDIA\'ya gider. Kayıtlı üye adları kodla değiştirilir ama yazdığın her şey gizlenemez. Bu şirketler yazılanları hizmetlerini geliştirmek için kullanabilir. ZETA\'ya kişisel ya da gizli bilgi yazma.',
+    'ZETA\'ya sorduğun soru, eklediğin metin ya da fotoğraf ve ilgili takım kayıtları cevap için Google\'a, o cevap veremezse NVIDIA\'ya gider. Kayıtlı üye adları kodla değiştirilir ama yazdığın her şey gizlenemez. Bu şirketler yazılanları hizmetlerini geliştirmek için kullanabilir. ZETA\'ya kişisel ya da gizli bilgi yazma.',
     'Bu hizmetler yurt dışındadır. Verilerin satılmaz, reklam için kullanılmaz.',
   ] },
   { baslik: 'Ne kadar süre?', maddeler: [
@@ -110,7 +110,7 @@ export function GizlilikBolumu({ hesabaGit }: { hesabaGit: () => void }) {
     try {
       const sunucu: Record<string, unknown> = {}
       if (ONLINE && sb) {
-        for (const [ad, tablo, alan] of [['zetaSohbetleri', 'zeta_sohbetler', 'uye_id'], ['taahhutnameler', 'taahhutnameler', 'uye_id'], ['cihazlar', 'cihazlar', 'uye_id'], ['bildirimler', 'bildirimler', 'uye_id']] as const) {
+        for (const [ad, tablo, alan] of [['zetaSohbetleri', 'zeta_sohbetler', 'uye_id'], ['zetaDegerlendirmeleri', 'zeta_geri_bildirim', 'uye_id'], ['taahhutnameler', 'taahhutnameler', 'uye_id'], ['cihazlar', 'cihazlar', 'uye_id'], ['bildirimler', 'bildirimler', 'uye_id']] as const) {
           if (mezunMu(u) && tablo === 'zeta_sohbetler') continue
           const { data, error } = await sb.from(tablo).select('*').eq(alan, u.id)
           if (error) throw new Error(error.message)
