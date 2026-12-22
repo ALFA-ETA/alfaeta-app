@@ -281,9 +281,9 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
       )}
 
       {onizle && (
-        <Pencere kapat={() => { setOnizle(null); setTamEkran(false) }} genislik={tamEkran ? 1600 : 1020} style={{ width: tamEkran ? '100vw' : 'min(1020px, calc(100vw - 48px))', maxWidth: '100vw', height: tamEkran ? '100vh' : 'min(88vh, 860px)', maxHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 12, padding: 18 }}>
+        <Pencere kapat={() => { setOnizle(null); setTamEkran(false) }} sinif={`onizleme ${tamEkran ? 'tam' : ''}`} genislik={1020} style={{ width: undefined }}>
           <b style={{ paddingRight: 36, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{onizle.ad}</b>
-          <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: '#1e1e22', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
+          <div className="onizleme-kutu">
             <Suspense fallback={<div className="etk">PDF görüntüleyici yükleniyor…</div>}>
               <PdfGoruntuleyici blob={onizle.blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
             </Suspense>

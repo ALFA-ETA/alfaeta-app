@@ -312,7 +312,7 @@ function TakimKarti() {
   return (
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 95 }} onClick={() => katmanAc(null)} />
-      <div ref={ref} className="acilir" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
+      <div ref={ref} className="acilir takim-kart" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
         <DepoImg src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
         <div style={{ padding: '14px 20px 18px' }}>
           <div style={{ fontWeight: 750, fontSize: 18 }}>{b.ad}</div>
@@ -358,7 +358,7 @@ function AraPenceresi() {
   }, [q, s, mezun])
   const aktifSec = Math.min(sec, Math.max(0, sonuc.length - 1))
   return (
-    <Pencere kapat={() => s.katmanAc(null)} genislik={560} style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
+    <Pencere kapat={() => s.katmanAc(null)} genislik={560} sinif="ara-pencere" style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
       <input
         autoFocus
         className="alan"

@@ -119,7 +119,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
           </label>
         ))}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
+      <div className="pencere-alt" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <span className="etk" style={{ flex: 1, fontSize: 12 }}>{secili.length} çalışma seçildi · dosya İndirilenler klasörüne kaydedilir</span>
         <button className="btn ince" onClick={kapat}>Vazgeç</button>
         <button className="btn" disabled={!secili.length || hazir} onClick={() => void olustur()}><I n="download" s={14} /> Excel dosyası oluştur</button>
