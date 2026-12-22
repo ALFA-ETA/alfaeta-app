@@ -1,7 +1,7 @@
-// Üye Kartları: birim birim sade kartlar (fotoğraf, isim, görev). Karta basınca bölüm, tanıtım, takım geçmişi ve
-// bağlantıların olduğu ayrıntı kartı açılır. Takım web sitesi (alfaeta-web) aynı kayıttan aynı düzenle gösterir;
+// Üye Kartları: birim birim sade kartlar (fotoğraf, isim, görev). Karta basınca ya da fareyle üstüne gelince yanında
+// bölüm, tanıtım, takım geçmişi ve bağlantıların olduğu ayrıntı kartı açılır (telefonda alttan gelir). Takım web sitesi (alfaeta-web) aynı kayıttan aynı düzenle gösterir;
 // kart sitede yalnızca üye kendisi açarsa (siteProfil.gorunsun === true) görünür.
-import { useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { birim, mezunMu, type BirimId, type Uye } from '../data/demo'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { useS } from '../store'
@@ -16,6 +16,12 @@ const grubu = (u: Uye): BirimId => (u.rol === 'ana' ? 'genel' : u.birim)
 const grupAdi = (b: BirimId) => (b === 'genel' ? 'Yönetim' : birim(b).kisa)
 const gorevi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.birim === 'genel' ? 'Yönetim' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : birim(u.birim).kisa)
 
+// Fare fotoğrafların üstünden geçip giderken kartlar yanıp sönmesin
+const ACMA_GECIKMESI = 120, KAPATMA_GECIKMESI = 180, KENAR = 12
+const DAR_EKRAN = '(max-width: 760px)'
+/** sabit: tıklanarak açıldı, fare uzaklaşınca kapanmaz */
+type AcikKart = { id: string; dugme: HTMLButtonElement; sabit: boolean }
+
 function KartFoto({ u }: { u: Uye }) {
   const foto = u.siteProfil?.foto || u.foto
   return (
@@ -26,10 +32,11 @@ function KartFoto({ u }: { u: Uye }) {
   )
 }
 
-function UyeKart({ u, ac }: { u: Uye; ac: () => void }) {
+function UyeKart({ u, acik, bas, geldi, gitti }: { u: Uye; acik: boolean; bas: (d: HTMLButtonElement) => void; geldi: (d: HTMLButtonElement) => void; gitti: () => void }) {
   return (
-    <button type="button" className="uye-kart" onClick={ac}>
-      <KartFoto u={u} />
+    <button type="button" className={`uye-kart ${acik ? 'acik' : ''}`} aria-haspopup="dialog" aria-expanded={acik} onClick={(e) => bas(e.currentTarget)}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') geldi(e.currentTarget) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') gitti() }}>
+      <span className="uye-kart-gorsel"><KartFoto u={u} /><i aria-hidden><I n="id-card" s={18} /></i></span>
       <b translate="no">{u.ad}</b>
       <span>{gorevi(u)}</span>
     </button>
@@ -40,7 +47,23 @@ export default function UyeKartlari() {
   const s = useS()
   const [ara, setAra] = useState('')
   const [suz, setSuz] = useState<'hepsi' | BirimId>('hepsi')
-  const [acik, setAcik] = useState<string | null>(null)
+  const [acik, setAcik] = useState<AcikKart | null>(null)
+  const bekleyen = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(bekleyen.current), [])
+  const kapat = () => { clearTimeout(bekleyen.current); setAcik(null) }
+  const bas = (id: string, dugme: HTMLButtonElement) => {
+    clearTimeout(bekleyen.current)
+    setAcik((a) => (a?.id === id && a.sabit ? null : { id, dugme, sabit: true }))
+  }
+  const geldi = (id: string, dugme: HTMLButtonElement) => {
+    if (matchMedia(DAR_EKRAN).matches) return // alttan açılan kart yalnız basınca gelir
+    clearTimeout(bekleyen.current)
+    bekleyen.current = window.setTimeout(() => setAcik((a) => (a?.sabit ? a : { id, dugme, sabit: false })), ACMA_GECIKMESI)
+  }
+  const gitti = () => {
+    clearTimeout(bekleyen.current)
+    bekleyen.current = window.setTimeout(() => setAcik((a) => (a?.sabit ? a : null)), KAPATMA_GECIKMESI)
+  }
   const [duzenle, setDuzenle] = useState(false)
   const k = ara.trim().toLocaleLowerCase('tr')
   const sira = { ana: 0, kaptan: 1, uye: 2 } as Record<string, number>
@@ -48,7 +71,7 @@ export default function UyeKartlari() {
   const liste = aktif
     .filter((u) => (suz === 'hepsi' || grubu(u) === suz) && (!k || `${u.ad} ${u.okul?.bolum ?? ''}`.toLocaleLowerCase('tr').includes(k)))
     .sort((a, b) => (sira[a.rol] ?? 2) - (sira[b.rol] ?? 2) || a.ad.localeCompare(b.ad, 'tr'))
-  const secili = acik ? s.veri.uyeler.find((u) => u.id === acik) : undefined
+  const secili = acik ? aktif.find((u) => u.id === acik.id) : undefined
   return (
     <>
       <Ust baslik="Üye Kartları" alt={`${aktif.length} üye · ${aktif.filter((u) => u.siteProfil?.gorunsun === true).length} kart sitede yayında`}>
@@ -64,60 +87,86 @@ export default function UyeKartlari() {
           return uyeler.length > 0 && (
             <section key={b} className="uye-kart-grup">
               <h2>{grupAdi(b)}</h2>
-              <div className="uye-kartlar">{uyeler.map((u) => <UyeKart key={u.id} u={u} ac={() => setAcik(u.id)} />)}</div>
+              <div className="uye-kartlar">{uyeler.map((u) => <UyeKart key={u.id} u={u} acik={acik?.id === u.id} bas={(d) => bas(u.id, d)} geldi={(d) => geldi(u.id, d)} gitti={gitti} />)}</div>
             </section>
           )
         })}
         {!liste.length && <div className="bos">Sonuç yok</div>}
       </div>
-      {secili && !duzenle && <KartAyrinti u={secili} kapat={() => setAcik(null)} duzenle={secili.id === s.ben?.id ? () => setDuzenle(true) : undefined} />}
+      {acik && secili && !duzenle && <KartAyrinti key={secili.id} u={secili} acik={acik} kapat={kapat} geldi={() => clearTimeout(bekleyen.current)} gitti={gitti} duzenle={secili.id === s.ben?.id ? () => { kapat(); setDuzenle(true) } : undefined} />}
       {duzenle && <KartDuzenle kapat={() => setDuzenle(false)} />}
     </>
   )
 }
 
-function KartAyrinti({ u, kapat, duzenle }: { u: Uye; kapat: () => void; duzenle?: () => void }) {
+function KartAyrinti({ u, acik, kapat, geldi, gitti, duzenle }: { u: Uye; acik: AcikKart; kapat: () => void; geldi: () => void; gitti: () => void; duzenle?: () => void }) {
   const { veri } = useS()
-  const benim = !!duzenle
+  const kart = useRef<HTMLDivElement>(null)
+  const { dugme, sabit } = acik
+  const kapatRef = useRef(kapat)
+  useEffect(() => { kapatRef.current = kapat })
+
+  // Fotoğrafın sağına, sığmazsa soluna; dar ekranda yeri CSS belirler (alttan açılır)
+  const yerlestir = useCallback(() => {
+    const k = kart.current
+    if (!k || matchMedia(DAR_EKRAN).matches) return
+    const f = (dugme.querySelector('.uye-kart-gorsel') ?? dugme).getBoundingClientRect()
+    if (f.bottom < 0 || f.top > innerHeight) { kapatRef.current(); return }
+    const sagda = f.right + k.offsetWidth + KENAR <= innerWidth
+    k.style.setProperty('--sol', `${sagda ? f.right : Math.max(KENAR, f.left - k.offsetWidth)}px`)
+    k.style.setProperty('--ust', `${Math.max(KENAR, Math.min(f.top, innerHeight - k.offsetHeight - KENAR))}px`)
+  }, [dugme])
+  useLayoutEffect(yerlestir, [yerlestir])
+  useEffect(() => { if (sabit) kart.current?.focus({ preventScroll: true }) }, [sabit])
+  useEffect(() => {
+    const icinde = (e: Event) => e.target instanceof Node && !!kart.current?.contains(e.target)
+    const tus = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (icinde(e)) dugme.focus({ preventScroll: true })
+      kapatRef.current()
+    }
+    const disari = (e: PointerEvent) => { if (!icinde(e) && !(e.target instanceof Node && dugme.contains(e.target))) kapatRef.current() }
+    const kay = (e: Event) => { if (!icinde(e)) yerlestir() }
+    addEventListener('keydown', tus); addEventListener('pointerdown', disari); addEventListener('scroll', kay, true); addEventListener('resize', yerlestir)
+    return () => { removeEventListener('keydown', tus); removeEventListener('pointerdown', disari); removeEventListener('scroll', kay, true); removeEventListener('resize', yerlestir) }
+  }, [dugme, yerlestir])
+
   const bio = u.siteProfil?.bio || u.bio
-  const bagAcik = benim || u.baglantilar?.uygulamadaGoster !== false
+  const bagAcik = !!duzenle || u.baglantilar?.uygulamadaGoster !== false
   const baglar = bagAcik ? baglantiListesi(u.baglantilar) : []
   const eposta = bagAcik ? u.siteProfil?.eposta : undefined
-  const gecmis = takimGecmisi(veri, u)
+  const gecmis = takimGecmisi(veri, u).sort((a, b) => a.sezon.localeCompare(b.sezon))
   return (
-    <Pencere kapat={kapat} genislik={460}>
-      <div className="uk-ayrinti-ust">
-        <KartFoto u={u} />
-        <div>
-          <h2 translate="no">{u.ad}</h2>
-          <div className="uk-gorev">{gorevi(u)}</div>
-          {u.okul?.bolum && <div className="etk">{u.okul.bolum}</div>}
-          <div className="etk">{`Takıma katılış: ${u.katilis}`}</div>
-        </div>
-      </div>
-      {bio && <p className="uk-bio" translate="no">{bio}</p>}
-      {gecmis.length > 0 && (
-        <div className="uk-bolum">
-          <b>Takımdaki geçmişi</b>
-          {gecmis.map((g, i) => <div key={i} className="uk-gecmis"><span className="etk">{g.sezon}</span><span>{g.birim}</span><span className="etk">{g.rol}</span></div>)}
-        </div>
-      )}
-      {(baglar.length > 0 || eposta) && (
-        <div className="uk-bolum">
-          <b>Bağlantılar</b>
-          <div className="baglanti-liste">
-            {baglar.map((x) => (
-              <button key={x.tur} type="button" className="baglanti-oge" title={x.url} onClick={() => void disAc(x.url)}>
-                {x.tur === 'linkedin' ? <LinkedInIkon s={16} /> : x.tur === 'github' ? <GitHubIkon s={16} /> : <I n="globe" s={15} c="var(--ton)" />}
-                <span>{x.ad}</span>
-              </button>
+    <>
+      <div className="uk-perde" onClick={kapat} />
+      <div ref={kart} className="uk-kart" role="dialog" aria-label={u.ad} tabIndex={-1}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') geldi() }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') gitti() }}>
+        <button type="button" className="ikon-btn uk-kapat" onClick={kapat} aria-label="Kapat"><I n="x" s={17} /></button>
+        <h2 translate="no">{u.ad}</h2>
+        <div className="uk-gorev">{gorevi(u)}</div>
+        {u.okul?.bolum && <div className="uk-soluk">{u.okul.bolum}</div>}
+        {bio && <p className="uk-bio" translate="no">{bio}</p>}
+        <div className="uk-katilis">{`Takıma katılış: ${u.katilis}`}</div>
+        {gecmis.length > 0 && (
+          <div className="uk-bolum">
+            <b>Takımdaki ilerleyişi</b>
+            {gecmis.map((g, i) => (
+              <div key={i} className="uk-gecmis">
+                <span className="uk-soluk">{g.sezon}</span>
+                <span><span>{g.rol}</span>{g.birim !== 'Genel' && !g.rol.includes(g.birim) && <>, <span>{g.birim}</span></>}</span>
+              </div>
             ))}
-            {eposta && <button type="button" className="baglanti-oge" onClick={() => void disAc(`mailto:${eposta}`)}><I n="mail" s={15} c="var(--ton)" /><span translate="no">{eposta}</span></button>}
           </div>
-        </div>
-      )}
-      {duzenle && <button type="button" className="btn ince" style={{ width: '100%', marginTop: 18 }} onClick={duzenle}><I n="pencil" s={13} /> Kartımı düzenle</button>}
-    </Pencere>
+        )}
+        {(baglar.length > 0 || eposta) && (
+          <div className="uk-bolum uk-baglar">
+            {eposta && <button type="button" translate="no" onClick={() => void disAc(`mailto:${eposta}`)}>{eposta}</button>}
+            {baglar.map((x) => <button key={x.tur} type="button" title={x.url} onClick={() => void disAc(x.url)}>{x.ad}</button>)}
+          </div>
+        )}
+        {duzenle && <button type="button" className="btn ince" style={{ width: '100%', marginTop: 16 }} onClick={duzenle}><I n="pencil" s={13} /> Kartımı düzenle</button>}
+      </div>
+    </>
   )
 }
 
