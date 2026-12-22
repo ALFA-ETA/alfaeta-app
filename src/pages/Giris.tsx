@@ -61,7 +61,7 @@ export default function Giris() {
   const gir = () => {
     try { localStorage.setItem('alfaeta-son-mail', mail.trim().toLowerCase()) } catch { /* */ }
     const u = kisi()
-    if (u?.donduruldu && u.ayrildi) return setHata('Bu sezon takım kadrosunda değilsin. Dönmek için kaptanına yaz.')
+    if (u?.donduruldu && u.ayrildi) return setHata('Bu sezon takım kadrosunda değilsin. Dönmek ya da verilerini sildirmek için kaptanına yaz.')
     if (u?.donduruldu) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, donduruldu: false } : x)) }))
     if (u?.silinecek) s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: undefined } : x)) }))
     if (!u) {
@@ -105,7 +105,7 @@ export default function Giris() {
     }
     switch (adim) {
       case 'giris': {
-        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        if (!mailOk()) return setHata('Mailini tam gir (ad.soyad@gtu.edu.tr gibi).')
         if (!sifre) return setHata('Şifreni gir.')
         const { error } = await sb!.auth.signInWithPassword({ email: m, password: sifre })
         if (error) return setHata(hataMetni(error))
@@ -116,7 +116,7 @@ export default function Giris() {
         return
       }
       case 'ilk-mail': case 'unut-mail': {
-        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        if (!mailOk()) return setHata('Mailini tam gir (ad.soyad@gtu.edu.tr gibi).')
         const { error } = await sb!.auth.signInWithOtp({ email: m, options: { shouldCreateUser: adim === 'ilk-mail' } })
         if (error) return setHata(hataMetni(error))
         return git(adim === 'ilk-mail' ? 'ilk-kod' : 'unut-kod')
@@ -175,14 +175,14 @@ export default function Giris() {
     const m = mail.trim().toLowerCase()
     switch (adim) {
       case 'giris': {
-        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        if (!mailOk()) return setHata('Mailini tam gir (ad.soyad@gtu.edu.tr gibi).')
         if (!sifre) return setHata('Şifreni gir.')
         const kayitli = hesaplar()[m]
         if (kayitli ? kayitli !== sifre : !sifreUygun(sifre)) return setHata('Mail ya da şifre yanlış.')
         return gir()
       }
       case 'ilk-mail': case 'unut-mail':
-        if (!mailOk()) return setHata('Okul mailini gir (ad.soyad@gtu.edu.tr).')
+        if (!mailOk()) return setHata('Mailini tam gir (ad.soyad@gtu.edu.tr gibi).')
         return git(adim === 'ilk-mail' ? 'ilk-kod' : 'unut-kod')
       case 'ilk-kod': case 'unut-kod':
         if (!/^\d{6}$/.test(kod.trim())) return setHata('Maile gelen 6 haneli kodu gir.')
@@ -192,7 +192,7 @@ export default function Giris() {
         if (!/^AE-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(davet.trim())) return setHata('Davet kodu AE-XXXX-XXXX biçiminde olmalı.')
         if (!kisi()) {
           const d = s.veri.davetler.find((x) => x.kod.toUpperCase() === davet.trim().toUpperCase())
-          if (d && d.mail.trim().toLowerCase() !== m) return setHata('Bu davet kodu başka bir okul mailine ait.')
+          if (d && d.mail.trim().toLowerCase() !== m) return setHata('Bu davet kodu başka bir maile ait.')
           if (!d && davet.trim().toUpperCase() !== 'AE-7K4P-92QX') return setHata('Davet kodu bulunamadı ya da kullanılmış.')
         }
         return git('ilk-sifre')
@@ -211,12 +211,12 @@ export default function Giris() {
   const adimNo = ['ilk-mail', 'ilk-kod', 'ilk-davet', 'ilk-sifre'].indexOf(adim)
   const baslik = adim === 'giris' ? 'Tekrar hoş geldin' : ilk ? 'Takıma katıl' : 'Şifreni sıfırla'
   const aciklama: Record<Adim, React.ReactNode> = {
-    giris: 'Okul mailin ve şifrenle giriş yap.',
-    'ilk-mail': 'İlk girişin mi? Okul mailini yaz, sana bir doğrulama kodu gönderelim.',
+    giris: 'Mailin ve şifrenle giriş yap.',
+    'ilk-mail': 'İlk girişin mi? Davet edildiğin maili yaz, sana bir doğrulama kodu gönderelim.',
     'ilk-kod': <>{mail} adresine 6 haneli bir kod gönderdik.{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</>,
     'ilk-davet': <>Kaptanının sana verdiği kişiye özel davet kodunu gir.{!ONLINE && <b> Demo: AE-7K4P-92QX</b>}</>,
     'ilk-sifre': 'Son adım: bir şifre oluştur. Sonraki girişlerinde mailin ve bu şifreyle gireceksin.',
-    'unut-mail': 'Okul mailini yaz, şifreni sıfırlaman için bir kod gönderelim.',
+    'unut-mail': 'Hesabının mailini yaz, şifreni sıfırlaman için bir kod gönderelim.',
     'unut-kod': <>{mail} adresine 6 haneli bir kod gönderdik. Gelmediyse istenmeyen klasörüne bak.{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</>,
     'unut-sifre': 'Yeni şifreni belirle.',
   }
@@ -242,7 +242,7 @@ export default function Giris() {
           <div className="etk" style={{ fontSize: 13, marginBottom: 16 }}>{aciklama[adim]}</div>
 
           {(adim === 'giris' || adim === 'ilk-mail' || adim === 'unut-mail') && (
-            <div className="form-satir" style={{ marginBottom: 10 }}><label>Okul maili</label><input className="alan" placeholder="ad.soyad@gtu.edu.tr" value={mail} onChange={(e) => setMail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus={adim !== 'giris' || !mail} /></div>
+            <div className="form-satir" style={{ marginBottom: 10 }}><label>E-posta</label><input className="alan" placeholder="ad.soyad@gtu.edu.tr" value={mail} onChange={(e) => setMail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus={adim !== 'giris' || !mail} /></div>
           )}
           {adim === 'giris' && (
             <div className="form-satir" style={{ marginBottom: 4 }}>

@@ -12,6 +12,9 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const ONLINE = !!(URL && KEY)
 export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'alfaeta-oturum' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } }) : null
 
+/** Yeni maile kod yollayıp doğrulamak için ayrı istemci: açık oturuma dokunmaz, cihaza bir şey yazmaz */
+export const geciciIstemci = (): SupabaseClient => createClient(URL!, KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'alfaeta-gecici' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } })
+
 /** Sürüm karşılaştırma: a<b ise negatif */
 export function surumKarsilastir(a: string, b: string): number {
   const p = (v: string) => v.split('-')[0].split('.').map((x) => parseInt(x, 10) || 0)

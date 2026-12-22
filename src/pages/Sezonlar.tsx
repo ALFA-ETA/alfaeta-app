@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroDurum, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Anahtar, Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import GorselGoruntuleyici from '../GorselGoruntuleyici'
 import { resimYukle } from '../depo'
 import { UyeKarti } from './Ekip'
@@ -111,6 +111,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
   const [gorev, setGorev] = useState(duzenle?.gorev ?? '')
   const [durum, setDurum] = useState<KadroDurum>(duzenle?.durum ?? 'tam')
   const [not, setNot] = useState(duzenle?.not ?? '')
+  const [siteOnay, setSiteOnay] = useState(!!duzenle?.siteOnay)
   const seciliUye = seciliUyeId ? s.uye(seciliUyeId) : undefined
   const oneriler = (s.veri.alanlar ?? ALT_SISTEMLER)[bi] ?? []
   const gorevParcalari = gorev.split(',').map((x) => x.trim()).filter(Boolean)
@@ -157,7 +158,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     const bagKaldirildi = !!duzenle?.uye && !seciliUyeId
     const tamEs = bagKaldirildi ? undefined : seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
     if (duzenle) {
-      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
+      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot, siteOnay: (!tamEs && siteOnay) || undefined }
       s.guncelle((v) => ({
         ...v,
         sezonlar: v.sezonlar.map((x) => {
@@ -176,7 +177,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     }
     const k: KadroKisi = tamEs
       ? { id: yeniId('kd'), ad: tamEs.ad, birim: bi, rol, uye: tamEs.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
-      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev, durum: kayitDurum, not: temizNot }
+      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev, durum: kayitDurum, not: temizNot, siteOnay: siteOnay || undefined }
     s.guncelle((v) => ({
       ...v,
       sezonlar: v.sezonlar.map((x) => {
@@ -263,6 +264,15 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
           <input className="alan" value={not} placeholder="Ör. Bahar döneminde ayrıldı" onChange={(e) => setNot(e.target.value)} />
         </div>
       </div>
+      {!seciliUye && (
+        <div className="satir" style={{ margin: '0 0 12px' }}>
+          <div style={{ flex: 1 }}>
+            <b style={{ fontWeight: 550 }}>Adı web sitesinde görünsün</b>
+            <div className="etk">Yalnız kişi onay verdiyse aç ve onay mesajını sakla. Kapalıyken adı siteye hiç gönderilmez.</div>
+          </div>
+          <Anahtar acik={siteOnay} degis={setSiteOnay} />
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
         {duzenle && (
           <button type="button" className="btn kirmizi-cizgi" style={{ marginRight: 'auto' }} onClick={kaldir}>

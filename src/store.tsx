@@ -170,6 +170,8 @@ export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
     ...(yoklamaDetay ? { yoklamaDetay } : {}),
     ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => kal(y.uye)) } : {}),
     duyurular: v.duyurular.map((x) => ({ ...x, gordum: x.gordum.filter(kal) })),
+    kayitlar: v.kayitlar.filter((k) => kal(k.kisi)),
+    sezonlar: v.sezonlar.map((z) => (z.kadro ? { ...z, kadro: z.kadro.map((k) => (k.uye && !kal(k.uye) ? { id: k.id, ad: 'Eski üye', birim: k.birim, rol: k.rol, durum: k.durum } : k)) } : z)),
     kurallarOkuyan: v.kurallarOkuyan.filter(kal),
     ...(v.roller ? { roller: v.roller.map((r) => (r.uyeler ? { ...r, uyeler: r.uyeler.filter(kal) } : r)) } : {}),
   }

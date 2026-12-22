@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { birim, gorevBittiMi, mezunMu, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
+import { AydinlatmaPenceresi, aydinlatmaGerek } from './gizlilik'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
 import { Av, DepoImg, DURUM, I, Pencere } from './ui'
@@ -119,9 +120,10 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {!ONLINE && katman?.startsWith('votol') && <Votol />}
-      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && (!s.turGoruldu.includes(ben.id)
+      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && !aydinlatmaGerek(ben) && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
+      {aydinlatmaGerek(ben) && !katman && <AydinlatmaPenceresi />}
       <BaglantiUyarisi />
       <BildirimDinle />
       <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />

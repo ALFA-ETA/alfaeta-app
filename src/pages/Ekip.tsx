@@ -87,7 +87,7 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
           {u.ad}
           {u.ayrildi && <Rozet c="#E07B39">{u.ayrilisDurum && u.ayrilisDurum !== 'tam' ? KADRO_DURUM[u.ayrilisDurum] : 'Takımdan ayrıldı'}</Rozet>}
         </h2>
-        {u.ayrilisNot && <div className="etk" style={{ fontSize: 13 }}>{u.ayrilisNot}</div>}
+        {s.kaptan && u.ayrilisNot && <div className="etk" style={{ fontSize: 13 }}>{u.ayrilisNot}</div>}
         {u.okul && <div className="okul-satir"><I n="graduation-cap" s={14} />{u.okul.bolum}<span className="etk">· {u.okul.fakulte}</span></div>}
         <RolCubugu u={u} stil={{ margin: '10px 0 12px' }} />
         {u.bio && <div style={{ marginBottom: 10 }}>{u.bio}</div>}
