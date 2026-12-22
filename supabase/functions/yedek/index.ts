@@ -15,7 +15,7 @@ import { Encrypter } from 'npm:age-encryption@0.4.0'
 
 const ACIK_ANAHTAR = 'age1j07nhxy0fx0jdwt4xschql42hun6dfxgs9800ke6nvppmaerde6s527qhy'
 const REPO = 'ALFA-ETA/alfaeta-yedek'
-const REPO_NO = 'YEDEK_REPO_NO'   // ad değişse ya da başkası aynı adı alsa bile yalnız bu repo
+const REPO_NO = '1507374716'   // ad değişse ya da başkası aynı adı alsa bile yalnız bu repo
 
 const GITHUB = 'https://token.actions.githubusercontent.com'
 const anahtarlar = createRemoteJWKSet(new URL(`${GITHUB}/.well-known/jwks`))
