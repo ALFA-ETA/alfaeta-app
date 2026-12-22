@@ -75,7 +75,7 @@ export default function Takvim() {
               </>
             )}
             {gorunum === 'hafta' && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', minHeight: 420 }}>
+              <div className="hafta-izgara" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', minHeight: 420 }}>
                 {Array.from({ length: 7 }, (_, i) => ekle(haftaBas, i)).map((g) => (
                   <div key={g} style={{ borderRight: '1px solid var(--cizgi)', padding: 8, background: g === b ? 'color-mix(in srgb, var(--ton) 6%, var(--panel))' : undefined }} onClick={() => { setSecGun(g); setSecEtk(undefined) }}>
                     <div className="etk" style={{ fontWeight: 600 }}>{tr.kisaGun(g)}</div>

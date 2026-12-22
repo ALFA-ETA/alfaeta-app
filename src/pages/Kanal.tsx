@@ -147,7 +147,7 @@ export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
   }
   return (
     <div className="blok" style={{ marginBottom: 16, borderLeft: `4px solid ${c}` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+      <div className="duyuru-bas" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Av u={ben!} s={26} /><b>Yeni duyuru</b><Rozet c={c}>{rolAdi(ben!)} rengiyle görünür</Rozet>
         <Secici<BirimId> kucuk sagaYasla genislik={150} stil={{ marginLeft: 'auto' }} deger={hedef} degis={setHedef} secenekler={birimSecenek(hedefler)} />
       </div>

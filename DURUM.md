@@ -7,6 +7,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (telefon arayüzü düzeltmeleri, Enes istedi, Claude yazdı; sürüm numarası değişmedi, 26.12 toplu sürümüne girecek):
+  - Fotoğraf ve PDF önizlemesi telefonda ve tablette tam ekran açılır, ekrandan taşmaz. İki parmakla ve çift dokunuşla büyür, parmakla gezilir. Ortak bileşen `src/GorselGoruntuleyici.tsx` (Arşiv, profil fotoğrafı); PDF `src/PdfGoruntuleyici.tsx`.
+  - Pencere, açılır liste, menü ve formlardaki taşmalar `src/styles.css` içinde "Telefon ve tablet düzeltmeleri" bölümünde.
+  - Yalnız Chromium'da telefon/tablet boyutlarıyla denendi; gerçek iPhone'da (Safari) denenmedi.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
