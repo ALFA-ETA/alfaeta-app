@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { birim, type BirimId, type TakimEmoji, type Uye } from './data/demo'
-import { roller } from './roller'
+import { roller, rolUyesi } from './roller'
 import { emojiAra, emojiliMetin } from './emoji'
 import { Av, DepoImg, I } from './ui'
 
@@ -35,7 +35,7 @@ export function beniEtiketliyor(metin: string, ben: Uye) {
   if (ben.rol !== 'uye' && /@kaptanlar(?![\p{L}\d])/u.test(k)) return true
   const r = ROLLER.find(([, b]) => b === ben.birim)
   if (r && k.includes('@' + kucuk(r[0]))) return true
-  return roller().some((x) => !x.oto && x.uyeler?.includes(ben.id) && k.includes('@' + kucuk(x.ad)))
+  return roller().some((x) => !x.oto && rolUyesi(x, ben) && k.includes('@' + kucuk(x.ad)))
 }
 
 export function EtiketliMetin({ metin, uyeler, kisiTik, emojiler = [] }: { metin: string; uyeler: Uye[]; kisiTik?: (u: Uye) => void; emojiler?: TakimEmoji[] }) {

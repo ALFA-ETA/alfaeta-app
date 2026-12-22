@@ -7,10 +7,12 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
-- 22.12.2026 (telefon arayüzü düzeltmeleri, Enes istedi, Claude yazdı; sürüm numarası değişmedi, 26.12 toplu sürümüne girecek):
-  - Fotoğraf ve PDF önizlemesi telefonda ve tablette tam ekran açılır, ekrandan taşmaz. İki parmakla ve çift dokunuşla büyür, parmakla gezilir. Ortak bileşen `src/GorselGoruntuleyici.tsx` (Arşiv, profil fotoğrafı); PDF `src/PdfGoruntuleyici.tsx`.
-  - Pencere, açılır liste, menü ve formlardaki taşmalar `src/styles.css` içinde "Telefon ve tablet düzeltmeleri" bölümünde.
-  - Yalnız Chromium'da telefon/tablet boyutlarıyla denendi; gerçek iPhone'da (Safari) denenmedi.
+- 22.12.2026 (gerçek bildirimler, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - Kime ne gideceğine veritabanı karar verir (`0015_bildirimler.sql`: tetikleyiciler + 5 dakikada bir `hatirlatma_uret`). Telefon ve tarayıcıya `bildirim-gonder` işlevi Web Push ile yollar (uygulama kapalıyken de gelir), masaüstü uygulaması `bildirimler` tablosunu canlı dinler (yalnız açıkken). Cihaz tarafı `src/bildirim.tsx` ve `public/sw.js`.
+  - Gidenler: görev (yeni, hatırlatma, geri gönderme, onay bekleyen), etiket, duyuru, toplantı, kritik arıza. Zamanlı: toplantıdan 15 dk önce ve başlarken, son günden bir gün önce 10.00, raporu olmayana pazar 20.00.
+  - Yeni bir bildirim türü eklerken istemciye değil 0015'teki kalıba (yeni migration ile) ekle. Tetikleyici hatası asıl kaydı engellememeli.
+  - VAPID anahtarı elle girilmez: işlev ilk çalışmada üretir, gizli yarısı Supabase Vault'ta durur.
+  - CANLIDA (22.12, Enes onayladı): `bildirim-gonder` işlevi (verify_jwt kapalı), `0015` ve VAPID anahtarı hazır; web PR #169 birleşince yayınlanır. KALAN: masaüstü için yeni sürüm etiketi. Gerçek telefonda ve Mac/Windows'ta henüz denenmedi.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
@@ -18,6 +20,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Malzeme: Stok / Siparişler sekmeleri (`src/pages/MalzemeSiparis.tsx`): istek, kaptan onayı, sipariş, geldi (stoğa eklenir).
   - Sezon çizelgesi İSTENMİYOR (Enes): mevcut Takvim kalıyor.
   - SIRA ÖNEMLİ: `0013_gorev_akisi_ve_yanitlar.sql` canlıya PR birleştirilmeden ÖNCE uygulanır (birleşince web kendiliğinden yayınlanır). Uygulanmazsa yanıt düğmeleri gizli kalır, ortak görevde ekip güncellemesi reddedilir. 0013 uygulandıktan sonra eski sürümde üyenin "Bitti"si reddedilir; masaüstü de aynı gün güncellenmeli.
+- 22.12.2026 (telefon arayüzü düzeltmeleri, Enes istedi, Claude yazdı; sürüm numarası değişmedi, 26.12 toplu sürümüne girecek):
+  - Fotoğraf ve PDF önizlemesi telefonda ve tablette tam ekran açılır, ekrandan taşmaz. İki parmakla ve çift dokunuşla büyür, parmakla gezilir. Ortak bileşen `src/GorselGoruntuleyici.tsx` (Arşiv, profil fotoğrafı); PDF `src/PdfGoruntuleyici.tsx`.
+  - Pencere, açılır liste, menü ve formlardaki taşmalar `src/styles.css` içinde "Telefon ve tablet düzeltmeleri" bölümünde.
+  - Yalnız Chromium'da telefon/tablet boyutlarıyla denendi; gerçek iPhone'da (Safari) denenmedi.
 - 21.12.2026 (kod incelemesi, Claude; sürüm numarası değişmedi): v0.5.5 ile v0.6.4 arasında gelen kod tek tek gözden geçirildi.
   - Eşitleme: tam okuma 30 sn yerine canlı bağlantı varken 15 dk'da, yokken 60 sn'de bir. Okuma sırasında gelen canlı değişiklikler kaybolmaz.
   - Giriş ve cihazlar: "Çıkış yap" yalnız bu cihazı kapatır (önceden bütün cihazları kapatıyordu), "Kaldır" o cihazın oturumunu gerçekten kapatır (0012 gerekir), üyeliği olmayan hesap davet kodu adımına gider.

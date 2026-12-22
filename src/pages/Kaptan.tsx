@@ -541,7 +541,7 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const hatirlat = () => {
     const z = new Date().toISOString(), anahtarlar = new Set(hatirlatilacak.map(gorevAnahtar))
     s.guncelle((v) => ({ ...v, gorevler: v.gorevler.map((g) => (anahtarlar.has(gorevAnahtar(g)) ? { ...g, hatirlatma: { kisi: ben!.id, zaman: z } } : g)) }))
-    s.tost('Hatırlatma, görev sahiplerinin uygulama bildirimlerine eklendi')
+    s.tost('Hatırlatma görev sahiplerine gönderildi')
   }
   const acikGorev = veri.gorevler.find((g) => g.id === acik)
   /** x, şu an düzenlenen görevi (dolaylı da olsa) bekliyor mu: iki iş birbirini beklemesin */
@@ -693,7 +693,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
       <div className="blok">
         <h3>Bu hafta yazmayanlar <span className="a">{yazmayan.length}</span></h3>
         {yazmayan.map((u) => <div key={u.id} className="satir"><Av u={u} s={24} /><span style={{ fontSize: 13 }}>{u.ad}</span></div>)}
-        {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olan herkes hatırlatmayı Bugün sayfasındaki bildirimlerde görür.</div>}
+        {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olanlara pazar 20.00'de bildirim gider.</div>}
       </div>
     </div>
   )
