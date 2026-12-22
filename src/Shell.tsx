@@ -39,6 +39,7 @@ import { pencereModu } from './pencereBoyut'
 import { kisayolAl, kisayolEslesir, kisayolYazi, KMD } from './kisayol'
 import { TakimLogo } from './ozelGun'
 import { RozetKutlama } from './rozet'
+import { BildirimDinle } from './bildirim'
 
 export const rolAdi = (u: Uye) => (u.rol === 'ana' ? 'Takım Kaptanı' : u.rol === 'kaptan' ? `${birim(u.birim).kisa} Kaptanı` : `${birim(u.birim).kisa} · ${u.etiketler[0] ?? 'Üye'}`)
 
@@ -122,6 +123,7 @@ export default function Shell() {
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
       <BaglantiUyarisi />
+      <BildirimDinle />
       <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
       <Tostlar />
     </>
@@ -142,9 +144,9 @@ function Icerik() {
     case 'raporlar': return <Raporlar />
     case 'ttr': return <TTR />
     case 'hazirlik': return <TeknikHazirlik />
-    case 'test': return <TestGunlugu />
+    case 'test': return <TestGunlugu key={konum.sekme} />
     case 'malzeme': return <MalzemeSayfasi />
-    case 'takvim': return <Takvim />
+    case 'takvim': return <Takvim key={konum.sekme} />
     case 'ekip': return <Ekip />
     case 'arsiv': return <Arsiv />
     case 'sezonlar': return <Sezonlar />

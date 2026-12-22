@@ -11,6 +11,7 @@ import { Banner, bannerTuru } from '../bannerlar'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { hesaplar, SifreAlan, sifreKaydet, SifreKurallari, sifreUygun } from './Giris'
 import { TakimLogo } from '../ozelGun'
+import { BildirimCihaz } from '../bildirim'
 import GorselKirp from '../GorselKirp'
 import { KISAYOLLAR, kisayolAl, kisayolTuslar, kisayolYazi, KMD, olaydanKisayol, VARSAYILAN_KISAYOLLAR, type KisayolId } from '../kisayol'
 import { baglantiListesi, GitHubIkon, githubTemizle, LinkedInIkon, linkedinTemizle, webTemizle } from '../baglanti'
@@ -371,15 +372,16 @@ function RenkKadrani() {
 function Bildirim() {
   const { ayar, ayarla, t } = useS()
   const b = ayar.bildirim
-  const l: [keyof typeof b, string, string][] = [
-    ['duyuru', 'Duyurular', 'Kaptanlar yeni duyuru yazınca'], ['gorev', 'Görevler', 'Sana görev verilince ve son güne bir gün kala'],
-    ['toplanti', 'Toplantı ve çalışmalar', 'Planlanınca, 15 dakika önce ve başlarken'], ['mesaj', 'Kanal mesajları', 'Sadece senden bahsedilince (@adın)'], ['ses', 'Bildirim sesi', 'Bildirim gelince kısa bir ses çalar'],
+  const l: [Exclude<keyof typeof b, 'mesaj'>, string, string][] = [
+    ['duyuru', 'Duyurular', 'Kaptanlar yeni duyuru yazınca'], ['gorev', 'Görevler', 'Yeni görev, geri gönderilen ve onay bekleyen işler, son günden bir gün önce ve haftalık rapor'],
+    ['toplanti', 'Toplantılar', 'Planlanınca, 15 dakika önce ve başlarken'], ['etiket', 'Etiketler', 'Kanalda senden bahsedilince. Kanala özel seçim kanalın zil düğmesinde'], ['ses', 'Bildirim sesi', 'Bildirim gelince kısa bir ses çalar'],
   ]
   return (
     <>
       <h2>{t('Bildirimler')}</h2>
-      <div className="etk" style={{ marginBottom: 12 }}>Bildirimler sistem bildirim merkezine düşer.</div>
-      {l.map(([k, a, alt]) => <div key={k} className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{a}</b><div className="etk">{alt}</div></div><Anahtar acik={b[k]} degis={(v) => ayarla({ bildirim: { ...b, [k]: v } })} /></div>)}
+      <BildirimCihaz />
+      {l.map(([k, a, alt]) => <div key={k} className="satir"><div style={{ flex: 1 }}><b style={{ fontWeight: 550 }}>{a}</b><div className="etk">{alt}</div></div><Anahtar acik={b[k] ?? true} degis={(v) => ayarla({ bildirim: { ...b, [k]: v } })} /></div>)}
+      <div className="etk" style={{ marginTop: 12 }}>Kritik arızalar bu seçimlerden bağımsız gelir. Durumun "Rahatsız etmeyin" iken hiç bildirim gelmez.</div>
     </>
   )
 }

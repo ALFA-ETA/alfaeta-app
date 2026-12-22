@@ -5,6 +5,7 @@ import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
+import { BildirimDaveti } from '../bildirim'
 import { siparisAsama } from './MalzemeSiparis'
 import { useS } from '../store'
 import { Av, ekleriYukle, EkKart, I, Pencere, Secici, Rozet, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
@@ -40,6 +41,8 @@ export default function Bugun() {
     ]),
     ...(bt.gorev ? tekilGorevler(veri.gorevler.filter((g) => g.atayan === ben!.id || g.atanan === ben!.id)) : []).flatMap((g) => (g.yorumlar ?? []).filter((y) => y.kisi !== ben!.id && y.zaman >= gun(-7) && y.zaman !== g.iade?.zaman).slice(-1).map((y) => ({ id: `yor-${y.id}`, ik: 'message-square', u: s.uye(y.kisi), baslik: `Yorum: ${g.baslik}`, alt: y.metin, zaman: yerelZaman(y.zaman), git: () => gorevAc(g) }))),
     ...(bt.gorev ? onaylar : []).map((g) => ({ id: `kon-${gorevAnahtar(g)}-${g.asamaZaman ?? ''}`, ik: 'check', u: s.uye(g.atanan), baslik: `Onayını bekliyor: ${g.baslik}`, alt: s.uye(g.atanan)?.ad ?? '', zaman: yerelZaman(g.asamaZaman ?? `${b}T00:00`), git: () => gorevAc(g) })),
+    // Kritik arıza: arızanın birimi ve bütün kaptanlar (sunucudaki ariza_bildirim ile aynı kural)
+    ...veri.testler.filter((x) => x.tur === 'ariza' && x.onem === 'kritik' && x.sonuc !== 'cozuldu' && x.gecmis?.[0]?.kisi !== ben!.id && (s.kaptan || x.birim === 'genel' || x.birim === ben!.birim)).map((x) => ({ id: `a-${x.id}`, ik: 'alert', u: s.uye(x.gecmis?.[0]?.kisi ?? ''), baslik: `Kritik arıza: ${x.baslik}`, alt: [birim(x.birim).kisa, x.altSistem].filter(Boolean).join(' · '), zaman: `${x.tarih}T${x.saat || '00:00'}`, git: () => s.git({ sayfa: 'test', sekme: x.id }) })),
     // Gelemeyenler bütün kaptanlara nedeniyle düşer
     ...(s.kaptan ? veri.yanitlar ?? [] : []).filter((y) => y.yanit === 'gelmez' && y.uye !== ben!.id).flatMap((y) => {
       const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
@@ -103,6 +106,7 @@ export default function Bugun() {
       </Ust>
       <div className="icerik">
         <OzelGunSerit />
+        <BildirimDaveti />
         <div className="bugun-akis">
           <div className="blok" data-tur="beklenenler">
             <h3>Senden beklenenler {isler.length > 0 && <span className="a">{isler.length} iş</span>}</h3>

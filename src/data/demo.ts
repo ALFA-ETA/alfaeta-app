@@ -18,7 +18,7 @@ export interface UyeGorunum {
   yan?: 'sol' | 'sag'
   renkliYan?: boolean
   dil?: 'tr' | 'en'
-  bildirim?: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; ses: boolean }
+  bildirim?: { duyuru: boolean; gorev: boolean; toplanti: boolean; mesaj: boolean; etiket?: boolean; ses: boolean }
   uygulamaDurumu?: boolean
   projeGoster?: boolean
   kisayollar?: Record<string, string | undefined>

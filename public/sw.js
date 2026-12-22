@@ -52,3 +52,27 @@ self.addEventListener('fetch', (event) => {
   else if (url.pathname.startsWith('/assets/')) event.respondWith(varlik(event.request))
   else event.respondWith(fetch(event.request).catch(async () => (await caches.match(event.request)) || Response.error()))
 })
+
+// Bildirimler: içeriği sunucu şifreli yollar (supabase/functions/bildirim-gonder)
+self.addEventListener('push', (event) => {
+  let b = {}
+  try { b = event.data ? event.data.json() : {} } catch (e) { /* bozuk içerik: genel bildirim gösterilir */ }
+  event.waitUntil(self.registration.showNotification(b.baslik || 'Alfa Eta', {
+    body: b.metin || '', icon: '/icon-192.png', tag: b.anahtar, silent: !!b.sessiz, lang: 'tr',
+    data: { anahtar: b.anahtar, hedef: b.hedef },
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const bildirim = event.notification.data || {}
+  event.waitUntil((async () => {
+    const pencereler = await self.clients.matchAll({ type: 'window' })
+    const p = pencereler.find((x) => x.focused) || pencereler[0]
+    if (p) {
+      p.postMessage({ tur: 'bildirim-ac', bildirim })
+      try { await p.focus(); return } catch (e) { /* öne getirilemedi: yeni pencere */ }
+    }
+    await self.clients.openWindow('/#bildirim=' + encodeURIComponent(JSON.stringify(bildirim)))
+  })())
+})
