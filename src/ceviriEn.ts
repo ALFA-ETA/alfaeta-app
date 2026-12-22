@@ -1903,7 +1903,13 @@ export const EN_EK: Record<string, string> = {
   "Geçerli bir e-posta adresi gir.": "Enter a valid email address.",
   "Açık ve düz bir arka planın önünde, omuzdan yukarısı görünen bir fotoğraf en iyi durur. Arka planı silinmiş PNG de olur.": "A photo from the shoulders up in front of a plain light background looks best. A PNG with the background removed also works.",
   "İletişim maili (isteğe bağlı)": "Contact email (optional)",
-  "Açarsan fotoğrafın, adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takım geçmişin ve bağlantıların herkese açık olur. Kapatınca siteden kalkar.": "If you turn this on, your photo, name, unit, areas, department, intro, contact email if entered, team history and links become public. Turning it off removes you from the site.",
+  "Açarsan fotoğrafın, adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takıma katıldığın yıl, sezon sezon görevlerin ve bağlantıların herkese açık olur. Kart fotoğrafını kaptanın da yükleyebilir. Kapatınca siteden kalkar.": "If you turn this on, your photo, name, unit, areas, department, intro, contact email if entered, the year you joined, your role in each season and your links become public. Your captain can also upload your card photo. Turning it off removes you from the site.",
+  "Kart fotoğrafı yükle": "Upload card photo",
+  "Kart fotoğrafı güncellendi": "Card photo updated",
+  "Üyenin kart fotoğrafını yükledi": "Uploaded the member's card photo",
+  "Web sitesi": "Website",
+  "Okul mailimi yaz": "Use my school email",
+  "Boşsa kimse görmez": "Hidden if left empty",
   "Birim birim takım. Bir karta basınca bölümü, tanıtımı ve bağlantıları açılır. Takımın web sitesi de bilgiyi buradan alır.": "The team, unit by unit. Press a card to open the department, intro and links. The team website reads from here too.",
 }
 

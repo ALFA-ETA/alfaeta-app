@@ -2,7 +2,7 @@
 // bölüm, tanıtım, takım geçmişi ve bağlantıların olduğu ayrıntı kartı açılır (telefonda alttan gelir). Takım web sitesi (alfaeta-web) aynı kayıttan aynı düzenle gösterir;
 // kart sitede yalnızca üye kendisi açarsa (siteProfil.gorunsun === true) görünür.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { birim, mezunMu, type BirimId, type Uye } from '../data/demo'
+import { aktifSezon, birim, mezunMu, type BirimId, type Uye } from '../data/demo'
 import { GTU_FAKULTELER } from '../data/gtu'
 import { useS } from '../store'
 import { Anahtar, basHarf, DepoImg, disAc, I, Pencere, Secici, Sekme, Ust } from '../ui'
@@ -25,22 +25,37 @@ type AcikKart = { id: string; dugme: HTMLButtonElement; sabit: boolean }
 function KartFoto({ u }: { u: Uye }) {
   const foto = u.siteProfil?.foto || u.foto
   return (
-    <span className="uye-kart-foto">
+    <span className="uye-kart-foto" style={{ ['--c' as string]: birim(grubu(u)).renk }}>
       <span translate="no" aria-hidden>{basHarf(u.ad)}</span>
       {foto && <DepoImg src={foto} alt="" />}
     </span>
   )
 }
 
-function UyeKart({ u, acik, bas, geldi, gitti }: { u: Uye; acik: boolean; bas: (d: HTMLButtonElement) => void; geldi: (d: HTMLButtonElement) => void; gitti: () => void }) {
+function UyeKart({ u, acik, bas, geldi, gitti, fotoYukle }: { u: Uye; acik: boolean; fotoYukle?: (f?: File) => void; bas: (d: HTMLButtonElement) => void; geldi: (d: HTMLButtonElement) => void; gitti: () => void }) {
   return (
-    <button type="button" className={`uye-kart ${acik ? 'acik' : ''}`} aria-haspopup="dialog" aria-expanded={acik} onClick={(e) => bas(e.currentTarget)}
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') geldi(e.currentTarget) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') gitti() }}>
-      <span className="uye-kart-gorsel"><KartFoto u={u} /><i aria-hidden><I n="id-card" s={18} /></i></span>
-      <b translate="no">{u.ad}</b>
-      <span>{gorevi(u)}</span>
-    </button>
+    <div className="uye-kart-kutu">
+      <button type="button" className={`uye-kart ${acik ? 'acik' : ''}`} aria-haspopup="dialog" aria-expanded={acik} onClick={(e) => bas(e.currentTarget)}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') geldi(e.currentTarget) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') gitti() }}>
+        <span className="uye-kart-gorsel"><KartFoto u={u} /><i aria-hidden><I n="id-card" s={18} /></i></span>
+        <b translate="no">{u.ad}</b>
+        <span>{gorevi(u)}</span>
+      </button>
+      {fotoYukle && (
+        <label className="uye-kart-yukle" title="Kart fotoğrafı yükle"><I n="camera" s={15} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Kart fotoğrafı yükle" onChange={(e) => { fotoYukle(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+      )}
+    </div>
   )
+}
+
+function gorselOku(f: File | undefined, ac: (dataUrl: string) => void, hata: (m: string) => void) {
+  if (!f) return
+  const r = new FileReader()
+  r.onload = () => ac(String(r.result))
+  r.onerror = () => hata('Görsel açılamadı, JPG veya PNG dene')
+  r.readAsDataURL(f)
 }
 
 export default function UyeKartlari() {
@@ -65,6 +80,17 @@ export default function UyeKartlari() {
     bekleyen.current = window.setTimeout(() => setAcik((a) => (a?.sabit ? a : null)), KAPATMA_GECIKMESI)
   }
   const [duzenle, setDuzenle] = useState(false)
+  const [yukle, setYukle] = useState<{ uye: Uye; kaynak: string } | null>(null)
+  // Kaptan, üyenin yalnız kart fotoğrafını değiştirebilir (veritabanında da böyle: 0014_uye_karti.sql)
+  const fotoKaydet = async (dataUrl: string) => {
+    const uye = yukle!.uye
+    try {
+      const foto = await resimYukle(dataUrl, 'uye-karti', `profil/${uye.id}`)
+      s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === uye.id ? { ...x, siteProfil: { ...x.siteProfil, foto } } : x)) }))
+      s.kaydet('uye', 'Üyenin kart fotoğrafını yükledi', uye.ad)
+      s.tost('Kart fotoğrafı güncellendi')
+    } catch (er) { s.tost(er instanceof Error ? er.message : String(er)) }
+  }
   const k = ara.trim().toLocaleLowerCase('tr')
   const sira = { ana: 0, kaptan: 1, uye: 2 } as Record<string, number>
   const aktif = s.veri.uyeler.filter((u) => !u.ayrildi && !u.donduruldu && !mezunMu(u))
@@ -87,20 +113,60 @@ export default function UyeKartlari() {
           return uyeler.length > 0 && (
             <section key={b} className="uye-kart-grup">
               <h2>{grupAdi(b)}</h2>
-              <div className="uye-kartlar">{uyeler.map((u) => <UyeKart key={u.id} u={u} acik={acik?.id === u.id} bas={(d) => bas(u.id, d)} geldi={(d) => geldi(u.id, d)} gitti={gitti} />)}</div>
+              <div className="uye-kartlar">{uyeler.map((u) => <UyeKart key={u.id} u={u} acik={acik?.id === u.id} bas={(d) => bas(u.id, d)} geldi={(d) => geldi(u.id, d)} gitti={gitti}
+                fotoYukle={s.kaptan && u.id !== s.ben?.id ? (f) => { kapat(); gorselOku(f, (kaynak) => setYukle({ uye: u, kaynak }), s.tost) } : undefined} />)}</div>
             </section>
           )
         })}
         {!liste.length && <div className="bos">Sonuç yok</div>}
       </div>
       {acik && secili && !duzenle && <KartAyrinti key={secili.id} u={secili} acik={acik} kapat={kapat} geldi={() => clearTimeout(bekleyen.current)} gitti={gitti} duzenle={secili.id === s.ben?.id ? () => { kapat(); setDuzenle(true) } : undefined} />}
+      {yukle && <GorselKirp kaynak={yukle.kaynak} tur="kart" kapat={() => setYukle(null)} uygula={fotoKaydet} />}
       {duzenle && <KartDuzenle kapat={() => setDuzenle(false)} />}
     </>
   )
 }
 
-function KartAyrinti({ u, acik, kapat, geldi, gitti, duzenle }: { u: Uye; acik: AcikKart; kapat: () => void; geldi: () => void; gitti: () => void; duzenle?: () => void }) {
+/** Kartın yazılı kısmı; ayrıntı kartı ile düzenlemedeki önizleme aynı içeriği gösterir. hepsi: gizlenen bağlantılar da görünür */
+function KartIcerik({ u, hepsi }: { u: Uye; hepsi: boolean }) {
   const { veri } = useS()
+  const bio = u.siteProfil?.bio || u.bio
+  const bagAcik = hepsi || u.baglantilar?.uygulamadaGoster !== false
+  const baglar = bagAcik ? baglantiListesi(u.baglantilar) : []
+  const eposta = bagAcik ? u.siteProfil?.eposta : undefined
+  const kayitli = takimGecmisi(veri, u).sort((a, b) => a.sezon.localeCompare(b.sezon))
+  const gecmis = kayitli.length ? kayitli : [{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'uye' ? 'Üye' : gorevi(u) }]
+  return (
+    <>
+      <h2 translate="no">{u.ad}</h2>
+      <div className="uk-gorev">{gorevi(u)}</div>
+      {u.okul?.bolum && <div className="uk-soluk">{u.okul.bolum}</div>}
+      {bio && <p className="uk-bio" translate="no">{bio}</p>}
+      <div className="uk-katilis">{`Takıma katılış: ${u.katilis}`}</div>
+      <div className="uk-bolum">
+        <b>Takımdaki ilerleyişi</b>
+        {gecmis.map((g, i) => (
+          <div key={i} className="uk-gecmis">
+            <span className="uk-soluk">{g.sezon}</span>
+            <span><span>{g.rol}</span>{g.birim !== 'Genel' && !g.rol.includes(g.birim) && <>, <span>{g.birim}</span></>}</span>
+          </div>
+        ))}
+      </div>
+      {(baglar.length > 0 || eposta) && (
+        <div className="uk-bolum uk-baglar">
+          {eposta && <button type="button" onClick={() => void disAc(`mailto:${eposta}`)}><I n="mail" s={17} /><span translate="no">{eposta}</span></button>}
+          {baglar.map((x) => (
+            <button key={x.tur} type="button" title={x.url} onClick={() => void disAc(x.url)}>
+              {x.tur === 'linkedin' ? <LinkedInIkon s={17} /> : x.tur === 'github' ? <GitHubIkon s={17} /> : <I n="globe" s={16} />}<span>{x.ad}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function KartAyrinti({ u, acik, kapat, geldi, gitti, duzenle }: { u: Uye; acik: AcikKart; kapat: () => void; geldi: () => void; gitti: () => void; duzenle?: () => void }) {
   const kart = useRef<HTMLDivElement>(null)
   const { dugme, sabit } = acik
   const kapatRef = useRef(kapat)
@@ -131,39 +197,13 @@ function KartAyrinti({ u, acik, kapat, geldi, gitti, duzenle }: { u: Uye; acik: 
     return () => { removeEventListener('keydown', tus); removeEventListener('pointerdown', disari); removeEventListener('scroll', kay, true); removeEventListener('resize', yerlestir) }
   }, [dugme, yerlestir])
 
-  const bio = u.siteProfil?.bio || u.bio
-  const bagAcik = !!duzenle || u.baglantilar?.uygulamadaGoster !== false
-  const baglar = bagAcik ? baglantiListesi(u.baglantilar) : []
-  const eposta = bagAcik ? u.siteProfil?.eposta : undefined
-  const gecmis = takimGecmisi(veri, u).sort((a, b) => a.sezon.localeCompare(b.sezon))
   return (
     <>
       <div className="uk-perde" onClick={kapat} />
       <div ref={kart} className="uk-kart" role="dialog" aria-label={u.ad} tabIndex={-1}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') geldi() }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') gitti() }}>
         <button type="button" className="ikon-btn uk-kapat" onClick={kapat} aria-label="Kapat"><I n="x" s={17} /></button>
-        <h2 translate="no">{u.ad}</h2>
-        <div className="uk-gorev">{gorevi(u)}</div>
-        {u.okul?.bolum && <div className="uk-soluk">{u.okul.bolum}</div>}
-        {bio && <p className="uk-bio" translate="no">{bio}</p>}
-        <div className="uk-katilis">{`Takıma katılış: ${u.katilis}`}</div>
-        {gecmis.length > 0 && (
-          <div className="uk-bolum">
-            <b>Takımdaki ilerleyişi</b>
-            {gecmis.map((g, i) => (
-              <div key={i} className="uk-gecmis">
-                <span className="uk-soluk">{g.sezon}</span>
-                <span><span>{g.rol}</span>{g.birim !== 'Genel' && !g.rol.includes(g.birim) && <>, <span>{g.birim}</span></>}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {(baglar.length > 0 || eposta) && (
-          <div className="uk-bolum uk-baglar">
-            {eposta && <button type="button" translate="no" onClick={() => void disAc(`mailto:${eposta}`)}>{eposta}</button>}
-            {baglar.map((x) => <button key={x.tur} type="button" title={x.url} onClick={() => void disAc(x.url)}>{x.ad}</button>)}
-          </div>
-        )}
+        <KartIcerik u={u} hepsi={!!duzenle} />
         {duzenle && <button type="button" className="btn ince" style={{ width: '100%', marginTop: 16 }} onClick={duzenle}><I n="pencil" s={13} /> Kartımı düzenle</button>}
       </div>
     </>
@@ -201,13 +241,7 @@ function KartDuzenle({ kapat }: { kapat: () => void }) {
     s.tost('Üye kartın güncellendi')
     kapat()
   }
-  const fotoSec = (f?: File) => {
-    if (!f) return
-    const r = new FileReader()
-    r.onload = () => setKirp(String(r.result))
-    r.onerror = () => s.tost('Görsel açılamadı, JPG veya PNG dene')
-    r.readAsDataURL(f)
-  }
+  const fotoSec = (f?: File) => gorselOku(f, setKirp, s.tost)
   const fotoUygula = async (dataUrl: string) => {
     try {
       siteGuncelle({ foto: await resimYukle(dataUrl, 'uye-karti', `profil/${u.id}`) })
@@ -217,53 +251,62 @@ function KartDuzenle({ kapat }: { kapat: () => void }) {
   const fakulte = GTU_FAKULTELER.find((x) => x.ad === u.okul?.fakulte)
   const yaz = (f: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { f(e.target.value); setHata('') }
 
+  // Önizleme yazılanları kaydetmeden gösterir; geçersiz bağlantı önizlemede görünmez
+  const onizleme: Uye = {
+    ...u,
+    siteProfil: { ...sp, bio: bio.trim() || undefined, eposta: eposta.trim() || undefined },
+    baglantilar: { ...b, linkedin: linkedinTemizle(linkedin) || undefined, github: githubTemizle(github) || undefined, web: webTemizle(web) || undefined },
+  }
+
   // Kırpma açıkken bu pencere çizilmez: Esc yalnız kırpmayı kapatır, yazılanlar kaybolmaz
   if (kirp) return <GorselKirp kaynak={kirp} tur="kart" kapat={() => setKirp(null)} uygula={fotoUygula} />
   return (
-    <Pencere kapat={kapat} genislik={620}>
+    <Pencere kapat={kapat} genislik={900}>
       <h2>Kartımı düzenle</h2>
-      <div className="uk-form">
-        <div className="uk-form-foto">
-          <div style={{ width: 128 }}><KartFoto u={u} /></div>
-          <div>
-            <div className="etk">Açık ve düz bir arka planın önünde, omuzdan yukarısı görünen bir fotoğraf en iyi durur. Arka planı silinmiş PNG de olur.</div>
-            <div className="uk-dugmeler">
-              <label className="btn ince kucuk tiklanabilir"><I n="camera" s={13} /> Fotoğraf seç
-                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { fotoSec(e.target.files?.[0]); e.target.value = '' }} />
-              </label>
-              {sp.foto && <button type="button" className="btn ince kucuk" onClick={() => siteGuncelle({ foto: undefined })}>Profil fotoğrafımı kullan</button>}
+      <div className="uk-duzen">
+        <div className="uk-onizleme">
+          <KartFoto u={u} />
+          <div className="uk-dugmeler">
+            <label className="btn ince kucuk tiklanabilir"><I n="camera" s={13} /> Fotoğraf seç
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { fotoSec(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+            {sp.foto && <button type="button" className="btn ince kucuk" onClick={() => siteGuncelle({ foto: undefined })}>Profil fotoğrafımı kullan</button>}
+          </div>
+          <div className="etk" style={{ marginTop: 8 }}>Açık ve düz bir arka planın önünde, omuzdan yukarısı görünen bir fotoğraf en iyi durur. Arka planı silinmiş PNG de olur.</div>
+          <div className="uk-onizleme-ic"><KartIcerik u={onizleme} hepsi /></div>
+        </div>
+        <div className="uk-form">
+          <div className="form-satir"><label>Okuduğun bölüm</label>
+            <div className="uk-dugmeler" style={{ marginTop: 0 }}>
+              <Secici<string> genislik={240} yer="Fakülte seç" deger={u.okul?.fakulte} degis={(f) => guncelle((x) => ({ okul: { fakulte: f, bolum: x.okul?.fakulte === f ? x.okul.bolum : '' } }))} secenekler={GTU_FAKULTELER.map((x) => ({ id: x.ad, ad: x.ad }))} />
+              <Secici<string> genislik={260} disabled={!fakulte} yer={fakulte ? 'Bölüm seç' : 'Önce fakülteyi seç'} deger={u.okul?.bolum || undefined} degis={(d) => guncelle(() => ({ okul: { fakulte: fakulte!.ad, bolum: d } }))} secenekler={(fakulte?.bolumler ?? []).map((d) => ({ id: d, ad: d }))} />
             </div>
           </div>
-        </div>
-        <div className="form-satir"><label>Okuduğun bölüm</label>
-          <div className="uk-dugmeler" style={{ marginTop: 0 }}>
-            <Secici<string> genislik={240} yer="Fakülte seç" deger={u.okul?.fakulte} degis={(f) => guncelle((x) => ({ okul: { fakulte: f, bolum: x.okul?.fakulte === f ? x.okul.bolum : '' } }))} secenekler={GTU_FAKULTELER.map((x) => ({ id: x.ad, ad: x.ad }))} />
-            <Secici<string> genislik={260} disabled={!fakulte} yer={fakulte ? 'Bölüm seç' : 'Önce fakülteyi seç'} deger={u.okul?.bolum || undefined} degis={(d) => guncelle(() => ({ okul: { fakulte: fakulte!.ad, bolum: d } }))} secenekler={(fakulte?.bolumler ?? []).map((d) => ({ id: d, ad: d }))} />
+          <div className="form-satir"><label htmlFor="uk-bio">Kısa tanıtım</label>
+            <textarea id="uk-bio" className="alan" style={{ minHeight: 54 }} maxLength={240} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Boş bırakırsan Profilim'deki Hakkımda yazısı kullanılır…" />
           </div>
-        </div>
-        <div className="form-satir"><label htmlFor="uk-bio">Kısa tanıtım</label>
-          <textarea id="uk-bio" className="alan" style={{ minHeight: 54 }} maxLength={240} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Boş bırakırsan Profilim'deki Hakkımda yazısı kullanılır…" />
-        </div>
-        <div className="uk-alanlar">
-          <div className="form-satir"><label htmlFor="uk-li"><LinkedInIkon s={16} /> LinkedIn</label><input id="uk-li" className="alan" value={linkedin} onChange={yaz(setLinkedin)} placeholder="linkedin.com/in/kullanici-adi" /></div>
-          <div className="form-satir"><label htmlFor="uk-gh"><GitHubIkon s={16} /> GitHub</label><input id="uk-gh" className="alan" value={github} onChange={yaz(setGithub)} placeholder="github.com/kullanici-adi" /></div>
-          <div className="form-satir"><label htmlFor="uk-web"><I n="globe" s={15} /> Kişisel site</label><input id="uk-web" className="alan" value={web} onChange={yaz(setWeb)} placeholder="https://ornek.com" /></div>
-          <div className="form-satir"><label htmlFor="uk-ep"><I n="mail" s={15} /> İletişim maili (isteğe bağlı)</label><input id="uk-ep" type="email" className="alan" value={eposta} onChange={yaz(setEposta)} placeholder="ad@ornek.com" /></div>
-        </div>
-        <div className="satir">
-          <div style={{ flex: 1 }}>
-            <b style={{ fontWeight: 550 }}>Takım web sitesinde yayınla</b>
-            <div className="etk">Açarsan fotoğrafın, adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takım geçmişin ve bağlantıların herkese açık olur. Kapatınca siteden kalkar.</div>
+          <div className="uk-alanlar">
+            <div className="form-satir"><label htmlFor="uk-li"><LinkedInIkon s={16} /> LinkedIn</label><input id="uk-li" className="alan" value={linkedin} onChange={yaz(setLinkedin)} placeholder="linkedin.com/in/kullanici-adi" /></div>
+            <div className="form-satir"><label htmlFor="uk-gh"><GitHubIkon s={16} /> GitHub</label><input id="uk-gh" className="alan" value={github} onChange={yaz(setGithub)} placeholder="github.com/kullanici-adi" /></div>
+            <div className="form-satir"><label htmlFor="uk-web"><I n="globe" s={15} /> Kişisel site</label><input id="uk-web" className="alan" value={web} onChange={yaz(setWeb)} placeholder="https://ornek.com" /></div>
+            <div className="form-satir"><label htmlFor="uk-ep"><I n="mail" s={15} /> İletişim maili (isteğe bağlı)</label><input id="uk-ep" type="email" className="alan" value={eposta} onChange={yaz(setEposta)} placeholder="Boşsa kimse görmez" />
+              {!eposta && u.mail && <button type="button" className="uk-mail" onClick={() => setEposta(u.mail!)}>Okul mailimi yaz</button>}</div>
           </div>
-          <Anahtar acik={sp.gorunsun === true} degis={(v) => { siteGuncelle({ gorunsun: v }); s.tost(v ? 'Kartın sitede yayınlanacak' : 'Kartın siteden kaldırılacak') }} />
-        </div>
-        <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı web sitesinde göster</div><Anahtar acik={b.sitedeGoster !== false} degis={(v) => bagGuncelle({ sitedeGoster: v })} /></div>
-        <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı takım içinde göster</div><Anahtar acik={b.uygulamadaGoster !== false} degis={(v) => bagGuncelle({ uygulamadaGoster: v })} /></div>
-        <div className="etk" style={{ marginTop: 8 }}>Adını Ayarlar &gt; Hesabım'dan değiştirirsin. Birimini ve alanlarını kaptanın düzenler.</div>
-        {hata && <div role="alert" className="uk-hata">{hata}</div>}
-        <div className="uk-dugmeler" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn ince" onClick={kapat}>İptal</button>
-          <button type="button" className="btn" onClick={kaydet}>Kaydet</button>
+          <div className="satir">
+            <div style={{ flex: 1 }}>
+              <b style={{ fontWeight: 550 }}>Takım web sitesinde yayınla</b>
+              <div className="etk">Açarsan fotoğrafın, adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takıma katıldığın yıl, sezon sezon görevlerin ve bağlantıların herkese açık olur. Kart fotoğrafını kaptanın da yükleyebilir. Kapatınca siteden kalkar.</div>
+            </div>
+            <Anahtar acik={sp.gorunsun === true} degis={(v) => { siteGuncelle({ gorunsun: v }); s.tost(v ? 'Kartın sitede yayınlanacak' : 'Kartın siteden kaldırılacak') }} />
+          </div>
+          <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı web sitesinde göster</div><Anahtar acik={b.sitedeGoster !== false} degis={(v) => bagGuncelle({ sitedeGoster: v })} /></div>
+          <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı takım içinde göster</div><Anahtar acik={b.uygulamadaGoster !== false} degis={(v) => bagGuncelle({ uygulamadaGoster: v })} /></div>
+          <div className="etk" style={{ marginTop: 8 }}>Adını Ayarlar &gt; Hesabım'dan değiştirirsin. Birimini ve alanlarını kaptanın düzenler.</div>
+          {hata && <div role="alert" className="uk-hata">{hata}</div>}
+          <div className="uk-dugmeler" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn ince" onClick={kapat}>İptal</button>
+            <button type="button" className="btn" onClick={kaydet}>Kaydet</button>
+          </div>
         </div>
       </div>
     </Pencere>

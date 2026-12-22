@@ -38,14 +38,18 @@ drop policy if exists "site uye fotografi" on storage.objects;
 create policy "site uye fotografi" on storage.objects for select to anon
   using (bucket_id = 'dosyalar' and public.site_fotosu_mu(name));
 
--- Site onayı ve bağlantılar kişiseldir: kaptan başka bir üyeyi düzenlerken bu iki alan olduğu gibi kalır.
+-- Site onayı, tanıtım, e-posta ve bağlantılar kişiseldir: kaptan başka bir üyeyi düzenlerken olduğu gibi kalır.
+-- Tek istisna kart fotoğrafıdır (siteProfil.foto): onu kaptan da yükler. Kart yine ancak üye açtıysa sitede görünür.
 -- Hata vermek yerine eski değer korunur, böylece kaptanın diğer düzenlemesi (alan, rol) kaydedilir.
 create or replace function public.uye_kart_koru() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare profil jsonb;
 begin
   if auth.uid() is null or new.id = auth.uid()::text then return new; end if;
+  profil := (coalesce(old.veri->'siteProfil', '{}'::jsonb) - 'foto')
+    || jsonb_strip_nulls(jsonb_build_object('foto', new.veri#>'{siteProfil,foto}'));
   new.veri := (new.veri - array['siteProfil', 'baglantilar'])
-    || jsonb_strip_nulls(jsonb_build_object('siteProfil', old.veri->'siteProfil', 'baglantilar', old.veri->'baglantilar'));
+    || jsonb_strip_nulls(jsonb_build_object('siteProfil', nullif(profil, '{}'::jsonb), 'baglantilar', old.veri->'baglantilar'));
   return new;
 end $$;
 drop trigger if exists uyeler_kart_koru on public.uyeler;
