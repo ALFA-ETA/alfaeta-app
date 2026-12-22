@@ -142,7 +142,7 @@ function Icerik() {
     case 'pit': return <PitDuvari />
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
-    case 'ttr': return <TTR />
+    case 'ttr': return <TTR key={konum.sekme} />
     case 'hazirlik': return <TeknikHazirlik />
     case 'test': return <TestGunlugu key={konum.sekme} />
     case 'malzeme': return <MalzemeSayfasi />

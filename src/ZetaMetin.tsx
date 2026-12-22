@@ -221,7 +221,7 @@ export function otoBoyut(el: HTMLTextAreaElement | null) {
 }
 
 const YOKSAY_KLASOR = /(^|\/)(\.git|node_modules|dist|build|target|__pycache__|\.next|\.vite|Debug|Release)\//i
-const OKUNUR_UZANTI = /\.(pdf|kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log|png|jpe?g|webp)$/i
+const OKUNUR_UZANTI = /\.(pdf|kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log|png|jpe?g|webp|heic|heif)$/i
 
 /** Klasör veya çoklu dosya seçiminden .git/node_modules ve ikili çöpleri ayıklar */
 export function zetaDosyaFiltrele(fl: FileList | null, kalanSlot: number): { secilen: File[]; atlanan: number } {
@@ -233,6 +233,57 @@ export function zetaDosyaFiltrele(fl: FileList | null, kalanSlot: number): { sec
   })
   const secilen = uygun.slice(0, Math.max(0, kalanSlot))
   return { secilen, atlanan: Math.max(0, ham.length - secilen.length) }
+}
+
+export const fotoDosyasi = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|heic|heif)$/i.test(f.name)
+
+/** Fotoğrafı küçültüp yeniden kaydeder: hem kota ve boyut için, hem de konum gibi gizli bilgiler (EXIF) silinsin diye */
+export async function fotoKucult(f: File): Promise<string | null> {
+  const url = URL.createObjectURL(f)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const oran = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(img.naturalWidth * oran)); c.height = Math.max(1, Math.round(img.naturalHeight * oran))
+    const ctx = c.getContext('2d')
+    if (!ctx) return null
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
+    ctx.drawImage(img, 0, 0, c.width, c.height)
+    const veri = c.toDataURL('image/jpeg', 0.8)
+    return veri.length < 2_000_000 ? veri : c.toDataURL('image/jpeg', 0.5)
+  } catch { return null } finally { URL.revokeObjectURL(url) }
+}
+
+const PDF_SAYFA = 150
+const EK_SINIR = 30_000
+
+/** Uzun belgeden soruyla ilgili sayfaları seçer. Soru genelse (ör. "özetle") her sayfanın başından eşit pay alınır. */
+export function ekMetniSec(metin: string, soru: string): string {
+  if (metin.length <= EK_SINIR) return metin
+  const sayfalar = metin.split(/\n(?=\[Sayfa \d+\] )/)
+  if (sayfalar.length < 3) return `${metin.slice(0, EK_SINIR - 80)}\n[Not: dosyanın yalnız başı okundu]`
+  const kokler = [...new Set(soru.toLocaleLowerCase('tr').split(/[^\p{L}\d]+/u).filter((k) => k.length > 3 && !/^(dosya|belge|incele|özet|sayfa|nedir|hangi|nasıl|kadar|için)/.test(k)).map((k) => k.slice(0, 5)))]
+  const istenen = new Set([...soru.matchAll(/(\d+)\s*\.?\s*sayfa|sayfa\s*(\d+)/giu)].map((m) => Number(m[1] ?? m[2])))
+  const puan = sayfalar.map((s, i) => {
+    const k = s.toLocaleLowerCase('tr')
+    return kokler.reduce((n, x) => n + Math.min(5, k.split(x).length - 1), 0) + (istenen.has(Number(s.match(/^\[Sayfa (\d+)/)?.[1] ?? i + 1)) ? 100 : 0)
+  })
+  const not = `[Not: belge ${sayfalar.length} sayfa, sığmadığı için `
+  if (!puan.some((p) => p > 0)) {
+    const pay = Math.floor((EK_SINIR - 200) / sayfalar.length)
+    return `${not}her sayfanın yalnız başı verildi]\n${sayfalar.map((s) => s.slice(0, pay)).join('\n')}`
+  }
+  const sec = new Set<number>([0])
+  let dolu = Math.min(sayfalar[0].length, 8000) + 200
+  for (const i of puan.map((p, i) => [p, i]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[1])) {
+    if (sec.has(i)) continue
+    const boy = Math.min(sayfalar[i].length, 8000) + 1
+    if (dolu + boy > EK_SINIR) continue
+    sec.add(i); dolu += boy
+  }
+  return `${not}yalnız soruyla ilgili ${sec.size} sayfası verildi]\n${[...sec].sort((a, b) => a - b).map((i) => sayfalar[i].slice(0, 8000)).join('\n')}`
 }
 
 /** PDF, KiCad, kod veya metin dosyalarının içeriğini ZETA'nın okuyabilmesi için tarayıcıda çıkarır */
@@ -251,7 +302,7 @@ export async function dosyaMetinCikar(file: File): Promise<string> {
       temizle = () => task.destroy()
       const doc = await task.promise
       const sayfalar: string[] = []
-      const maks = Math.min(doc.numPages, 12)
+      const maks = Math.min(doc.numPages, PDF_SAYFA)
       for (let i = 1; i <= maks; i++) {
         const page = await doc.getPage(i)
         const tc = await page.getTextContent()
@@ -259,8 +310,8 @@ export async function dosyaMetinCikar(file: File): Promise<string> {
         if (metin) sayfalar.push(`[Sayfa ${i}] ${metin}`)
       }
       const birlesik = sayfalar.join('\n')
-      const ekNot = doc.numPages > 12 ? `\n[Not: PDF toplam ${doc.numPages} sayfa, ilk 12 sayfa okundu]` : ''
-      return (birlesik.slice(0, 11800) + ekNot) || `(PDF metin katmanı boş: ${file.name})`
+      const ekNot = doc.numPages > PDF_SAYFA ? `\n[Not: PDF toplam ${doc.numPages} sayfa, ilk ${PDF_SAYFA} sayfa okundu]` : ''
+      return birlesik ? birlesik + ekNot : `(Bu PDF taranmış, içinde okunabilir yazı yok: ${file.name})`
     } catch {
       return `(PDF okunamadı: ${file.name})`
     } finally {
@@ -270,7 +321,7 @@ export async function dosyaMetinCikar(file: File): Promise<string> {
   if (/\.(kicad_sch|kicad_pcb|kicad_pro|kicad_sym|md|txt|csv|yaml|yml|json|c|h|cpp|hpp|py|ino|ts|tsx|js|xml|log)$/i.test(ad) && file.size <= 3_000_000) {
     try {
       const txt = await file.text()
-      return txt.slice(0, 12000)
+      return txt.slice(0, EK_SINIR)
     } catch {
       return `(Dosya okunamadı: ${file.name})`
     }

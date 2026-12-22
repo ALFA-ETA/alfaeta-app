@@ -6,10 +6,20 @@ import { ONLINE, sb } from './online'
 
 export type ZetaMod = 'genel' | 'malzeme'
 export type ZetaSeviye = 'hizli' | 'dengeli' | 'pro'
-export interface ZetaEk { ad: string; icerik: string; etiket?: string }
+export interface ZetaEk { ad: string; icerik: string; etiket?: string; /** Küçültülmüş fotoğraf (data URL) */ resim?: string }
+/** Cevabın dayandığı kayıt ya da belge */
+export interface ZetaKaynak { tur: 'test' | 'ttr' | 'rapor' | 'gorev' | 'etkinlik' | 'duyuru' | 'dosya' | 'malzeme' | 'kural' | 'repo'; ad: string; id?: string; url?: string }
+/** Üyenin onayını bekleyen kayıt taslağı; sonuc yazılınca taslak kapanır (id yoksa vazgeçilmiştir) */
+export interface ZetaKayit {
+  tur: 'ariza' | 'gorev' | 'malzeme'; baslik?: string; aciklama?: string; birim?: string; altSistem?: string; kritik?: boolean; son?: string; kisi?: string
+  ad?: string; miktar?: number; olcu?: string; kategori?: string; yer?: string
+  sonuc?: { id?: string; ad: string }
+}
+export type ZetaNeden = 'yanlis' | 'eksik' | 'bulamadi' | 'anlamadi'
+export interface ZetaOy { id: string; oy: 'iyi' | 'kotu'; neden?: ZetaNeden }
 export interface ZetaPrOneri { dosya: string; baslik: string; ozet: string; icerik: string; /** Önerinin dayandığı dosya sürümü (git blob sha); dosya bu arada değiştiyse PR açılmaz */ taban?: string }
 export interface ZetaPrSonuc { url: string; no: number; dal: string }
-export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; ekAdlar?: string[]; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc; /** Kota/bağlantı uyarısı: sohbet bağlamına katılmaz */ hata?: boolean }
+export interface ZetaMesaj { rol: 'user' | 'assistant'; metin: string; ekAdlar?: string[]; prOneri?: ZetaPrOneri; prSonuc?: ZetaPrSonuc; kaynaklar?: ZetaKaynak[]; kayitlar?: ZetaKayit[]; model?: string; /** İstenen model dolu olduğu için başka model cevapladı */ yedekModel?: boolean; oy?: ZetaOy; /** Kota/bağlantı uyarısı: sohbet bağlamına katılmaz */ hata?: boolean }
 export interface ZetaSonuc {
   cevap: string
   kaynak: 'ai' | 'yerel'
@@ -18,6 +28,9 @@ export interface ZetaSonuc {
   model?: string
   hata?: string
   prOneri?: ZetaPrOneri
+  kaynaklar?: ZetaKaynak[]
+  kayitlar?: ZetaKayit[]
+  yedekModel?: boolean
 }
 
 function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, benId?: string): string {
@@ -96,6 +109,8 @@ export async function zetaSor(
   benId?: string,
   ekler: ZetaEk[] = [],
   seviye: ZetaSeviye = 'hizli',
+  /** Üyenin açabileceği kayıt türleri; verilirse ZETA cümleden taslak hazırlayabilir */
+  taslak: ZetaKayit['tur'][] = [],
 ): Promise<ZetaSonuc> {
   if (ONLINE && sb) {
     try {
@@ -106,12 +121,13 @@ export async function zetaSor(
           seviye,
           birim: aktifBirim,
           gecmis: gecmis.filter((m) => !m.hata).slice(-6).map((m) => ({ rol: m.rol, metin: m.metin })),
-          ...(ekler.length ? { ekler: ekler.slice(0, 3).map((e) => ({ ad: e.ad, icerik: e.icerik.slice(0, 12000), etiket: e.etiket })) } : {}),
+          ...(ekler.length ? { ekler: ekler.slice(0, 3).map((e) => ({ ad: e.ad, icerik: e.icerik.slice(0, 30000), etiket: e.etiket, resim: e.resim })) } : {}),
+          ...(taslak.length ? { taslak } : {}),
         },
       })
       if (!error && data && typeof data === 'object' && 'cevap' in data) {
-        const d = data as { cevap: string; kalan?: number; limit?: number; model?: string; prOneri?: ZetaPrOneri }
-        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, model: d.model, prOneri: d.prOneri }
+        const d = data as Omit<ZetaSonuc, 'kaynak' | 'hata'>
+        return { cevap: d.cevap, kaynak: 'ai', kalan: d.kalan, limit: d.limit, model: d.model, prOneri: d.prOneri, kaynaklar: d.kaynaklar, kayitlar: d.kayitlar, yedekModel: d.yedekModel }
       }
       const errData = await hataGovdesi(data, error)
       if (errData && 'hata' in errData && !('yapilandirilmadi' in errData)) {
@@ -129,6 +145,17 @@ export async function zetaSor(
     ? botCevap(soru, aktifBirim ?? 'elektronik', malzemeler)
     : yerelGenelCevap(soru, veri, aktifBirim, benId)
   return { cevap, kaynak: 'yerel' }
+}
+
+/** Paylaşılan yere (kanal, duyuru) yazılacak cevapta hata metni ya da çevrimdışı arama sonucu kullanılmaz; null = yazılabilir */
+export const zetaPaylasimHatasi = (r: ZetaSonuc): string | null =>
+  r.hata ?? (ONLINE && r.kaynak === 'yerel' ? 'ZETA\'ya ulaşılamadı. Birazdan tekrar dene.' : null)
+
+/** Cevap değerlendirmesi: yalnız oy, neden, model ve kaynak türleri gider; soru ve cevap metni gönderilmez */
+export async function zetaOyla(o: ZetaOy, model?: string, kaynaklar: ZetaKaynak[] = []): Promise<boolean> {
+  if (!ONLINE || !sb) return true
+  const { error } = await sb.from('zeta_geri_bildirim').upsert({ id: o.id, oy: o.oy, neden: o.neden ?? null, model: model?.slice(0, 60) ?? null, kaynaklar: [...new Set(kaynaklar.map((k) => k.tur))] })
+  return !error
 }
 
 /** ZETA'nın önerdiği DURUM.md güncellemesi için sunucu tarafında korumalı dal + Pull Request açar. */

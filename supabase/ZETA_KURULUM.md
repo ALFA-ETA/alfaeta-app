@@ -29,8 +29,15 @@ supabase secrets set ZETA_API_KEY="ANAHTARIN"
 # Günlük ve dakikalık kişi başı soru limiti (varsayılan: 20/gün, 4/dk):
 # supabase secrets set ZETA_GUNLUK_LIMIT="20" ZETA_DAKIKA_LIMIT="4"
 
-supabase functions deploy zeta
+# Kişi başı günlük fotoğraf limiti (varsayılan: 5):
+# supabase secrets set ZETA_FOTO_LIMIT="5"
+
+supabase db push                # 0021: fotoğraf sınırı ve 👍/👎 tablosu
+supabase functions deploy zeta  # index.ts, gizlilik.ts ve kurallar.ts birlikte gider
 ```
+
+- Modeller `index.ts` içindeki `SEVIYE_HAVUZU` listesinde. Google bir modeli kaldırırsa sıradaki kullanılır; liste yılda birkaç kez güncellenmeli.
+- Google'ın ücretsiz katmanında yazılanlar eğitimde kullanılabilir. Bu yüzden üye adları `Üye-5` gibi kodlarla, telefon ve e-postalar gizlenerek gönderilir (`gizlilik.ts`); cevapta geri çevrilir. Fotoğrafın içi gizlenemez.
 
 Bundan sonra uygulamadaki sağ alt **ZETA** çekmecesi ve **Malzeme Listesi > ZETA'ya sor** kutusu otomatik olarak canlı yapay zekaya bağlanır.
 
@@ -55,5 +62,7 @@ supabase functions deploy teknofest-kural-takip --no-verify-jwt
 Ardından GitHub'da `ALFA-ETA/alfaeta-app` → **Settings → Secrets and variables → Actions** altına iki secret ekle:
 - `SUPABASE_URL`: `https://<proje-ref>.supabase.co`
 - `TEKNOFEST_TAKIP_SECRET`: yukarıda belirlediğin aynı değer
+
+Yeni kitapçık yoksa çalışma, `metin_ozeti` boş olan kitapçıkların özetini doldurur (çağrı başına en çok 3). ZETA kural sorularını bu özetlerden cevaplar.
 
 İlk çalıştırmayı **Actions → TEKNOFEST Kural Takip → Run workflow** ile yapabilirsin (ilk çalıştırma mevcut 2026 kitapçıklarını temel referans olarak kaydeder, sohbete gereksiz mesaj atmaz; sonraki her güncellemede otomatik duyuru ve karşılaştırma üretir).
