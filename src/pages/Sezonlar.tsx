@@ -471,6 +471,7 @@ export default function Sezonlar() {
               {(ben!.birim === 'sosyal' || ben!.rol !== 'uye') && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
             </span>
           </h3>
+          <div className="etk" style={{ margin: '-4px 0 10px' }}>Fotoğraf eklemeden önce içindekilerin haberi olsun. Kaldırılmasını istediğin bir fotoğrafın varsa kaptanına yaz.</div>
           <Galeri liste={liste} />
         </div>
       </div>

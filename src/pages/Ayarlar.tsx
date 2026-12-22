@@ -785,8 +785,23 @@ async function webYeniSurumVar(): Promise<boolean> {
   return !(await r.text()).includes(calisan)
 }
 
+function LisansPenceresi({ kapat }: { kapat: () => void }) {
+  const [metin, setMetin] = useState('')
+  useEffect(() => {
+    void fetch('/lisanslar.txt').then((r) => (r.ok ? r.text() : Promise.reject(new Error()))).then(setMetin).catch(() => setMetin('Lisans listesi açılamadı.'))
+  }, [])
+  return (
+    <Pencere kapat={kapat} genislik={680}>
+      <h2>Açık kaynak lisansları</h2>
+      <div className="etk" style={{ margin: '4px 0 12px' }}>Uygulama bu açık kaynak projeleri kullanır. Hepsinin hakları kendi sahiplerinindir.</div>
+      <div className="secilebilir" tabIndex={0} style={{ maxHeight: '58vh', overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.5 }}>{metin || 'Yükleniyor…'}</div>
+    </Pencere>
+  )
+}
+
 function Hakkinda() {
   const s = useS()
+  const [lisans, setLisans] = useState(false)
   const [durum, setDurum] = useState<'bosta' | 'denetle' | 'indir'>('bosta')
   const denetle = async () => {
     if (durum !== 'bosta') return
@@ -836,6 +851,8 @@ function Hakkinda() {
         <button className="btn ince" onClick={() => s.turYeniden()}><I n="help" s={14} /> Tanıtım turunu yeniden başlat</button>
         <button className="btn ince" onClick={() => { s.katmanAc(null); s.git({ sayfa: 'kanal', kanal: 'kurallar' }) }}><I n="scroll-text" s={14} /> Takım kuralları</button>
       </div>
+      <div style={{ textAlign: 'center', marginTop: 12 }}><button className="etk giris-link" onClick={() => setLisans(true)}>Açık kaynak lisansları</button></div>
+      {lisans && <LisansPenceresi kapat={() => setLisans(false)} />}
       {!ONLINE && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
         <button className="btn ince kucuk" onClick={() => s.sifirdanBasla()}><I n="sparkles" s={13} /> Sıfırdan kurulumu dene</button>
         <button className="btn ince kucuk" onClick={() => s.sifirla()}><I n="rotate" s={13} /> Örnek veriye dön</button>

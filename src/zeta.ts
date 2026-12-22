@@ -99,6 +99,13 @@ async function hataGovdesi(data: unknown, error: unknown): Promise<Record<string
   try { return await yanit.clone().json() as Record<string, unknown> } catch { return null }
 }
 
+// ZETA açık rızası (src/gizlilik.tsx): izin yoksa soru cihazdan çıkmaz. Pencereyi Shell'deki ZetaIzinPenceresi gösterir.
+export const ZETA_IZIN_SURUM = 1
+export const zetaIzniVar = (u?: Uye | null) => (u?.zetaIzin?.surum ?? 0) >= ZETA_IZIN_SURUM
+let izinSor: (() => Promise<boolean>) | null = null
+export const zetaIzinBagla = (f: (() => Promise<boolean>) | null) => { izinSor = f }
+const IZIN_YOK = 'ZETA\'yı kullanmak için izin vermen gerekiyor. Ayarlar › Gizlilik ve verilerim bölümünden de açabilirsin.'
+
 /** ZETA'ya soru sorar. Online'da Supabase Edge Function kullanır; kurulu değilse yerel aramaya düşer. */
 export async function zetaSor(
   soru: string,
@@ -113,6 +120,7 @@ export async function zetaSor(
   taslak: ZetaKayit['tur'][] = [],
 ): Promise<ZetaSonuc> {
   if (ONLINE && sb) {
+    if (!zetaIzniVar(veri.uyeler.find((u) => u.id === benId)) && !(await izinSor?.())) return { cevap: IZIN_YOK, kaynak: 'ai', hata: IZIN_YOK }
     try {
       const { data, error } = await sb.functions.invoke('zeta', {
         body: {

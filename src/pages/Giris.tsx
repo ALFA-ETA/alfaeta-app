@@ -1,3 +1,4 @@
+import { AydinlatmaOku } from '../gizlilik'
 import { useRef, useState } from 'react'
 import { useS } from '../store'
 import { bugunStr, DEMO, mezunMu, type Uye } from '../data/demo'
@@ -265,6 +266,7 @@ export default function Giris() {
             {ilk && <>Hesabın var mı? <button className="giris-link" onClick={() => git('giris')}>Giriş yap</button></>}
             {unut && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
           </div>
+          <AydinlatmaOku />
           {DEMO && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => {
             if (!s.veri.uyeler.some((u) => u.id === 'enes')) return s.tost('Demo hesabı bulunamadı. Örnek veriyi yeniden yükle.')
             s.girisYap('enes')
