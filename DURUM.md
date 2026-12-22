@@ -13,6 +13,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Yeni bir bildirim türü eklerken istemciye değil 0015'teki kalıba (yeni migration ile) ekle. Tetikleyici hatası asıl kaydı engellememeli.
   - VAPID anahtarı elle girilmez: işlev ilk çalışmada üretir, gizli yarısı Supabase Vault'ta durur.
   - CANLIDA (22.12, Enes onayladı): `bildirim-gonder` işlevi (verify_jwt kapalı), `0015` ve VAPID anahtarı hazır; web PR #169 birleşince yayınlanır. KALAN: masaüstü için yeni sürüm etiketi. Gerçek telefonda ve Mac/Windows'ta henüz denenmedi.
+- 22.12.2026 (hızlı arıza kaydı, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Bugün ve Test Günlüğü'nde "Arıza bildir" (`src/hizliAriza.tsx`): fotoğraf çek, bir cümle yaz, kaydet. Kayıt `testler` tablosuna `eksik: true` ile düşer.
+  - Eksik kayıt bildirenin "Senden beklenenler" listesinde "Tamamla" düğmesiyle durur; alt sistemi seçilip kaydedilince tamamlanır.
+  - Fotoğraf yüklenemezse form açık kalır (tekrar dene ya da fotoğrafsız kaydet). Test Günlüğü ayrıntısında fotoğraflar artık doğrudan görünür.
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.

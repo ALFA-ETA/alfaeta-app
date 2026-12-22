@@ -144,6 +144,8 @@ export interface Test {
   nerede?: 'test' | 'surus' | 'atolye' | 'yaris'; onem?: 'dusuk' | 'orta' | 'yuksek' | 'kritik'; belirtiler?: string; olasiNeden?: string; geciciOnlem?: string; sorumlu?: string
   /** Test göreviyle ilişkiliyse görevin grup (veya id) anahtarı */
   gorevGrup?: string
+  /** Hızlı arıza kaydı: alt sistem ve diğer ayrıntılar henüz tamamlanmadı */
+  eksik?: boolean
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev } from '../data/demo'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev, type Test } from '../data/demo'
 import { TTR_DURUM, ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
@@ -7,6 +7,8 @@ import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
 import { BildirimDaveti } from '../bildirim'
 import { siparisAsama } from './MalzemeSiparis'
+import HizliAriza from '../hizliAriza'
+import { TestKayitFormu } from './TestGunlugu'
 import { useS } from '../store'
 import { Av, ekleriYukle, EkKart, I, Pencere, Secici, Rozet, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
@@ -19,6 +21,8 @@ export default function Bugun() {
   useEffect(() => { if (s.konum.sekme === 'bildirim') setBildirimAcik(true) }, [s.konum.sekme])
   const bildirimKapat = () => { setBildirimAcik(false); if (s.konum.sekme === 'bildirim') s.git({ sayfa: 'bugun' }) }
   const [hepsi, setHepsi] = useState(false)
+  const [arizaAcik, setArizaAcik] = useState(false)
+  const [tamamla, setTamamla] = useState<Test | null>(null)
   const [raporAcik, setRaporAcik] = useState(false)
   const benim = veri.gorevler.filter((g) => g.atanan === ben!.id)
   // Kontrole gönderilen işte sıra kaptandadır, üyeden bir şey beklenmez
@@ -74,6 +78,7 @@ export default function Bugun() {
     ...benimTtr.map((x): Is => ({ id: `ttr-${x.id}`, tarih: x.durum === 'duzeltme' ? b : x.son, baslik: x.ad, rozet: <Rozet c={x.durum === 'duzeltme' ? '#E5A11B' : sonDeg(x.son)}>{x.durum === 'duzeltme' ? TTR_DURUM.duzeltme[0] : tr.kisa(x.son)}</Rozet>, alt: `TTR · son gün ${tr.kisa(x.son)}`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'ttr', sekme: x.id })}>Aç</button> })),
     ...onaylar.map((g): Is => ({ id: `onay-${g.id}`, tarih: b, baslik: g.baslik, rozet: <Rozet c="#3E7BE0">Onayını bekliyor</Rozet>, alt: `${s.uye(g.atanan)?.ad ?? 'Üye'} kontrole gönderdi`, eylem: <div className="bk-ikili"><button type="button" className="btn ince" onClick={() => gorevAc(g)}>Aç</button><button type="button" className="btn ince" onClick={() => asamaYap(s, g, 'bitti')}>Onayla</button></div> })),
     ...(s.kaptan ? veri.malzemeler ?? [] : []).filter((m) => ben!.rol === 'kaptan' && m.birim === ben!.birim && siparisAsama(m) === 'onay').map((m): Is => ({ id: `mal-${m.id}`, tarih: m.talep!.gerek ?? gun(7), baslik: m.ad, rozet: <Rozet c="#E5A11B">Sipariş onayı</Rozet>, alt: `${s.uye(m.talep!.kisi)?.ad ?? 'Üye'} istedi`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'malzeme', sekme: 'siparis' })}>Aç</button> })),
+    ...veri.testler.filter((x) => x.eksik && x.sonuc !== 'cozuldu' && x.yapanlar.includes(ben!.id)).map((x): Is => ({ id: `ariza-${x.id}`, tarih: b, baslik: x.baslik, rozet: <Rozet c="#6B7280">Ayrıntı eksik</Rozet>, alt: `Arıza kaydı · ${tr.kisa(x.tarih)}`, eylem: <button type="button" className="btn ince" onClick={() => setTamamla(x)}>Tamamla</button> })),
     ...yanitlanacak.map((e): Is => ({ id: `yanit-${e.id}`, tarih: e.tarih, baslik: e.baslik, rozet: <Rozet c="#6B7280">Yanıt bekliyor</Rozet>, alt: `${tr.uzun(e.tarih)} ${e.saat}${yerYazi(e) ? ` · ${yerYazi(e)}` : ''}`, eylem: <YanitDugmeleri e={e} /> })),
   ].sort((x, y) => x.tarih.localeCompare(y.tarih))
   const gorunen = hepsi ? isler : isler.slice(0, 6)
@@ -81,7 +86,8 @@ export default function Bugun() {
   return (
     <>
       <Ust baslik={t('Bugün')} alt={tr.uzun(b)}>
-        <div className="sag" style={{ position: 'relative' }}>
+        <div className="sag" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button type="button" className="btn ince ha-ac" onClick={() => setArizaAcik(true)}><I n="camera" s={15} /> Arıza bildir</button>
           <button className={`ikon-btn ${bildirimAcik ? 'secili' : ''}`} onClick={() => bildirimAcik ? bildirimKapat() : setBildirimAcik(true)} data-ipucu={bildirimAcik ? undefined : t('Bildirimler')}>
             <I n="bell" s={19} />{bildirimler.length > 0 && <span className="zil-sayi">{bildirimler.length}</span>}
           </button>
@@ -104,6 +110,8 @@ export default function Bugun() {
           )}
         </div>
       </Ust>
+      {arizaAcik && <HizliAriza kapat={() => setArizaAcik(false)} />}
+      {tamamla && <TestKayitFormu ilk={tamamla} duzenle={tamamla} kapat={() => setTamamla(null)} sec={() => {}} />}
       <div className="icerik">
         <OzelGunSerit />
         <BildirimDaveti />
