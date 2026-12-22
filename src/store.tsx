@@ -13,7 +13,7 @@ import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
 import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
 
-export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'kartlar' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 /** kayit: sayfada açılacak kayıt (ör. Kaptan Paneli > Görevler'de bir görev) */
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string; kayit?: string }
 
