@@ -1,13 +1,15 @@
 // Sadece kaptanların görebildiği sezonluk Taahhütnameler:
 // 1) Onay Bekleyenler: kaptan PDF'i inceler → Onayla ve Arşive Kilitle veya Geri Gönder (yeniden imzala)
 // 2) Onaylı Arşiv: kilitli belgeler, Tümünü seç + tekli PDF / toplu ZIP indirme
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { aktifSezon, mezunMu, type BirimId } from './data/demo'
-import { dosyaUrl } from './depo'
 import { useS } from './store'
-import { blobIndir, taahhutnameBaytOku, taahhutnameGeriGonder, taahhutnameListele, taahhutnameOnayla, type TaahhutnameKayit } from './taahhutnameDepo'
+import { taahhutnameBaytOku, taahhutnameGeriGonder, taahhutnameListele, taahhutnameOnayla, type TaahhutnameKayit } from './taahhutnameDepo'
 import { sezonSenesiStr, zipOlustur } from './taahhutnamePdf'
 import { BirimRozet, I, Pencere, Rozet } from './ui'
+import { dosyaIndir } from './xlsx'
+
+const PdfGoruntuleyici = lazy(() => import('./PdfGoruntuleyici'))
 
 export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string; sezonAd: string }) {
   const s = useS()
@@ -21,6 +23,8 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
   const [islemId, setIslemId] = useState<string | null>(null)
   const [redModal, setRedModal] = useState<TaahhutnameKayit | null>(null)
   const [redNot, setRedNot] = useState('')
+  const [onizle, setOnizle] = useState<{ ad: string; blob: Blob } | null>(null)
+  const [tamEkran, setTamEkran] = useState(false)
 
   const yenile = () => {
     setYukleniyor(true)
@@ -63,16 +67,18 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
   }
 
   const tekAc = async (k: TaahhutnameKayit) => {
-    const url = await dosyaUrl(k.ref)
-    if (url) window.open(url, '_blank', 'noopener,noreferrer')
-    else s.tost('PDF bağlantısı açılamadı')
+    // Uygulama içinde açılır: yeni pencere masaüstünde ve iPhone'da (PWA) engellenir
+    try {
+      const bayt = await taahhutnameBaytOku(k.ref)
+      setOnizle({ ad: k.dosya_adi, blob: new Blob([bayt as unknown as BlobPart], { type: 'application/pdf' }) })
+    } catch (e) { s.tost(`PDF açılamadı: ${e instanceof Error ? e.message : String(e)}`) }
   }
 
   const tekIndir = async (k: TaahhutnameKayit) => {
     setIndiriyor(true)
     try {
       const bayt = await taahhutnameBaytOku(k.ref)
-      blobIndir(new Blob([bayt as unknown as BlobPart], { type: 'application/pdf' }), k.dosya_adi)
+      await dosyaIndir(k.dosya_adi, new Blob([bayt as unknown as BlobPart], { type: 'application/pdf' }))
     } catch (e) {
       s.tost(`İndirilemedi: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -92,7 +98,7 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
         dosyalar.push({ ad: h.dosya_adi, veri: bayt })
       }
       const zip = zipOlustur(dosyalar)
-      blobIndir(zip, `AlfaETA_Taahütnameler_${sezonSenesiStr(sezonId)}.zip`)
+      await dosyaIndir(`AlfaETA_Taahütnameler_${sezonSenesiStr(sezonId)}.zip`, zip)
       s.tost(`${dosyalar.length} taahhütname ZIP olarak indirildi`)
     } catch (e) {
       s.tost(`Toplu indirme hatası: ${e instanceof Error ? e.message : String(e)}`)
@@ -137,7 +143,7 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
 
   const aktifMi = aktifSezon(veri).id === sezonId
   const imzalamayanlar = aktifMi
-    ? veri.uyeler.filter((u) => !mezunMu(u) && !onaylilar.some((x) => x.uye_id === u.id) && !bekleyenler.some((x) => x.uye_id === u.id))
+    ? veri.uyeler.filter((u) => !mezunMu(u) && !u.ayrildi && !onaylilar.some((x) => x.uye_id === u.id) && !bekleyenler.some((x) => x.uye_id === u.id))
     : []
 
   return (
@@ -272,6 +278,17 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
             {imzalamayanlar.map((u) => <Rozet key={u.id} c="#6B7280">{u.ad}</Rozet>)}
           </div>
         </div>
+      )}
+
+      {onizle && (
+        <Pencere kapat={() => { setOnizle(null); setTamEkran(false) }} genislik={tamEkran ? 1600 : 1020} style={{ width: tamEkran ? '100vw' : 'min(1020px, calc(100vw - 48px))', maxWidth: '100vw', height: tamEkran ? '100vh' : 'min(88vh, 860px)', maxHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 12, padding: 18 }}>
+          <b style={{ paddingRight: 36, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{onizle.ad}</b>
+          <div style={{ flex: 1, minHeight: 0, borderRadius: 10, overflow: 'hidden', background: '#1e1e22', border: '1px solid var(--cizgi)', display: 'grid', placeItems: 'center' }}>
+            <Suspense fallback={<div className="etk">PDF görüntüleyici yükleniyor…</div>}>
+              <PdfGoruntuleyici blob={onizle.blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
+            </Suspense>
+          </div>
+        </Pencere>
       )}
 
       {redModal && (

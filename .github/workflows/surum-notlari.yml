@@ -1,0 +1,39 @@
+name: Sürüm notları
+
+# surum-notlari/ main'de değişince notları alfaeta-indir'deki sürüm sayfalarına yazar.
+# Yalnız metni değiştirir: taslak sürümü yayınlamaz, dosyalara ve "latest" işaretine dokunmaz.
+on:
+  push:
+    branches: [main]
+    paths: ['surum-notlari/**', 'scripts/surum-notu.sh', '.github/workflows/surum-notlari.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: surum-notlari
+
+jobs:
+  yaz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notları sürüm sayfalarına yaz
+        env:
+          GH_TOKEN: ${{ secrets.INDIR_TOKEN }}
+          REPO: ALFA-ETA/alfaeta-indir
+        run: |
+          set -euo pipefail
+          # Taslaklar etiketle sorgulanamadığı için sürümler listeden, kimlikleriyle bulunur.
+          # GitHub, etiketi gönderilmeyen taslağın etiketini "untagged-..." yapar: tag_name her yazmada
+          # gönderilir, etiketi bozulmuş taslak da adından ("Alfa Eta vX.Y.Z") bulunup onarılır.
+          gh api "repos/$REPO/releases?per_page=100" > surumler.json
+          for dosya in surum-notlari/v*.md; do
+            etiket=$(basename "$dosya" .md)
+            kimlik=$(jq -r --arg e "$etiket" '[.[] | select(.tag_name == $e or (.draft and .name == "Alfa Eta " + $e))][0].id // empty' surumler.json)
+            if [ -z "$kimlik" ]; then echo "$etiket: sürüm sayfası yok, atlandı"; continue; fi
+            bash scripts/surum-notu.sh "$etiket" > govde.md
+            if [ "$(jq -r --argjson k "$kimlik" '.[] | select(.id == $k) | .tag_name + "\n" + .body' surumler.json | tr -d '\r')" = "$(echo "$etiket"; cat govde.md)" ]; then echo "$etiket: aynı"; continue; fi
+            jq -n --arg e "$etiket" --rawfile b govde.md '{tag_name: $e, body: $b}' | gh api -X PATCH "repos/$REPO/releases/$kimlik" --input - --silent
+            echo "$etiket: yazıldı"
+          done

@@ -53,7 +53,7 @@ export default function TTR() {
     setNot('')
     const bo = bolumler.find((y) => y.id === id)!
     s.kaydet('ttr', `TTR: ${bo.ad} bölümünü ${d === 'bitti' ? 'onayladı' : d === 'duzeltme' ? 'düzeltmeye gönderdi' : 'incelemeye gönderdi'}`, notMetni)
-    s.tost(d === 'bitti' ? 'Bölüm onaylandı' : d === 'duzeltme' ? 'Düzeltme istendi, sorumlulara bildirim gitti' : 'İncelemeye gönderildi, kaptanlara bildirim gitti')
+    s.tost(d === 'bitti' ? 'Bölüm onaylandı' : d === 'duzeltme' ? 'Düzeltme istendi' : 'İncelemeye gönderildi')
   }
   const yukle = async (x: Bolum, f: File) => {
     if (!/\.(docx|pdf)$/i.test(f.name)) return s.tost('Sadece Word (.docx) ya da PDF yüklenebilir')
@@ -71,7 +71,7 @@ export default function TTR() {
     s.kaydet('ttr', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
     s.tost(`v${no} yüklendi · ${bi.sayfa} sayfa, ${bi.kelime.toLocaleString('tr')} kelime, ${bi.sekil} şekil`)
   }
-  const Rozet = ({ d }: { d: TDurum }) => <span className="ttr-durum" style={{ color: DURUM[d][1], background: `${DURUM[d][1]}1F` }}>{DURUM[d][0]}</span>
+  const Rozet = ({ d }: { d: TDurum }) => <span className="rozet ttr-durum" style={{ ['--c' as string]: DURUM[d][1] }}>{DURUM[d][0]}</span>
 
   return (
     <>

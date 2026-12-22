@@ -2,6 +2,7 @@ import { izinVar } from '../roller'
 import { useState } from 'react'
 import { birim, BIRIMLER, bugunStr, gunStr, strTarih, ETKINLIK_RENK, TOPLANTI_RENK, type BirimId, type Etkinlik } from '../data/demo'
 import { etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
+import { YanitDugmeleri, YanitOzeti, yanitVerilir } from '../yanit'
 import { useS } from '../store'
 import { Anahtar, Av, birimSecenek, disAc, I, Pencere, Rozet, SaatSecici, Secici, Sekme, servis, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 
@@ -114,7 +115,7 @@ export default function Takvim() {
                 ))}
               </div>
             )}
-            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Eklenen her şey sana bildirim olarak gelir.</div>}
+            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Toplantılar sana bildirim olarak da gelir.</div>}
           </div>
         </div>
       </div>
@@ -134,7 +135,7 @@ function EtkinlikDetay({ e, kapat }: { e: Etkinlik; kapat: () => void }) {
   const [silOnay, setSilOnay] = useState(false)
   const yetkili = izinVar(ben, 'takvim') && (ana || e.duzenleyen === ben!.id || e.birim === ben!.birim)
   const sil = () => {
-    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id) }))
+    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id), ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => y.etkinlik !== e.id) } : {}) }))
     s.kaydet('takvim', `Takvimden sildi: ${e.baslik}`, `${e.tarih} ${e.saat}`)
     s.tost('Takvim kaydı silindi')
     setSilOnay(false)
@@ -159,6 +160,8 @@ function EtkinlikDetay({ e, kapat }: { e: Etkinlik; kapat: () => void }) {
         {e.link && !gecti && <button className="btn" style={{ width: '100%', marginTop: 12, background: TOPLANTI_RENK }} onClick={() => disAc(e.link!)}><I n="video" s={15} /> Toplantıya katıl{servis(e.link) !== 'Online toplantı' && ` · ${servis(e.link)}`}</button>}
         {e.link && !gecti && <div className="etk" style={{ marginTop: 6, textAlign: 'center' }}>Bağlantı tarayıcında açılır</div>}
         {gecti && !e.toplanti && !e.etkinlik && yok && <div style={{ marginTop: 12 }}>{yok.includes(ben!.id) ? <Rozet c="#2E9E5B"><I n="check" s={11} /> Katıldın</Rozet> : <Rozet c="#D93838">Katılmadın</Rozet>} <span className="etk">{yok.length} kişi geldi</span></div>}
+        {yanitVerilir(veri, e, ben!) && <div className="cizgi-ust" style={{ marginTop: 12, paddingTop: 12 }}><div style={{ fontWeight: 600, marginBottom: 8 }}>Bu çalışmaya geliyor musun?</div><YanitDugmeleri e={e} /></div>}
+        {!gecti && !e.toplanti && !e.etkinlik && s.kaptan && veri.yanitlar && <div className="cizgi-ust" style={{ marginTop: 12, paddingTop: 12 }}><YanitOzeti e={e} /></div>}
         {yetkili && (
           <div className="cizgi-ust" style={{ marginTop: 12, paddingTop: 10, display: 'flex', gap: 8 }}>
             <button className="btn ince kucuk" style={{ flex: 1 }} onClick={() => setDuzenle(true)}><I n="pencil" s={13} /> Düzenle</button>
@@ -213,14 +216,14 @@ export function EtkinlikEkle({ kapat, tarih, tur: ilkTur = 'calisma', duzenle }:
     } else {
       s.guncelle((v) => ({ ...v, etkinlikler: [...v.etkinlikler, e] }))
       s.kaydet('takvim', `Takvime ${TUR_AD[tur]} ekledi`, `${baslik.trim()} · ${gun} ${saat}`)
-      s.tost(tur === 'etkinlik' ? (bild.simdi ? 'Etkinlik takvime eklendi, bildirim gitti' : 'Etkinlik takvime eklendi') : !bild.simdi ? (tur === 'toplanti' ? 'Online toplantı planlandı' : 'Çalışma takvime eklendi') : tur === 'toplanti' ? 'Online toplantı planlandı, katılımcılara bildirim gitti' : 'Çalışma takvime eklendi, birime bildirim gitti')
+      s.tost(tur === 'etkinlik' ? 'Etkinlik takvime eklendi' : tur === 'calisma' ? 'Çalışma takvime eklendi' : bild.simdi ? 'Online toplantı planlandı, katılımcılara bildirim gitti' : 'Online toplantı planlandı')
     }
     kapat()
   }
   return (
     <Pencere kapat={kapat} genislik={520}>
       <h2>{duzenle ? `${tur === 'toplanti' ? 'Canlı toplantıyı' : tur === 'etkinlik' ? 'Etkinliği' : 'Çalışmayı'} düzenle` : (tur === 'toplanti' ? 'Online toplantı planla' : tur === 'etkinlik' ? 'Etkinlik ekle' : 'Çalışma ekle')}</h2>
-      {!duzenle && <div className="etk" style={{ marginBottom: 14 }}>Takvime eklenir ve katılımcılara bildirim gider.</div>}
+      {!duzenle && <div className="etk" style={{ marginBottom: 14 }}>{tur === 'toplanti' ? 'Takvime eklenir ve katılımcılara bildirim gider.' : 'Katılımcıların takviminde görünür.'}</div>}
       <div className="form-satir"><Sekme secenek={[['calisma', 'Çalışma'], ['toplanti', 'Canlı Toplantı'], ['etkinlik', 'Etkinlik']]} deger={tur} degis={setTur} /></div>
       <div className="form-satir"><label>Başlık</label><input className="alan" autoFocus value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder={tur === 'toplanti' ? 'Örn. TTR planlama toplantısı' : tur === 'etkinlik' ? 'Örn. Takım yemeği' : 'Örn. BMS hücre testi'} /></div>
       <div className="yan-yana">

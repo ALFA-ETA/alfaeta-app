@@ -23,19 +23,17 @@ export const GENEL_TUR: TurAdim[] = [
 export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> = {
   bugun: { ad: 'Bugün', adimlar: [
     { baslik: 'Bugün', metin: 'Günün özeti: sana verilen işler, bu haftanın çalışmaları ve yaklaşan tarihler.' },
-    { hedef: blok('Yarış haftasına'), baslik: 'Yarışa kalan süre', metin: 'TEKNOFEST yarış haftasına kaç gün kaldığı. Tarihleri takım kaptanı Sezon ayarları > Araç ve yarışma\'dan değiştirir.' },
-    { hedef: blok('Teslim tarihleri'), baslik: 'Teslim tarihleri', metin: 'Başvuru, videolar ve TTR gibi resmi teslimlere kalan gün. Yaklaşan teslim kırmızıya döner.' },
-    { hedef: blok('Sana verilen görevler'), baslik: 'Sana verilen görevler', metin: 'Kaptanların sana verdiği işler. Bitirince "Bitti"ye bas, kaptanın görür. Tümü\'ne basınca Görevlerim sayfası açılır.' },
+    { hedef: { s: '[data-tur="beklenenler"]' }, baslik: 'Senden beklenenler', metin: 'Görevlerin, TTR bölümlerin ve yanıt bekleyen çalışmalar tarih sırasıyla burada. "Gelemem"e basınca nedenini yazarsın, nedeni yalnız kaptanlar görür.' },
     { hedef: { s: '[data-tur="rapor"]' }, baslik: 'Haftalık rapor', metin: 'Her hafta hangi çalışmada ne yaptığını bir iki cümleyle yaz. Fotoğraf ve dosya ekleyebilirsin, ekler Dosya Arşivi\'ne de düşer. 7 gün rapor yazmazsan Raporlarım\'da kırmızı nokta çıkar.' },
     { hedef: { s: '[data-tur="takvim-ozet"]' }, baslik: 'Bu hafta', metin: 'Bu haftaki birim çalışmaları ve toplantılar. Renk birimi gösterir, mor olanlar online toplantıdır. Birine tıklayınca yeri, saati ve bağlantısı açılır.' },
+    { hedef: { s: '[data-tur="teslimler"]' }, baslik: 'Yaklaşan teslimler', metin: 'Başvuru, videolar ve TTR gibi resmi teslimlere ve yarış haftasına kalan gün.' },
     { hedef: { s: '.ana .zil-sayi, .ana button:has(.zil-sayi), .ana .ust .ikon-btn' }, baslik: 'Bildirimler', metin: 'Yeni görev, duyuru, etiketlendiğin mesajlar ve geciken TTR bölümleri burada toplanır.' },
   ] },
   gorevler: { ad: 'Görevlerim', adimlar: [
     { baslik: 'Görevlerim', metin: 'Sana verilen bütün görevler burada. Görevleri kaptanlar Kaptan Paneli\'nden verir.' },
-    { hedef: { s: '.ana .sekme' }, baslik: 'Bekleyen ve biten', metin: 'Bekleyen görevlerin ve bitirdiklerin ayrı sekmelerde. Yanlışlıkla bitirdiğini Biten sekmesinden "Geri al" ile geri alabilirsin.' },
-    { hedef: { s: '.gorev-liste' }, baslik: 'Görev listesi', metin: 'Her görevde son gün ve kimin verdiği yazar. Son günü geçen görev kırmızıyla işaretlenir. Göreve tıklayınca ayrıntısı sağda açılır, işi bitirince oradan "Bitti"ye bas.' },
+    { hedef: { s: '.ana .sekme' }, baslik: 'Bekleyen ve biten', metin: 'Bekleyen görevlerin ve bitenler ayrı sekmelerde. Kaptana gönderdiklerin onaylanana kadar Bekleyen sekmesinde kalır.' },
+    { hedef: { s: '.gorev-liste' }, baslik: 'Görev listesi', metin: 'Her görevde son gün ve kimin verdiği yazar. Son günü geçen görev kırmızıyla işaretlenir. Göreve tıklayınca adımları, gereken malzemesi ve yorumları açılır. İş bitince "Kontrole gönder"e bas, kaptanın onaylar.' },
     { hedef: blok('TTR bölümlerin'), baslik: 'TTR bölümlerin', metin: 'Teknik Tasarım Raporu\'nda sorumlu olduğun bölümler. Tıklayınca TTR İlerleyişi\'nde o bölüm açılır.' },
-    { hedef: blok('Özet'), baslik: 'Özet', metin: 'Kaç görevin beklediği ve kaçını bitirdiğin.' },
   ] },
   raporlar: { ad: 'Raporlarım', adimlar: [
     { baslik: 'Raporlarım', metin: 'Haftalık raporlarını yazdığın ve eski raporlarını gördüğün yer.' },
@@ -52,7 +50,9 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { baslik: 'Malzeme Listesi', metin: 'Atölyedeki malzemeler, her birimin kendi listesi. Herkes bütün birimlerin listesini görür; kendi biriminde sayım yapar ve malzeme ekler.' },
     { hedef: { s: '.ml-birimler' }, baslik: 'Birimler', metin: 'Elektronik, Mekanik ve Kompozit listeleri arasında geç. Turuncu sayı o birimde alınacak malzeme sayısı.' },
     { hedef: { s: '.ml-ozet' }, baslik: 'Özet', metin: 'Az kalan, biten ve alınacak malzemeler. Bir kutuya tıklayınca liste ona göre süzülür.' },
-    { hedef: { s: '.ml-tablo' }, baslik: 'Sayım', metin: 'Malzeme kullanınca − ile düşür, gelince + ile artır ya da sayıya tıklayıp yaz. Eşiğin altına düşen malzeme Alınacaklar\'a geçer. Satıra tıklayınca geçmişi ve "alınmalı" düğmesi açılır.' },
+    { hedef: { s: '.ml-tablo' }, baslik: 'Sayım', metin: 'Malzeme kullanınca − ile düşür, gelince + ile artır ya da sayıya tıklayıp yaz. Eşiğin altına düşen malzeme Alınacaklar\'a geçer. Satıra tıklayınca geçmişi açılır.' },
+    { hedef: dugme('Malzeme iste'), baslik: 'Malzeme iste', metin: 'Eksik bir şey olunca buradan iste: miktar, ne zamana lazım, tahmini tutar. İsteği birim kaptanın onaylar.' },
+    { hedef: sekme('Siparişler'), baslik: 'Siparişler', metin: 'Bütün birimlerin istekleri: onay bekleyen, sipariş verilecek, yolda ve gelen. Malzeme gelince "Geldi"ye bas, stoğa eklenir.' },
   ] },
   test: { ad: 'Test Günlüğü', adimlar: [
     { baslik: 'Test Günlüğü', metin: 'Yapılan testler ve çıkan arızalar. Herkes bütün kayıtları görür, böylece aynı hata iki kez yaşanmaz.' },
@@ -98,10 +98,10 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
   kaptan: { ad: 'Kaptan Paneli', adimlar: [
     { baslik: 'Kaptan Paneli', metin: 'Takımı yönettiğin yer. Birim kaptanları kendi birimini, takım kaptanı herkesi görür. Üyeler bu sayfayı hiç görmez.' },
     { hedef: { s: '.ana .ust .secici, .ana .secici' }, baslik: 'Birim seçici', metin: 'Hangi birimi gördüğünü seçersin. "Tüm takım" herkesi gösterir.', ana: true },
-    { hedef: sekme('Yoklama'), baslik: 'Yoklama', metin: 'Soldan çalışmayı seç, herkes için Geldi / Geç / Gelmedi işaretle. Geç gelene kaç dakika, gelmeyene neden yazılır. Kendi yazdığın süre ya da neden Enter\'a basınca baloncuk olur, sonra tek tıkla seçersin.' },
+    { hedef: sekme('Yoklama'), baslik: 'Yoklama', metin: 'Soldan çalışmayı seç, herkes için Geldi / Geç / Gelmedi işaretle. Geç gelene kaç dakika, gelmeyene neden yazılır. Önceden "Gelemem" diyenler nedenleriyle işaretli gelir. Kendi yazdığın süre ya da neden Enter\'a basınca baloncuk olur, sonra tek tıkla seçersin.' },
     { hedef: dugme('Excel\'e aktar'), baslik: 'Excel\'e aktar', metin: 'Seçtiğin çalışmaların ya da tarih aralığının yoklamasını Excel dosyası olarak indirir. Her birim ayrı sayfada, geç kalma ve gelmeme nedenleriyle.' },
     { hedef: dugme('Hepsi geldi'), baslik: 'Hızlı işaretleme', metin: 'Önce "Hepsi geldi"ye bas, sonra sadece gelmeyenleri değiştir. Kaydettikten sonra "Düzenle" ile yeniden açabilirsin.' },
-    { hedef: sekme('Görevler'), baslik: 'Görevler', metin: 'Kişiye ya da birime görev ver, son gün koy. Kim neyi bitirdi buradan takip edersin.' },
+    { hedef: sekme('Görevler'), baslik: 'Görevler', metin: 'Kişiye ya da birime görev ver, son gün ve adım ekle. Görevler Yapılacak, Yapılıyor, Kontrolde ve Bitti sütunlarında durur; kontroldekileri sen onaylarsın.' },
     { hedef: sekme('Raporlar'), baslik: 'Raporlar', metin: 'Üyelerin haftalık raporları. Bu hafta rapor yazmayanlar ayrıca listelenir.' },
     { hedef: sekme('Aktiflik'), baslik: 'Aktiflik', metin: 'Katılım sıralaması: kim kaç çalışmaya geldi, kaç görev bitirdi, kaç rapor yazdı.' },
     { hedef: sekme('Takvim'), baslik: 'Takvim', metin: 'Çalışma ve online toplantı planla. Toplantı bağlantısı (Meet, Zoom, Teams) eklenince takvimde mor görünür.' },

@@ -22,6 +22,8 @@ export function olcumUygun(o: Olcum): boolean | null {
 }
 const simdi = () => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }
 
+const Bolum = ({ b, children }: { b: string; children: ReactNode }) => <><div className="tg-bas">{b}</div><div className="tg-icerik">{children}</div></>
+
 export default function TestGunlugu() {
   const s = useS()
   const { ben, veri, t, kaptan } = s
@@ -56,7 +58,6 @@ export default function TestGunlugu() {
     if (sec === x.id) setSec(null)
     setSilOnay(null)
   }
-  const Bolum = ({ b, children }: { b: string; children: ReactNode }) => <><div className="tg-bas">{b}</div><div className="tg-icerik">{children}</div></>
 
   return (
     <>
@@ -118,7 +119,7 @@ export default function TestGunlugu() {
                   <table className="tablo"><thead><tr><th>Ölçüm</th><th>Değer</th><th>Beklenen</th><th></th></tr></thead>
                     <tbody>{secili.olcumler.map((o, i) => { const u = olcumUygun(o); return (
                       <tr key={i}><td>{o.ad}{o.not && <div className="etk" style={{ fontSize: 12 }}>{o.not}</div>}</td><td><b>{o.deger}</b>{o.birim ? ` ${o.birim}` : ''}</td><td className="etk">{o.min || o.max ? `${o.min || '…'} – ${o.max || '…'}${o.birim ? ` ${o.birim}` : ''}` : ''}</td>
-                        <td>{u !== null && <span className="tg-uygun" style={{ color: u ? '#2E9E5B' : '#D93838' }}><I n={u ? 'circle-check' : 'alert'} s={13} /> {u ? 'Uygun' : 'Uygun değil'}</span>}</td></tr>) })}</tbody></table>
+                        <td>{u !== null && <span className="tg-uygun" style={{ color: `color-mix(in srgb, ${u ? '#2E9E5B' : '#D93838'} 58%, var(--yazi))` }}><I n={u ? 'circle-check' : 'alert'} s={13} /> {u ? 'Uygun' : 'Uygun değil'}</span>}</td></tr>) })}</tbody></table>
                 </Bolum>
               )}
               {secili.olasiNeden && <Bolum b="OLASI NEDEN">{secili.olasiNeden}</Bolum>}
@@ -205,7 +206,7 @@ export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: 
     } else {
       s.guncelle((v) => ({ ...v, testler: [t, ...v.testler] }))
       s.kaydet('test', `${ariza ? 'Arıza bildirdi' : 'Test kaydetti'}: ${t.baslik}`, `${t.altSistem}${t.onem ? ` · ${ONEM[t.onem][0]}` : ''}`)
-      s.tost(ariza && t.onem === 'kritik' ? 'Kritik arıza kaydedildi, kaptanlara bildirim gitti' : 'Kayıt eklendi')
+      s.tost(ariza && t.onem === 'kritik' ? 'Kritik arıza kaydedildi' : 'Kayıt eklendi')
     }
     sec(id); kapat()
   }

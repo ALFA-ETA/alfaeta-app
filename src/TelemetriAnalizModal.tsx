@@ -66,7 +66,7 @@ function csvAnalizEt(metin: string, dosyaAd: string): AnalizSonuc | null {
   const hamBaslik = satirlar[0].split(ayirici).map((x) => x.trim())
   const norm = hamBaslik.map(normBaslik)
 
-  const iZaman = sutunBul(norm, [/^zaman/, /^time/, /^t_/, /^sn$/, /^sec/, /^ms$/])
+  const iZaman = sutunBul(norm, [/^zaman/, /^time/, /^t(_?(s|sn|sec|ms))?_*$/, /^sn$/, /^sec/, /^ms$/])
   const iHiz = sutunBul(norm, [/hiz/, /speed/, /kmh/, /vel/])
   const iGerilim = sutunBul(norm, [/gerilim/, /volt/, /^v_?bat/, /^v$/])
   const iAkim = sutunBul(norm, [/akim/, /current/, /amp/, /^i_?bat/, /^i$/])
@@ -75,7 +75,7 @@ function csvAnalizEt(metin: string, dosyaAd: string): AnalizSonuc | null {
   const iSicak = sutunBul(norm, [/sicak/, /temp/, /^t_?max/, /bat_?t/])
   const iRssi = sutunBul(norm, [/rssi/, /sinyal/])
 
-  const zamanMsMi = iZaman >= 0 && /ms/.test(norm[iZaman])
+  const zamanMsMi = iZaman >= 0 && /(^|_)ms_*$|milis/.test(norm[iZaman])
 
   let oncekiZaman: number | null = null
   let ilkZaman: number | null = null
@@ -93,9 +93,12 @@ function csvAnalizEt(metin: string, dosyaAd: string): AnalizSonuc | null {
 
   for (let r = 1; r < satirlar.length; r++) {
     const c = satirlar[r].split(ayirici)
+    // Virgül hem ayraç hem ondalık işareti olarak kullanılmışsa sütunlar kayar; yanlış sonuç üretmek yerine satır atlanır
+    if (c.slice(hamBaslik.length).some((x) => x.trim())) continue
     const zHam = iZaman >= 0 ? sayiCoz(c[iZaman]) : r - 1
     const zSn = zHam !== null ? (zamanMsMi ? zHam / 1000 : zHam) : r - 1
-    const dtSn = oncekiZaman !== null && zSn > oncekiZaman ? zSn - oncekiZaman : 1
+    // İlk satırda ve aynı zamanlı satırlarda geçen süre yoktur (mesafe ve enerji şişmesin)
+    const dtSn = oncekiZaman !== null && zSn > oncekiZaman ? zSn - oncekiZaman : 0
     if (ilkZaman === null) ilkZaman = zSn
     sonZaman = zSn
     oncekiZaman = zSn
@@ -129,7 +132,8 @@ function csvAnalizEt(metin: string, dosyaAd: string): AnalizSonuc | null {
       if (guc > tepeGucW) tepeGucW = guc
       enerjiWh += (guc * dtSn) / 3600
     }
-    if (hMin !== null && hMax !== null && hMax >= hMin) {
+    // Hücre gerilimi volt (≤10) ya da milivolt (≥1000) olabilir; aradaki değer paket gerilimidir, hücre farkı sayılmaz
+    if (hMin !== null && hMax !== null && hMax >= hMin && (hMax <= 10 || hMin >= 1000)) {
       const fark = hMax > 10 ? (hMax - hMin) : (hMax - hMin) * 1000
       if (fark > maksHucreFarkMv) maksHucreFarkMv = fark
     }
@@ -217,7 +221,6 @@ export default function TelemetriAnalizModal({
     <Pencere kapat={kapat} genislik={660}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <h3 style={{ margin: 0, flex: 1 }}>Pist Testi CSV / Telemetri Log Analizi</h3>
-        <button type="button" className="ikon-btn" onClick={kapat} aria-label="Kapat"><I n="x" s={17} /></button>
       </div>
 
       <p className="etk" style={{ marginTop: 0, marginBottom: 12, lineHeight: 1.5 }}>
@@ -230,7 +233,7 @@ export default function TelemetriAnalizModal({
           type="file"
           accept=".csv,.txt,.log"
           style={{ display: 'none' }}
-          onChange={(e) => void dosyaSec(e.target.files?.[0])}
+          onChange={(e) => { void dosyaSec(e.target.files?.[0]); e.target.value = '' }}
         />
         <button type="button" className="btn kucuk" onClick={() => dosyaRef.current?.click()}>
           <I n="file-text" s={13} /> CSV / Log dosyası seç

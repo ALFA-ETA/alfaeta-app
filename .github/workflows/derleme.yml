@@ -36,6 +36,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Not dosyası olmayan sürüm burada durur; elle başlatmada ve PR'da denemek için package.json sürümü kullanılır
+      - name: Sürüm notu
+        id: not
+        shell: bash
+        run: |
+          etiket="${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}"
+          [ -n "$etiket" ] || etiket="v$(node -p "require('./package.json').version")"
+          govde=$(bash scripts/surum-notu.sh "$etiket")
+          { echo 'govde<<SURUM_NOTU_SONU'; echo "$govde"; echo 'SURUM_NOTU_SONU'; } >> "$GITHUB_OUTPUT"
+
       - name: Linux bağımlılıkları
         if: matrix.ad == 'linux'
         run: |
@@ -75,15 +85,7 @@ jobs:
           releaseName: Alfa Eta ${{ github.ref_name }}
           releaseDraft: true
           assetNamePattern: Alfa-Eta-${{ matrix.ad == 'mac' && 'macos' || '[platform]' }}[ext]
-          releaseBody: |
-            ## Hangi dosyayı indireceğim?
-            Aşağıdaki **Assets** listesinden sadece kendi bilgisayarına uygun olanı indir:
-
-            - **Mac:** `Alfa-Eta-macos.dmg`
-            - **Windows:** `Alfa-Eta-windows.exe`
-            - **Linux:** `Alfa-Eta-linux.AppImage`
-
-            Diğer dosyalar (`.sig`, `.tar.gz`, `latest.json`) otomatik güncelleme içindir, indirmene gerek yok. Uygulama kurulduktan sonra yeni sürümleri kendisi bulur.
+          releaseBody: ${{ steps.not.outputs.govde }}
 
       - name: Açılış testi (Linux)
         if: matrix.ad == 'linux'

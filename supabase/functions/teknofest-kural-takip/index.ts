@@ -18,7 +18,7 @@ const MAKS_PDF_BAYT = 14 * 1024 * 1024
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret, x-alfaeta-surum',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -160,10 +160,11 @@ Yalnızca geçerli JSON döndür:
   "elektronikNot": "İsteğe bağlı Markdown özet"
 }`
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`
   const r = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },   // anahtar adreste değil başlıkta: günlüklere düşmez
+    signal: AbortSignal.timeout(90_000),
     body: JSON.stringify({
       contents: [{
         role: 'user',
@@ -178,7 +179,7 @@ Yalnızca geçerli JSON döndür:
       },
     }),
   })
-  if (!r.ok) return null
+  if (!r.ok) { console.error(`Gemini ${belge.id}: ${r.status} ${(await r.text().catch(() => '')).slice(0, 300)}`); return null }
   const d = await r.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
   const metin = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
   if (!metin) return null
@@ -241,11 +242,12 @@ async function elektronikReposundaPrAc(
       const mevcutR = await fetch(`https://api.github.com/repos/${ELEKTRONIK_REPO}/contents/${yol}?ref=${dal}`, { headers: h })
       let mevcutSha: string | undefined
       if (mevcutR.ok) mevcutSha = ((await mevcutR.json()) as { sha?: string }).sha
-      await fetch(`https://api.github.com/repos/${ELEKTRONIK_REPO}/contents/${yol}`, {
+      const yazR = await fetch(`https://api.github.com/repos/${ELEKTRONIK_REPO}/contents/${yol}`, {
         method: 'PUT',
         headers: { ...h, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: mesaj, content: utf8Base64(icerik), branch: dal, ...(mevcutSha ? { sha: mevcutSha } : {}) }),
       })
+      if (!yazR.ok) throw new Error(`${yol} yazılamadı (${yazR.status})`)
     }
 
     // 1. Güncel kaynak-takip.json
@@ -309,7 +311,8 @@ async function elektronikReposundaPrAc(
     if (!prR.ok) return null
     const pr = await prR.json() as { html_url?: string }
     return pr.html_url ?? null
-  } catch {
+  } catch (e) {
+    console.error('Elektronik PR açılamadı', e)
     return null
   }
 }
@@ -330,10 +333,10 @@ Deno.serve(async (req) => {
   if (!yetkili) {
     const auth = req.headers.get('Authorization') ?? ''
     if (auth.startsWith('Bearer ')) {
-      const sbUser = createClient(sbUrl, sbAnon, { global: { headers: { Authorization: auth } } })
+      const sbUser = createClient(sbUrl, sbAnon, { global: { headers: { Authorization: auth, 'x-alfaeta-surum': req.headers.get('x-alfaeta-surum') || '99.0.0' } } })
       const { data: userData } = await sbUser.auth.getUser()
       if (userData?.user) {
-        const { data: uyeRow } = await sbUser.from('uyeler').select('veri').eq('id', userData.user.id).maybeSingle()
+        const { data: uyeRow } = await sbUser.from('uyeler').select('veri').eq('id', userData.user.id).eq('arsiv', false).maybeSingle()
         const rol = (uyeRow?.veri as { rol?: string } | null)?.rol
         if (rol === 'ana' || rol === 'kaptan') yetkili = true
       }
@@ -378,29 +381,29 @@ Deno.serve(async (req) => {
   const elektronikNotlar: string[] = []
   const degisenBelgeOzet: { id: string; baslik: string; url: string; oncekiUrl?: string; durum: 'yeni' | 'guncellendi' }[] = []
 
-  for (const belge of degisenler) {
-    const eski = kayitMap.get(belge.id)
-    const pdfB64 = await pdfIndirBase64(belge.url)
-    let yeniOzet = eski?.metin_ozeti ?? ''
-    if (pdfB64) {
-      const analiz = await geminiPdfAnaliz(apiKey, belge, pdfB64, eski?.metin_ozeti ?? '', ilkKurulum && !body.duyur)
-      if (analiz) {
-        if (analiz.yeniOzet) yeniOzet = analiz.yeniOzet
-        if (analiz.genelOzet) ozetParcalari.push(analiz.genelOzet)
-        if (analiz.degisiklikler.length) tumDegisiklikler.push(...analiz.degisiklikler)
-        if (analiz.elektronikNot) elektronikNotlar.push(`### ${belge.baslik}\n${analiz.elektronikNot}`)
-      }
+  // Belgeler üçer üçer işlenir (hepsi sırayla süre sınırına, aynı anda bellek sınırına takılır)
+  const analizler = new Map<string, NonNullable<Awaited<ReturnType<typeof geminiPdfAnaliz>>>>()
+  const kuyruk = [...degisenler]
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let belge = kuyruk.shift(); belge; belge = kuyruk.shift()) {
+      try {
+        const pdfB64 = await pdfIndirBase64(belge.url)
+        const analiz = pdfB64 && await geminiPdfAnaliz(apiKey, belge, pdfB64, kayitMap.get(belge.id)?.metin_ozeti ?? '', ilkKurulum && !body.duyur)
+        if (analiz) analizler.set(belge.id, analiz)
+      } catch (e) { console.error(`${belge.id} incelenemedi`, e) }
     }
-    await sbAdmin.from('teknofest_kural_belgeleri').upsert({
-      id: belge.id,
-      sezon: belge.sezon,
-      bolum_no: belge.bolumNo,
-      baslik: belge.baslik,
-      url: belge.url,
-      dosya_adi: belge.dosyaAdi,
-      metin_ozeti: yeniOzet,
-      guncelleme: new Date().toISOString(),
-    })
+  }))
+
+  // İncelenemeyen belge kaydedilmez: adresi eski kaldığı için bir sonraki çalışmada yeniden denenir
+  const islenenler = degisenler.filter((b) => analizler.has(b.id))
+  const incelenemeyen = degisenler.filter((b) => !analizler.has(b.id)).map((b) => b.baslik)
+  if (!islenenler.length) return json({ hata: 'Değişen belgeler incelenemedi, sonraki çalışmada yeniden denenecek.', incelenemeyen }, 502)
+
+  for (const belge of islenenler) {
+    const eski = kayitMap.get(belge.id), analiz = analizler.get(belge.id)!
+    if (analiz.genelOzet) ozetParcalari.push(analiz.genelOzet)
+    tumDegisiklikler.push(...analiz.degisiklikler)
+    if (analiz.elektronikNot) elektronikNotlar.push(`### ${belge.baslik}\n${analiz.elektronikNot}`)
     degisenBelgeOzet.push({
       id: belge.id,
       baslik: belge.baslik,
@@ -409,25 +412,41 @@ Deno.serve(async (req) => {
       durum: eski ? 'guncellendi' : 'yeni',
     })
   }
+  const belgeleriKaydet = async () => {
+    const { error } = await sbAdmin.from('teknofest_kural_belgeleri').upsert(islenenler.map((belge) => ({
+      id: belge.id,
+      sezon: belge.sezon,
+      bolum_no: belge.bolumNo,
+      baslik: belge.baslik,
+      url: belge.url,
+      dosya_adi: belge.dosyaAdi,
+      metin_ozeti: analizler.get(belge.id)!.yeniOzet || (kayitMap.get(belge.id)?.metin_ozeti ?? ''),
+      guncelleme: new Date().toISOString(),
+    })))
+    return error
+  }
 
   // İlk kurulumda (temel kayıt oluşturma) duyur:true verilmediyse sohbete mesaj atma
   if (ilkKurulum && !body.duyur) {
+    const kayitHata = await belgeleriKaydet()
+    if (kayitHata) return json({ hata: `Belgeler kaydedilemedi: ${kayitHata.message}` }, 500)
     return json({
       durum: 'ilk_kurulum',
-      mesaj: `${degisenler.length} TEKNOFEST kural belgesi temel referans olarak kaydedildi.`,
+      mesaj: `${islenenler.length} TEKNOFEST kural belgesi temel referans olarak kaydedildi.`,
       belgeler: degisenBelgeOzet.map((b) => b.baslik),
+      incelenemeyen,
     })
   }
 
   // 4. Güncelleme kaydı oluştur
-  const yeniSezon = degisenler[0].sezon
-  const oncekiSezon = [...kayitMap.values()][0]?.sezon || null
+  const yeniSezon = islenenler[0].sezon
+  const oncekiSezon = kayitMap.get(islenenler[0].id)?.sezon ?? [...kayitMap.values()].map((b) => b.sezon).sort().pop() ?? null
   const yeniSezonMu = Boolean(oncekiSezon && oncekiSezon !== yeniSezon)
   const baslik = yeniSezonMu
     ? `YENİ ${yeniSezon} TEKNOFEST KURALLARI GELDİ`
     : `TEKNOFEST ${yeniSezon} KURALLARI GÜNCELLENDİ`
   const genelOzet = ozetParcalari.slice(0, 3).join(' ') ||
-    `${degisenler.length} kitapçıkta güncelleme tespit edildi (${degisenler.map((b) => `Bölüm ${b.bolumNo}`).join(', ')}).`
+    `${islenenler.length} kitapçıkta güncelleme tespit edildi (${islenenler.map((b) => `Bölüm ${b.bolumNo}`).join(', ')}).`
 
   // 5. Elektronik reposunda taslak PR aç (token varsa)
   const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim() || ''
@@ -437,7 +456,7 @@ Deno.serve(async (req) => {
   }
 
   const guncellemeId = `tk-${yeniSezon}-${Date.now().toString(36)}`
-  await sbAdmin.from('teknofest_kural_guncellemeleri').insert({
+  const { error: guncellemeHata } = await sbAdmin.from('teknofest_kural_guncellemeleri').insert({
     id: guncellemeId,
     sezon: yeniSezon,
     onceki_sezon: oncekiSezon,
@@ -447,6 +466,9 @@ Deno.serve(async (req) => {
     belgeler: degisenBelgeOzet,
     elektronik_pr_url: elektronikPrUrl,
   })
+  if (guncellemeHata) return json({ hata: `Güncelleme kaydedilemedi: ${guncellemeHata.message}` }, 500)
+  const belgeHata = await belgeleriKaydet()
+  if (belgeHata) console.error('Belge kayıtları yazılamadı', belgeHata.message)
 
   // 6. Genel Sohbet kanalına ZETA bildirim kartı gönder
   const kritikSayisi = tumDegisiklikler.filter((d) => d.onem === 'kritik').length
@@ -465,11 +487,12 @@ Deno.serve(async (req) => {
       ozet: genelOzet,
       degisiklikSayisi: tumDegisiklikler.length,
       kritikSayisi,
-      belgeSayisi: degisenler.length,
+      belgeSayisi: islenenler.length,
       ...(elektronikPrUrl ? { elektronikPrUrl } : {}),
     },
   }
-  await sbAdmin.from('mesajlar').insert({ id: mesajId, veri: mesajVeri, arsiv: false })
+  const { error: mesajHata } = await sbAdmin.from('mesajlar').insert({ id: mesajId, veri: mesajVeri, arsiv: false })
+  if (mesajHata) console.error('Sohbet duyurusu yazılamadı', mesajHata.message)
 
   return json({
     durum: 'guncellendi',
@@ -478,5 +501,6 @@ Deno.serve(async (req) => {
     degisiklikSayisi: tumDegisiklikler.length,
     kritikSayisi,
     elektronikPrUrl,
+    incelenemeyen,
   })
 })

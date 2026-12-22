@@ -1,0 +1,3 @@
+# Derlemede Windows da bu dosyaları okur
+*.sh text eol=lf
+surum-notlari/*.md text eol=lf

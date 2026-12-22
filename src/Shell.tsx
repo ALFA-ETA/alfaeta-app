@@ -77,6 +77,13 @@ export default function Shell() {
     return () => window.removeEventListener('alfaeta-mobil-menu', f)
   }, [])
   useEffect(() => { setMobilMenu(false) }, [s.konum.sayfa, s.konum.kanal, katman])
+  // Malzeme QR etiketi okutulunca (#malzeme=kimlik) giriş ve veri hazır olur olmaz malzeme sayfası açılır
+  const qrHazir = !!ben && s.baglanti === 'hazir'
+  useEffect(() => {
+    if (!qrHazir) return
+    const f = () => { if (/^#malzeme=/.test(window.location.hash)) s.git({ sayfa: 'malzeme' }) }
+    f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
+  }, [qrHazir]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Veri yüklenirken pencere olduğu gibi kalır; boyut sadece açılış/giriş ile uygulama arasında değişir
   const pencere = acilis || (s.baglanti !== 'yukleniyor' && (!ben || s.baglanti === 'giris')) ? 'kucuk' : s.baglanti === 'yukleniyor' ? null : 'buyuk'
@@ -163,7 +170,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   const aktif = sezon === s.aktifSezonId
   const mezun = mezunMu(ben)
   const sezonAd = veri.sezonlar.find((x) => x.id === sezon)?.ad ?? sezon
-  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).length
+  const bekleyen = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g) && g.asama !== 'kontrol').length
 
   const haftaOnce = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)
   const raporYok = !veri.raporlar.some((r) => r.uye === ben!.id && r.tarih >= haftaOnce)
