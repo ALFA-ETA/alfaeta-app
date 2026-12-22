@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { telemetriSifirla } from './telemetri'
 import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
@@ -13,7 +14,7 @@ import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
 import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
 
-export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export type SayfaId = 'bugun' | 'pit' | 'pist' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
 /** kayit: sayfada açılacak kayıt (ör. Kaptan Paneli > Görevler'de bir görev) */
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string; kayit?: string }
 
@@ -143,6 +144,8 @@ function eksikTamamla(v: DemoVeri): DemoVeri {
   if (t.malzemeler === undefined) t.malzemeler = v.uyeler.some((u) => u.id === 'yusuf') ? malzemeOrnek() : []
   // 22.12.2026: çalışma yanıtları. Online'da tanımsız bırakılır: tablo yoksa düğmeler görünmez
   if (!ONLINE && t.yanitlar === undefined) t.yanitlar = []
+  if (!ONLINE && t.surusler === undefined) t.surusler = []
+  if (!ONLINE && t.pistNotlari === undefined) t.pistNotlari = []
   return t as unknown as DemoVeri
 }
 
@@ -169,6 +172,7 @@ export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
     yoklama,
     ...(yoklamaDetay ? { yoklamaDetay } : {}),
     ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => kal(y.uye)) } : {}),
+    ...(v.pistNotlari ? { pistNotlari: v.pistNotlari.filter((n) => kal(n.kisi)) } : {}),
     duyurular: v.duyurular.map((x) => ({ ...x, gordum: x.gordum.filter(kal) })),
     kurallarOkuyan: v.kurallarOkuyan.filter(kal),
     ...(v.roller ? { roller: v.roller.map((r) => (r.uyeler ? { ...r, uyeler: r.uyeler.filter(kal) } : r)) } : {}),
@@ -664,6 +668,7 @@ export function Saglayici({ children }: { children: ReactNode }) {
     veri: veriG, guncelle: degistir,
     ben, girisYap: (id) => { setOturum(id); setKonum({ sayfa: 'bugun' }); setSezon(null) }, cikisYap: () => {
       katmanAc(null)
+      void telemetriSifirla()
       if (!sb) { setOturum(null); return }
       // Yalnız bu cihazın oturumu kapanır (varsayılan kapsam bütün cihazlardan çıkarır)
       const istemci = sb

@@ -1,5 +1,5 @@
 // Pit Duvarı (15.12.2026): üç modlu çalışma alanı. Atölye (görev, yoklama, malzeme, sohbet),
-// Pist (YANKI üstten görünüm, telemetri + geri sarma, arıza), Yönetim (rapor, TTR, sezon, ekip).
+// Pist (pilot ve turlar, gerçek telemetri, arıza, not, YANKI üstten görünüm; panelleri PistGunu.tsx'te), Yönetim (rapor, TTR, sezon, ekip).
 // Paneller başlığından sürüklenip yer değiştirir, genişliği değişir, eklenip kaldırılır.
 // Düzen kişi + mod başına tarayıcıda saklanır; her birimin kendi hazır düzeni var.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -8,21 +8,22 @@ import { TTR_DURUM, ttrIlerleme, ttrListesi } from '../data/ttr'
 import { kanalListesi, yeniId } from '../hesap'
 import { isiTamamla, onayYetkisi } from '../gorev'
 import { useS } from '../store'
+import { PistNotPanel, SurusPanel, TelemetriPanel, TelemetriSeridi } from './PistGunu'
 import { Av, I, SagMenu, MenuOge, Ust, useTarih } from '../ui'
 
 export type PitMod = 'atolye' | 'pist' | 'yonetim'
-type PanelId = 'gorev' | 'yoklama' | 'malzeme' | 'sohbet' | 'arac' | 'telemetri' | 'ariza' | 'rapor' | 'ttr' | 'sezon' | 'ekip'
+type PanelId = 'gorev' | 'yoklama' | 'malzeme' | 'sohbet' | 'arac' | 'telemetri' | 'surus' | 'pistnot' | 'ariza' | 'rapor' | 'ttr' | 'sezon' | 'ekip'
 interface Yer { id: PanelId; genis: boolean }
 
 const PANEL: Record<PanelId, [string, string]> = {
   gorev: ['Görevler', 'list-checks'], yoklama: ['Yoklama', 'users'], malzeme: ['Azalan malzeme', 'package'], sohbet: ['Birim sohbeti', 'message-square'],
-  arac: ['YANKI', 'car'], telemetri: ['Telemetri', 'activity'], ariza: ['Açık arızalar', 'alert'],
+  arac: ['YANKI', 'car'], telemetri: ['Telemetri', 'activity'], surus: ['Pilot ve turlar', 'flag'], pistnot: ['Pist notları', 'square-pen'], ariza: ['Açık arızalar', 'alert'],
   rapor: ['Haftalık raporlar', 'file-text'], ttr: ['TTR', 'bar-chart'], sezon: ['Sezon takvimi', 'flag'], ekip: ['Ekip durumu', 'users'],
 }
 const MOD: [PitMod, string, string][] = [['atolye', 'Atölye', 'wrench'], ['pist', 'Pist', 'gauge'], ['yonetim', 'Yönetim', 'bar-chart']]
 const MOD_PANEL: Record<PitMod, PanelId[]> = {
   atolye: ['gorev', 'yoklama', 'malzeme', 'sohbet', 'ariza'],
-  pist: ['arac', 'telemetri', 'ariza', 'sohbet', 'gorev'],
+  pist: ['telemetri', 'surus', 'ariza', 'pistnot', 'arac', 'sohbet', 'gorev'],
   yonetim: ['rapor', 'ttr', 'sezon', 'ekip', 'gorev', 'yoklama'],
 }
 /** Birim başına hazır düzenler: ilk panel geniş açılır */
@@ -30,11 +31,12 @@ function hazirDuzen(mod: PitMod, b: BirimId): Yer[] {
   const l: PanelId[] = mod === 'atolye'
     ? (b === 'sosyal' ? ['gorev', 'sohbet', 'yoklama'] : b === 'genel' ? ['gorev', 'yoklama', 'malzeme', 'sohbet'] : ['gorev', 'malzeme', 'sohbet', 'yoklama'])
     : mod === 'pist'
-      ? (b === 'elektronik' ? ['telemetri', 'arac', 'ariza', 'sohbet'] : ['arac', 'ariza', 'telemetri', 'sohbet'])
+      ? ['telemetri', 'surus', 'ariza', 'pistnot', 'arac']
       : ['rapor', 'ttr', 'sezon', 'ekip']
   return l.map((id, i) => ({ id, genis: i === 0 }))
 }
-const anahtar = (u: string, m: PitMod) => `alfaeta-pit:${u}:${m}`
+// Pist paneli 22.12.2026'da değişti: eski kayıtlı düzende yeni paneller olmadığı için anahtar yenilendi
+const anahtar = (u: string, m: PitMod) => `alfaeta-pit:${u}:${m === 'pist' ? 'pist2' : m}`
 
 /** Üstten görünümdeki tıklanabilir noktalar (görselin yüzdesi) → parça id ve arama kelimeleri */
 const NOKTA: { p: string; x: number; y: number }[] = [
@@ -48,11 +50,12 @@ const KELIME: Record<string, string[]> = {
 }
 const icerir = (metin: string | undefined, l: string[]) => { const m = (metin ?? '').toLocaleLowerCase('tr'); return l.some((k) => m.includes(k)) }
 
-export default function PitDuvari() {
+/** sabit: yalnız o mod, mod düğmeleri olmadan (menüdeki Pist Günü sayfası) */
+export default function PitDuvari({ sabit }: { sabit?: PitMod }) {
   const s = useS()
   const { ben, ayar } = s
-  const mod: PitMod = ayar.pitMod ?? 'atolye'
-  const modSec = (m: PitMod) => { if (m === mod) return; s.ayarla({ pitMod: m }); if (m === 'pist') s.tost('Pist modu: genel sohbet sessize alındı') }
+  const mod: PitMod = sabit ?? ayar.pitMod ?? 'atolye'
+  const modSec = (m: PitMod) => { if (m === mod) return; s.ayarla({ pitMod: m }) }
   const [duzen, setDuzen] = useState<Yer[]>([])
   useEffect(() => {
     try { const x = JSON.parse(localStorage.getItem(anahtar(ben!.id, mod)) ?? 'null'); setDuzen(Array.isArray(x) ? x.filter((y: Yer) => PANEL[y.id]) : hazirDuzen(mod, ben!.birim)) } catch { setDuzen(hazirDuzen(mod, ben!.birim)) }
@@ -75,6 +78,8 @@ export default function PitDuvari() {
       case 'sohbet': return <SohbetPanel kanal={kanalListesi(s.veri).some((k) => k.id === ben!.birim) ? ben!.birim : 'genel'} />
       case 'arac': return <AracPanel sec={setParca} />
       case 'telemetri': return <TelemetriPanel />
+      case 'surus': return <SurusPanel />
+      case 'pistnot': return <PistNotPanel />
       case 'ariza': return <ArizaPanel />
       case 'rapor': return <RaporPanel />
       case 'ttr': return <TTRPanel />
@@ -85,16 +90,16 @@ export default function PitDuvari() {
 
   return (
     <>
-      <Ust baslik="Pit Duvarı">
-        <div className="pit-mod">
+      <Ust baslik={sabit === 'pist' ? 'Pist Günü' : 'Pit Duvarı'}>
+        {!sabit && <div className="pit-mod">
           {MOD.map(([m, a, ik]) => <button key={m} className={mod === m ? 'secili' : ''} onClick={() => modSec(m)}><I n={ik} s={14} />{a}</button>)}
-        </div>
+        </div>}
         <div className="sag" style={{ display: 'flex', gap: 6 }}>
           <button className="btn ince kucuk" disabled={!eksik.length} onClick={(e) => setEkle({ x: e.clientX - 200, y: e.clientY + 14 })}><I n="plus" s={13} /> Panel ekle</button>
           <button className="btn ince kucuk" onClick={() => { localStorage.removeItem(anahtar(ben!.id, mod)); setDuzen(hazirDuzen(mod, ben!.birim)); s.tost(`${birim(ben!.birim).kisa} için hazır düzene dönüldü`) }} data-ipucu="Birimin hazır düzenine dön"><I n="rotate" s={13} /></button>
         </div>
       </Ust>
-      {mod === 'pist' && <SaglikSeridi />}
+      {mod === 'pist' && <TelemetriSeridi />}
       <div className="icerik">
         <div className="pit-izgara">
           {duzen.map((y, i) => (
@@ -201,85 +206,6 @@ function SohbetPanel({ kanal }: { kanal: string }) {
 }
 
 // ---------- Pist panelleri ----------
-interface Ornek { t: number; hiz: number; akim: number; sicak: number; soc: number }
-const sinir = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
-const ornek = (t: number): Ornek => {
-  const s = t / 2
-  const hiz = sinir(38 + 18 * Math.sin(s / 7 - 0.6) + 2 * Math.sin(s), 8, 58)
-  return { t, hiz, akim: sinir(28 + 18 * Math.sin(s / 7) + 2 * Math.sin(s * 2.1), 0, 50), sicak: 34 + 4 * Math.sin(s / 15) + (t % 160 > 120 ? (t % 160 - 120) * 0.55 : 0), soc: 78 - t * 0.01 }
-}
-/** Sahte telemetri akışı (gerçekte araç → LoRa → çadır bilgisayarı → Supabase Realtime). Tüm paneller aynı akışı paylaşır. */
-let akisT = 120
-let akis: Ornek[] = Array.from({ length: 120 }, (_, i) => ornek(i))
-const dinleyen = new Set<() => void>()
-let zaman = 0
-function useAkis() {
-  const [, setN] = useState(0)
-  useEffect(() => {
-    const f = () => setN((n) => n + 1); dinleyen.add(f)
-    if (!zaman) zaman = window.setInterval(() => { akis = [...akis, ornek(akisT++)].slice(-240); dinleyen.forEach((g) => g()) }, 500)
-    return () => { dinleyen.delete(f); if (!dinleyen.size) { clearInterval(zaman); zaman = 0 } }
-  }, [])
-  return akis
-}
-const ESIK = 45
-
-function SaglikSeridi() {
-  const l = useAkis()
-  const o = l[l.length - 1] ?? ornek(0)
-  const renk = (k: boolean) => (k ? '#d93838' : undefined)
-  return (
-    <div className="pit-serit">
-      <span><I n="battery" s={14} /> SOC <b>%{o.soc.toFixed(0)}</b></span>
-      <span style={{ color: renk(o.sicak > ESIK) }}><I n="activity" s={14} /> En sıcak modül <b>{o.sicak.toFixed(1)} °C</b></span>
-      <span><I n="gauge" s={14} /> Hız <b>{o.hiz.toFixed(0)} km/s</b></span>
-      <span><I n="wifi" s={14} /> LoRa <b>bağlı</b></span>
-      <span className="etk" style={{ marginLeft: 'auto' }}><I n="bell-off" s={13} /> Genel sohbet sessizde</span>
-    </div>
-  )
-}
-
-function TelemetriPanel() {
-  const s = useS()
-  const canli = useAkis()
-  const [donuk, setDonuk] = useState<Ornek[] | null>(null)
-  const [imlec, setImlec] = useState(0)
-  const l = donuk ?? canli
-  const i = donuk ? imlec : l.length - 1
-  const o = l[i]
-  if (!o) return <div className="bos">Veri bekleniyor…</div>
-  const G = 300, Y = 90
-  const cizgi = (f: (x: Ornek) => number, max: number) => l.map((x, j) => `${(j / Math.max(1, l.length - 1)) * G},${Y - (f(x) / max) * Y}`).join(' ')
-  const asim = o.sicak > ESIK
-  const arizaAc = () => {
-    const id = yeniId('ts')
-    const ar: Test = { id, tarih: bugunStr(), saat: new Date().toTimeString().slice(0, 5), baslik: `Modül sıcaklığı ${o.sicak.toFixed(1)} °C`, altSistem: 'Batarya', birim: 'elektronik', tur: 'ariza', sonuc: 'acik', yapanlar: [s.ben!.id], amac: `Pist sürüşünde ${ESIK} °C eşiği aşıldı.`, olcumler: [{ ad: 'Sıcaklık', deger: o.sicak.toFixed(1), birim: '°C', max: String(ESIK) }, { ad: 'Akım', deger: o.akim.toFixed(1), birim: 'A' }, { ad: 'Hız', deger: o.hiz.toFixed(0), birim: 'km/s' }], ekler: [], nerede: 'surus', onem: 'orta', sorumlu: s.ben!.id }
-    s.guncelle((v) => ({ ...v, testler: [ar, ...v.testler] })); s.kaydet('gorev', `Telemetriden arıza kaydı açtı: ${ar.baslik}`); s.tost('Arıza kaydı açıldı')
-  }
-  return (
-    <div>
-      <div className="pit-sayilar">
-        <div><span className="etk">Hız</span><b>{o.hiz.toFixed(0)}<small> km/s</small></b></div>
-        <div><span className="etk">Akım</span><b>{o.akim.toFixed(1)}<small> A</small></b></div>
-        <div style={{ color: asim ? '#d93838' : undefined }}><span className="etk">Modül sıc.</span><b>{o.sicak.toFixed(1)}<small> °C</small></b></div>
-        <div><span className="etk">SOC</span><b>%{o.soc.toFixed(0)}</b></div>
-      </div>
-      <svg viewBox={`0 0 ${G} ${Y}`} preserveAspectRatio="none" className="pit-grafik">
-        <line x1="0" x2={G} y1={Y - (ESIK / 60) * Y} y2={Y - (ESIK / 60) * Y} stroke="#d93838" strokeOpacity=".35" strokeWidth="1" />
-        <polyline points={cizgi((x) => x.hiz, 60)} fill="none" stroke="var(--ton)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-        <polyline points={cizgi((x) => x.sicak, 60)} fill="none" stroke="#E0782E" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
-        {donuk && <line x1={(i / Math.max(1, l.length - 1)) * G} x2={(i / Math.max(1, l.length - 1)) * G} y1="0" y2={Y} stroke="var(--yazi)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      <div className="etk" style={{ display: 'flex', gap: 12, margin: '2px 0 8px' }}><span style={{ color: 'var(--ton)' }}>— hız</span><span style={{ color: '#E0782E' }}>— modül sıcaklığı</span><span style={{ color: '#d93838' }}>— {ESIK} °C eşik</span></div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button className="btn ince kucuk" onClick={() => { if (donuk) setDonuk(null); else { setDonuk(canli); setImlec(canli.length - 1) } }}><I n={donuk ? 'play' : 'rotate'} s={13} />{donuk ? 'Canlıya dön' : 'Geri sar'}</button>
-        {donuk ? <input type="range" min={0} max={l.length - 1} value={i} onChange={(e) => setImlec(+e.target.value)} style={{ flex: 1 }} /> : <span className="etk" style={{ flex: 1 }}>Canlı · son {Math.round(l.length / 2)} sn</span>}
-        {asim && <button className="btn kirmizi kucuk" onClick={arizaAc}><I n="alert" s={13} /> Arıza kaydı aç</button>}
-      </div>
-    </div>
-  )
-}
-
 function AracPanel({ sec }: { sec: (p: AracParca) => void }) {
   const s = useS()
   const parcalar = aracParcalari(aktifSezon(s.veri).aracModu)

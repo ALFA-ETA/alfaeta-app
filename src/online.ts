@@ -54,6 +54,8 @@ const LISTELER: Liste[] = [
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
   { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
   { anahtar: 'yanitlar', tablo: 'calisma_yanitlari', dizi: 'sona', id: ID, sil: true, yeni: true },
+  { anahtar: 'surusler', tablo: 'pist_suruslari', dizi: 'basa', id: ID, yeni: true },
+  { anahtar: 'pistNotlari', tablo: 'pist_notlari', dizi: 'sona', id: ID, yeni: true },
 ]
 /** Son okumada sunucuda bulunamayan tablolar (migration uygulanmamış): dinlenmez, yazılmaz */
 const olmayan = new Set<string>()

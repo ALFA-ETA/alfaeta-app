@@ -138,6 +138,7 @@ function Icerik() {
   if (sezon !== aktifSezonId && !['arsiv', 'sezonlar'].includes(konum.sayfa)) return <SezonSayfasi />
   switch (konum.sayfa) {
     case 'pit': return <PitDuvari />
+    case 'pist': return <PitDuvari sabit="pist" />
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
     case 'ttr': return <TTR />
@@ -180,12 +181,13 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
     : aktif
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
-        ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
+        ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['pist', 'gauge', 'Pist Günü']]],
         ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
-  const duz = gruplar.flatMap(([, l]) => l.map((x) => x[0]))
+  // Pist Günü numara almaz: sonraki sayfaların alışılmış kısayolları kaymasın
+  const duz: SayfaId[] = gruplar.flatMap(([, l]) => l.map((x) => x[0])).filter((x): x is SayfaId => x !== 'pist')
   const sayfaKisayolAcik = s.ayar.sayfaKisayol !== false
   useEffect(() => {
     if (!sayfaKisayolAcik) return
@@ -235,7 +237,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
       {aktif && !mezun && (() => { const am = aktifSezon(s.veri).aracModu; const hazir = am?.durum === 'hazir'; return (
         <button className={`arac-mod-btn ${hazir ? 'hazir' : 'atolyede'}`} onClick={() => { sesHazirla(); katmanAc('arac') }} data-tur="arac">
           <span className="amb-ik"><I n={hazir ? 'car' : 'wrench'} s={16} /></span>
-          <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? `${am!.ad} · canlı` : 'Atölyede · hazırlanıyor'}</small></span>
+          <span className="amb-yazi"><b>Araç Modu</b><small>{hazir ? (ONLINE ? am!.ad : `${am!.ad} · canlı`) : 'Atölyede · hazırlanıyor'}</small></span>
           <span className="amb-canli" />
         </button>) })()}
       {!mezun && <button className="ara-btn" data-tur="ara" onClick={() => katmanAc('ara')}><I n="search" s={14} />{t('Ara')}{araKisayol && <kbd>{araKisayol}</kbd>}</button>}
@@ -252,7 +254,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
             {g && <button className={`bolum katla ${kapali.includes(g) ? "kapali" : ""}`} onClick={() => katla(g)}>{t(g)}<I n={kapali.includes(g) ? 'chevron-right' : 'chevron-down'} s={13} /></button>}
             {!kapali.includes(g) && l.map(([id, ik, ad, n, nokta]) => {
               const sira = duz.indexOf(id) + 1
-              return <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={sayfaKisayolAcik && sira <= 9 ? `${t(ad)} · ${KMD}${sira}` : t(ad)}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
+              return <button key={id} className={`oge ${konum.sayfa === id ? 'secili' : ''}`} onClick={() => git({ sayfa: id })} data-tur={id} title={sayfaKisayolAcik && sira > 0 && sira <= 9 ? `${t(ad)} · ${KMD}${sira}` : t(ad)}><I n={ik} s={17} />{t(ad)}{n ? <em>{n}</em> : nokta ? <i className="oge-nokta" title="Bu hafta rapor yazmadın" /> : null}</button>
             })}
           </div>
         ))}
