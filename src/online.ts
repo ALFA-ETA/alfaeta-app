@@ -32,7 +32,8 @@ type Nesne = Record<string, unknown>
 /** basa: yeni kayıt listenin başına eklenir (en yeni üstte); sona: sona eklenir; sira: kullanıcı sıralar */
 type Dizi = 'basa' | 'sona' | 'sira'
 /** sil: listeden çıkan kayıt arşive düşmez, sunucudan tamamen silinir (ücretsiz katmanda yer kaplamasın) */
-interface Liste { anahtar: keyof DemoVeri; tablo: string; dizi: Dizi; id: (x: Nesne) => string; sil?: boolean }
+/** yeni: tablo sonradan geldi; sunucuda henüz yoksa uygulama yine açılır, liste tanımsız kalır ve o özellik gizlenir */
+interface Liste { anahtar: keyof DemoVeri; tablo: string; dizi: Dizi; id: (x: Nesne) => string; sil?: boolean; yeni?: boolean }
 const ID = (x: Nesne) => String(x.id)
 const LISTELER: Liste[] = [
   { anahtar: 'uyeler', tablo: 'uyeler', dizi: 'sona', id: ID },
@@ -52,7 +53,11 @@ const LISTELER: Liste[] = [
   { anahtar: 'roller', tablo: 'roller', dizi: 'sira', id: ID },
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
   { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
+  { anahtar: 'yanitlar', tablo: 'calisma_yanitlari', dizi: 'sona', id: ID, sil: true, yeni: true },
 ]
+/** Son okumada sunucuda bulunamayan tablolar (migration uygulanmamış): dinlenmez, yazılmaz */
+const olmayan = new Set<string>()
+class TabloYok extends Error {}
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
 const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan'] as const
@@ -66,7 +71,7 @@ async function tumunuOku(tablo: string, sirali: boolean) {
   const sec = tablo === 'galeri' ? 'id, veri, olusturma' : 'id, veri'
   for (let a = 0; ; a += 1000) {
     const { data, error } = await sb!.from(tablo).select(sec).eq('arsiv', false).order(sirali ? 'sira' : 'olusturma').order('id').range(a, a + 999)
-    if (error) throw new Error(`${tablo}: ${error.message}`)
+    if (error) throw ['42P01', 'PGRST205'].includes(error.code) ? new TabloYok(tablo) : new Error(`${tablo}: ${error.message}`)
     sonuc.push(...(data as unknown as { id: string; veri: Nesne; olusturma?: string }[]))
     if (!data || data.length < 1000) return sonuc
   }
@@ -78,7 +83,9 @@ export async function veriYukle(): Promise<DemoVeri> {
   const v: Nesne = { yoklama: {}, yoklamaDetay: {} }
   await Promise.all([
     ...LISTELER.map(async (l) => {
-      const satir = await tumunuOku(l.tablo, l.dizi === 'sira')
+      const satir = await tumunuOku(l.tablo, l.dizi === 'sira').catch((e) => { if (l.yeni && e instanceof TabloYok) return null; throw e })
+      if (!satir) { olmayan.add(l.tablo); return }
+      olmayan.delete(l.tablo)
       satir.forEach((r) => yeniBilinen.add(im(l.tablo, r.id)))
       const liste = satir.map((r) => (l.tablo === 'galeri' && !r.veri.tarih && r.olusturma ? { ...r.veri, tarih: r.olusturma } : r.veri))
       if (l.dizi === 'basa') liste.reverse()
@@ -194,6 +201,7 @@ export function farkGonder(eski: DemoVeri, yeni: DemoVeri) {
   const isler: Is[] = []
   const E = eski as unknown as Nesne, Y = yeni as unknown as Nesne
   for (const l of LISTELER) {
+    if (olmayan.has(l.tablo)) continue
     const a = (E[l.anahtar] as Nesne[] | undefined) ?? [], b = (Y[l.anahtar] as Nesne[] | undefined) ?? []
     if (a === b) continue
     const eskiler = new Map(a.map((x, i) => [l.id(x), { x, i }]))
@@ -285,7 +293,7 @@ export function canliDinle(
     if (!sb) return
     kanaliKapat()
     const c = sb.channel(`alfaeta-veri-${Date.now()}`)
-    for (const t of [...LISTELER.map((l) => l.tablo), 'tekil', 'yoklamalar']) {
+    for (const t of [...LISTELER.map((l) => l.tablo).filter((x) => !olmayan.has(x)), 'tekil', 'yoklamalar']) {
       c.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
         // Silinen satır (DELETE): sadece id gelir, uygulamada arşivlenmiş gibi listeden çıkar
         if (p.eventType === 'DELETE') { const id = (p.old as { id?: string })?.id; if (id) { isle(t, { id, veri: {}, arsiv: true, silindi: true }) } return }

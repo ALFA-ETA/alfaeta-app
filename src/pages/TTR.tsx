@@ -71,7 +71,7 @@ export default function TTR() {
     s.kaydet('ttr', `TTR: ${x.ad} bölümüne v${no} yükledi`, f.name)
     s.tost(`v${no} yüklendi · ${bi.sayfa} sayfa, ${bi.kelime.toLocaleString('tr')} kelime, ${bi.sekil} şekil`)
   }
-  const Rozet = ({ d }: { d: TDurum }) => <span className="ttr-durum" style={{ color: DURUM[d][1], background: `${DURUM[d][1]}1F` }}>{DURUM[d][0]}</span>
+  const Rozet = ({ d }: { d: TDurum }) => <span className="rozet ttr-durum" style={{ ['--c' as string]: DURUM[d][1] }}>{DURUM[d][0]}</span>
 
   return (
     <>

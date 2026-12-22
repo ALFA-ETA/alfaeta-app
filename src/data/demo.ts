@@ -74,11 +74,34 @@ export interface Gorev {
   ekip?: string[]
   /** Test göreviyse Test Günlüğü'ne bağlı birim ve alt sistem (test kaydı girilmeden bitirilemez) */
   test?: { birim: BirimId; altSistem: string }
+  /** Bitmemiş görevin aşaması: yok = yapılacak. "Bitti" ayrıca durum alanındadır (eski kayıtlar ve sürümler onu okur) */
+  asama?: 'yapiliyor' | 'kontrol'
+  /** Aşamanın son değiştiği an (kontrole gönderilme bildirimi için) */
+  asamaZaman?: string
+  adimlar?: GorevAdim[]
+  yorumlar?: GorevYorum[]
+  /** Bitmesi beklenen başka görevin anahtarı (gorevAnahtar) */
+  bekler?: string
+  /** Bu iş için gereken malzemelerin kimlikleri */
+  gerekli?: string[]
+  /** Kaptan görevi kontrolden geri gönderdi (notu yorumlarda durur) */
+  iade?: { kisi: string; zaman: string }
+  /** Kaptanın son hatırlatması: atanan kişinin bildirimlerinde çıkar */
+  hatirlatma?: { kisi: string; zaman: string }
 }
+export interface GorevAdim { id: string; ad: string; tamam?: boolean }
+export interface GorevYorum { id: string; kisi: string; zaman: string; metin: string }
+export type GorevAsama = 'bekliyor' | 'yapiliyor' | 'kontrol' | 'bitti'
+/** Ortak görevde her üyenin ayrı satırı vardır; hepsini tek iş sayan anahtar */
+export const gorevAnahtar = (g: Pick<Gorev, 'id' | 'grup'>) => g.grup ?? g.id
+/** Üyenin bir çalışmaya verdiği yanıt. Nedeni yalnız kendisi ve kaptanlar okur. id = etkinlik_uye */
+export interface CalismaYaniti { id: string; etkinlik: string; uye: string; yanit: 'gelir' | 'gelmez'; neden?: string; zaman: string }
 export const gorevTesti = (v: { testler: Test[] }, g: Gorev): Test | undefined =>
   v.testler.find((t) => t.gorevGrup && t.gorevGrup === (g.grup ?? g.id))
 export const gorevBittiMi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): boolean =>
   g.durum === 'bitti' || (!!g.grup && v.gorevler.some((x) => x.grup === g.grup && x.durum === 'bitti')) || !!gorevTesti(v, g)
+export const gorevAsama = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): GorevAsama =>
+  gorevBittiMi(v, g) ? 'bitti' : g.asama ?? 'bekliyor'
 export const gorevBitisTarihi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): string | undefined =>
   g.bitis ?? (g.grup ? v.gorevler.find((x) => x.grup === g.grup && x.bitis)?.bitis : undefined) ?? gorevTesti(v, g)?.tarih
 export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
@@ -441,8 +464,16 @@ export interface Malzeme {
   kod?: string; takmaAd?: string
   /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
   siparis?: { kisi: string; tarih: string }
+  /** Son teslim: "Geldi" denince yazılır, Siparişler'de bir süre görünür */
+  teslim?: { kisi: string; tarih: string; adet: number }
   /** Biri "alınmalı" dedi (eşiğin üstünde olsa da) */
-  talep?: { kisi: string; tarih: string; not?: string; adet?: number; link?: string; fiyat?: string }
+  talep?: {
+    kisi: string; tarih: string; not?: string; adet?: number; link?: string; fiyat?: string
+    /** Ne zamana lazım */
+    gerek?: string
+    /** Birim kaptanı onayladı, sipariş verilebilir */
+    onay?: { kisi: string; tarih: string }
+  }
   arsiv?: boolean
   gecmis: MalzemeHareket[]
 }
@@ -498,23 +529,25 @@ export interface DemoVeri {
   alanlar?: Record<string, string[]>
   /** Atölye malzeme listesi, birim birim (03.12.2026) */
   malzemeler?: Malzeme[]
+  /** Çalışmalara "Geliyorum / Gelemem" yanıtları. Tanımsızsa sunucuda tablo henüz yoktur ve düğmeler gizlenir. */
+  yanitlar?: CalismaYaniti[]
 }
 
 export function demoVeri(): DemoVeri {
   const etkinlikler = etkinlikUret()
   const gorevler: Gorev[] = [
-    { id: 'gr1', baslik: 'Hücre kapasite testi', aciklama: '18650 hücrelerden 20 tanesinin kapasitesini ölç, tabloya işle.', atayan: 'cengiz', atanan: 'enes', son: gun(3), durum: 'bekliyor' },
+    { id: 'gr1', baslik: 'Hücre kapasite testi', aciklama: '18650 hücrelerden 20 tanesinin kapasitesini ölç, tabloya işle.', atayan: 'cengiz', atanan: 'enes', son: gun(3), durum: 'bekliyor', asama: 'yapiliyor', gerekli: ['m1'], adimlar: [{ id: 'a1', ad: '20 hücreyi numaralandır', tamam: true }, { id: 'a2', ad: 'Kapasiteyi ölç' }, { id: 'a3', ad: 'Sonuçları tabloya gir' }], yorumlar: [{ id: 'y1', kisi: 'cengiz', zaman: zaman(-1, '18:20'), metin: '4 A yerine 2 A ile ölçelim, hücreler ısınmasın.' }, { id: 'y2', kisi: 'enes', zaman: zaman(-1, '19:05'), metin: 'Tamam, ilk 6 hücreyi 2 A ile yapıyorum.' }] },
     { id: 'gr2', baslik: 'CAN mesaj listesi', aciklama: 'BMS ve motor sürücü arasındaki CAN mesajlarını listele.', atayan: 'hatice', atanan: 'enes', son: gun(6), durum: 'bekliyor' },
     { id: 'gr3', baslik: 'Daly BMS ile yerli BMS karşılaştırması', atayan: 'cengiz', atanan: 'enes', son: gun(-4), durum: 'bitti', bitis: gun(-5) },
     { id: 'gr4', baslik: 'Hücre tutucu 3D modeli', atayan: 'cengiz', atanan: 'enes', son: gun(-10), durum: 'bitti', bitis: gun(-11) },
-    { id: 'gr5', baslik: 'BMS dengeleme akımı ölçümü', atayan: 'cengiz', atanan: 'muhammed', son: gun(2), durum: 'bekliyor' },
-    { id: 'gr6', baslik: 'Votol parametre yedeği', atayan: 'cengiz', atanan: 'omer', son: gun(1), durum: 'bekliyor' },
+    { id: 'gr5', baslik: 'BMS dengeleme akımı ölçümü', atayan: 'cengiz', atanan: 'muhammed', son: gun(2), durum: 'bekliyor', bekler: 'gr1' },
+    { id: 'gr6', baslik: 'Votol parametre yedeği', atayan: 'cengiz', atanan: 'omer', son: gun(1), durum: 'bekliyor', asama: 'kontrol', asamaZaman: zaman(0, '12:10') },
     { id: 'gr7', baslik: 'Motor sürücü hız sınırı', atayan: 'hatice', atanan: 'omer', son: gun(-2), durum: 'bekliyor' },
     { id: 'gr8', baslik: 'LoRa menzil testi', atayan: 'hatice', atanan: 'cihan', son: gun(4), durum: 'bekliyor' },
     { id: 'gr9', baslik: 'AKS kart şeması', atayan: 'cengiz', atanan: 'batuhan', son: gun(5), durum: 'bekliyor' },
     { id: 'gr10', baslik: 'Ön şarj direnci seçimi', atayan: 'cengiz', atanan: 'bera', son: gun(-3), durum: 'bitti', bitis: gun(-3) },
     { id: 'gr11', baslik: 'Şarj birimi araştırması', atayan: 'hatice', atanan: 'hamza', son: gun(7), durum: 'bekliyor' },
-    { id: 'gr12', baslik: 'Şasi kaynak listesi', atayan: 'mustafa', atanan: 'ibrahim', son: gun(2), durum: 'bekliyor' },
+    { id: 'gr12', baslik: 'Şasi kaynak listesi', atayan: 'mustafa', atanan: 'ibrahim', son: gun(2), durum: 'bekliyor', asama: 'yapiliyor' },
     { id: 'gr13', baslik: 'Fren hattı çizimi', atayan: 'mustafa', atanan: 'oguzhan', son: gun(5), durum: 'bekliyor' },
     { id: 'gr14', baslik: 'Laminasyon malzeme listesi', atayan: 'gulsum', atanan: 'elif', son: gun(1), durum: 'bekliyor' },
     { id: 'gr15', baslik: 'Sponsor dosyası', atayan: 'yusuf', atanan: 'zeynep', son: gun(3), durum: 'bekliyor' },

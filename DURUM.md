@@ -7,6 +7,13 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
+  - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
+  - Görev aşamaları Yapılacak, Yapılıyor, Kontrolde, Bitti (`src/gorev.tsx`): üye "Kontrole gönder" der, "Bitti"yi kaptan ya da görevi veren onaylar. Adım, beklenen iş, gereken malzeme, yorum. Kaptan Paneli > Görevler artık pano.
+  - Malzeme: Stok / Siparişler sekmeleri (`src/pages/MalzemeSiparis.tsx`): istek, kaptan onayı, sipariş, geldi (stoğa eklenir).
+  - Sezon çizelgesi İSTENMİYOR (Enes): mevcut Takvim kalıyor.
+  - SIRA ÖNEMLİ: `0013_gorev_akisi_ve_yanitlar.sql` canlıya PR birleştirilmeden ÖNCE uygulanır (birleşince web kendiliğinden yayınlanır). Uygulanmazsa yanıt düğmeleri gizli kalır, ortak görevde ekip güncellemesi reddedilir. 0013 uygulandıktan sonra eski sürümde üyenin "Bitti"si reddedilir; masaüstü de aynı gün güncellenmeli.
 - 21.12.2026 (kod incelemesi, Claude; sürüm numarası değişmedi): v0.5.5 ile v0.6.4 arasında gelen kod tek tek gözden geçirildi.
   - Eşitleme: tam okuma 30 sn yerine canlı bağlantı varken 15 dk'da, yokken 60 sn'de bir. Okuma sırasında gelen canlı değişiklikler kaybolmaz.
   - Giriş ve cihazlar: "Çıkış yap" yalnız bu cihazı kapatır (önceden bütün cihazları kapatıyordu), "Kaldır" o cihazın oturumunu gerçekten kapatır (0012 gerekir), üyeliği olmayan hesap davet kodu adımına gider.

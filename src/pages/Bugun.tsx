@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, gorevBittiMi, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik } from '../data/demo'
-import { ttrListesi } from '../data/ttr'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev } from '../data/demo'
+import { TTR_DURUM, ttrListesi } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
+import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
+import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
+import { siparisAsama } from './MalzemeSiparis'
 import { useS } from '../store'
-import { Av, ekleriYukle, EkKart, I, Pencere, Secici, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
+import { Av, ekleriYukle, EkKart, I, Pencere, Secici, Rozet, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
 
 export default function Bugun() {
@@ -14,10 +17,16 @@ export default function Bugun() {
   const [bildirimAcik, setBildirimAcik] = useState(s.konum.sekme === 'bildirim')
   useEffect(() => { if (s.konum.sekme === 'bildirim') setBildirimAcik(true) }, [s.konum.sekme])
   const bildirimKapat = () => { setBildirimAcik(false); if (s.konum.sekme === 'bildirim') s.git({ sayfa: 'bugun' }) }
-  const gorevler = veri.gorevler.filter((g) => g.atanan === ben!.id && !gorevBittiMi(veri, g)).sort((a, b) => a.son.localeCompare(b.son))
+  const [hepsi, setHepsi] = useState(false)
+  const [raporAcik, setRaporAcik] = useState(false)
+  const benim = veri.gorevler.filter((g) => g.atanan === ben!.id)
+  // Kontrole gönderilen işte sıra kaptandadır, üyeden bir şey beklenmez
+  const gorevler = benim.filter((g) => ['bekliyor', 'yapiliyor'].includes(gorevAsama(veri, g))).sort((a, b) => a.son.localeCompare(b.son))
+  const onaylar = tekilGorevler(veri.gorevler.filter((g) => gorevAsama(veri, g) === 'kontrol' && onayYetkisi(ben!, g) && (g.atayan === ben!.id || s.uye(g.atanan)?.birim === ben!.birim)))
   const b = bugunStr()
-  const hafta = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(7) && etkinlikGorur(e, ben!))).slice(0, 5)
+  const yanitlanacak = siraliEtkinlik(veri.etkinlikler.filter((e) => e.tarih <= gun(7) && yanitVerilir(veri, e, ben!) && !yanitBul(veri, e.id, ben!.id)))
   const sonDuyuru = veri.duyurular.filter((d) => duyuruGorur(d, ben!)).sort((a, c) => c.zaman.localeCompare(a.zaman))[0]
+  const gorevAc = (g: Gorev) => s.git(g.atanan === ben!.id || !s.kaptan ? { sayfa: 'gorevler', sekme: g.id } : { sayfa: 'kaptan', sekme: 'gorevler', kayit: g.id })
   const okunan = s.okunanBildirim
   const okundu = s.bildirimOku
   const bt = s.ayar.bildirim
@@ -25,6 +34,17 @@ export default function Bugun() {
     ...veri.mesajlar.filter((m) => m.yazar !== ben!.id && beniEtiketliyor(m.metin, ben!) && s.kanalGorunur(m.kanal)).map((m) => ({ id: `m-${m.id}`, ik: 'message-square', u: s.uye(m.yazar), baslik: `${m.yazar === 'alfaeta' || m.hosGeldin ? 'ZETA' : s.uye(m.yazar)?.ad} seni etiketledi`, alt: `#${m.kanal} · ${m.metin.replace(/@herkes |@[^\s]+ /g, '').slice(0, 60)}`, zaman: m.zaman, git: () => s.git({ sayfa: 'kanal', kanal: m.kanal }) })),
     ...veri.duyurular.filter((d) => bt.duyuru && d.yazar !== ben!.id && duyuruGorur(d, ben!)).slice(0, 3).map((d) => ({ id: `d-${d.id}`, ik: 'megaphone', u: s.uye(d.yazar), baslik: `Duyuru: ${d.baslik}`, alt: s.uye(d.yazar)?.ad ?? '', zaman: d.zaman, git: () => s.git({ sayfa: 'kanal', kanal: 'duyurular' }) })),
     ...(bt.gorev ? gorevler.slice(0, 2) : []).map((g) => ({ id: `g-${g.id}`, ik: 'list-checks', u: s.uye(g.atayan), baslik: `Yeni görev: ${g.baslik}`, alt: `${s.uye(g.atayan)?.ad} verdi · son gün ${tr.kisa(g.son)}`, zaman: `${g.son}T00:00`, git: () => s.git({ sayfa: 'gorevler' }) })),
+    ...(bt.gorev ? benim : []).filter((g) => gorevAsama(veri, g) !== 'bitti').flatMap((g) => [
+      ...(g.iade ? [{ id: `iade-${g.id}-${g.iade.zaman}`, ik: 'reply', u: s.uye(g.iade.kisi), baslik: `Geri gönderildi: ${g.baslik}`, alt: g.yorumlar?.filter((y) => y.kisi === g.iade!.kisi).at(-1)?.metin ?? '', zaman: yerelZaman(g.iade.zaman), git: () => s.git({ sayfa: 'gorevler', sekme: g.id }) }] : []),
+      ...(g.hatirlatma ? [{ id: `hat-${g.id}-${g.hatirlatma.zaman}`, ik: 'clock', u: s.uye(g.hatirlatma.kisi), baslik: `Hatırlatma: ${g.baslik}`, alt: `Son gün ${tr.kisa(g.son)}`, zaman: yerelZaman(g.hatirlatma.zaman), git: () => s.git({ sayfa: 'gorevler', sekme: g.id }) }] : []),
+    ]),
+    ...(bt.gorev ? tekilGorevler(veri.gorevler.filter((g) => g.atayan === ben!.id || g.atanan === ben!.id)) : []).flatMap((g) => (g.yorumlar ?? []).filter((y) => y.kisi !== ben!.id && y.zaman >= gun(-7) && y.zaman !== g.iade?.zaman).slice(-1).map((y) => ({ id: `yor-${y.id}`, ik: 'message-square', u: s.uye(y.kisi), baslik: `Yorum: ${g.baslik}`, alt: y.metin, zaman: yerelZaman(y.zaman), git: () => gorevAc(g) }))),
+    ...(bt.gorev ? onaylar : []).map((g) => ({ id: `kon-${gorevAnahtar(g)}-${g.asamaZaman ?? ''}`, ik: 'check', u: s.uye(g.atanan), baslik: `Onayını bekliyor: ${g.baslik}`, alt: s.uye(g.atanan)?.ad ?? '', zaman: yerelZaman(g.asamaZaman ?? `${b}T00:00`), git: () => gorevAc(g) })),
+    // Gelemeyenler bütün kaptanlara nedeniyle düşer
+    ...(s.kaptan ? veri.yanitlar ?? [] : []).filter((y) => y.yanit === 'gelmez' && y.uye !== ben!.id).flatMap((y) => {
+      const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
+      return e && u && e.tarih >= b ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
+    }),
     ...veri.etkinlikler.filter((e) => bt.toplanti && e.hatirlat?.simdi !== false && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!)).slice(0, 1).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
@@ -43,12 +63,17 @@ export default function Bugun() {
     })
   }
   const bildirimler = tumBildirim.filter((x) => !okunan.includes(x.id))
-  const bitir = (id: string) => {
-    s.guncelle((v) => ({ ...v, gorevler: v.gorevler.map((g) => (g.id === id ? { ...g, durum: 'bitti', bitis: bugunStr() } : g)) }))
-    const g = veri.gorevler.find((x) => x.id === id)
-    s.kaydet('gorev', `${g?.baslik} görevini bitirdi`, g && `Veren: ${s.uye(g.atayan)?.ad ?? '—'} · Son gün: ${g.son}`)
-    s.tost('Görev tamamlandı, kaptanın görecek')
-  }
+  const benimTtr = ttrListesi(veri).filter((x) => x.sorumlu.includes(ben!.id) && (x.durum === 'duzeltme' || (['baslamadi', 'taslak'].includes(x.durum) && x.son <= gun(14))))
+  const sonDeg = (son: string) => (son < b ? '#D93838' : '#E5A11B')
+  type Is = { id: string; tarih: string; baslik: string; rozet: ReactNode; alt: string; eylem: ReactNode }
+  const isler: Is[] = [
+    ...gorevler.map((g): Is => ({ id: g.id, tarih: g.son, baslik: g.baslik, rozet: <SonGunRozet g={g} />, alt: `${s.uye(g.atayan)?.ad ?? 'Kaptan'} verdi${g.adimlar?.length ? ` · ${g.adimlar.filter((a) => a.tamam).length}/${g.adimlar.length} adım bitti` : ''}`, eylem: <button type="button" className="btn ince" onClick={() => gorevAc(g)}>Aç</button> })),
+    ...benimTtr.map((x): Is => ({ id: `ttr-${x.id}`, tarih: x.durum === 'duzeltme' ? b : x.son, baslik: x.ad, rozet: <Rozet c={x.durum === 'duzeltme' ? '#E5A11B' : sonDeg(x.son)}>{x.durum === 'duzeltme' ? TTR_DURUM.duzeltme[0] : tr.kisa(x.son)}</Rozet>, alt: `TTR · son gün ${tr.kisa(x.son)}`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'ttr', sekme: x.id })}>Aç</button> })),
+    ...onaylar.map((g): Is => ({ id: `onay-${g.id}`, tarih: b, baslik: g.baslik, rozet: <Rozet c="#3E7BE0">Onayını bekliyor</Rozet>, alt: `${s.uye(g.atanan)?.ad ?? 'Üye'} kontrole gönderdi`, eylem: <div className="bk-ikili"><button type="button" className="btn ince" onClick={() => gorevAc(g)}>Aç</button><button type="button" className="btn ince" onClick={() => asamaYap(s, g, 'bitti')}>Onayla</button></div> })),
+    ...(s.kaptan ? veri.malzemeler ?? [] : []).filter((m) => ben!.rol === 'kaptan' && m.birim === ben!.birim && siparisAsama(m) === 'onay').map((m): Is => ({ id: `mal-${m.id}`, tarih: m.talep!.gerek ?? gun(7), baslik: m.ad, rozet: <Rozet c="#E5A11B">Sipariş onayı</Rozet>, alt: `${s.uye(m.talep!.kisi)?.ad ?? 'Üye'} istedi`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'malzeme', sekme: 'siparis' })}>Aç</button> })),
+    ...yanitlanacak.map((e): Is => ({ id: `yanit-${e.id}`, tarih: e.tarih, baslik: e.baslik, rozet: <Rozet c="#6B7280">Yanıt bekliyor</Rozet>, alt: `${tr.uzun(e.tarih)} ${e.saat}${yerYazi(e) ? ` · ${yerYazi(e)}` : ''}`, eylem: <YanitDugmeleri e={e} /> })),
+  ].sort((x, y) => x.tarih.localeCompare(y.tarih))
+  const gorunen = hepsi ? isler : isler.slice(0, 6)
 
   return (
     <>
@@ -78,47 +103,81 @@ export default function Bugun() {
       </Ust>
       <div className="icerik">
         <OzelGunSerit />
-        <div className="bugun-grid">
-          <PitDuvari />
-          <div className="bugun-sol">
-            <div className="blok">
-              <h3>{t('Sana verilen görevler')} <button className="a" onClick={() => s.git({ sayfa: 'gorevler' })}>{t('Tümü')}</button></h3>
-              {gorevler.length === 0 && <div className="bos">Bekleyen görevin yok.</div>}
-              {gorevler.map((g) => {
-                const gec = g.son < b
-                return (
-                  <div className="satir" key={g.id}>
-                    <div style={{ minWidth: 0 }}><b>{g.baslik}</b><div className="etk" style={gec ? { color: '#D93838' } : undefined}>{s.uye(g.atayan)?.ad.split(' ')[0]} verdi · {gec ? 'süresi geçti' : tr.goreli(g.son)} ({tr.kisa(g.son)})</div></div>
-                    {g.test
-                      ? <button className="sag btn ince" onClick={() => s.git({ sayfa: 'gorevler', sekme: g.id })}><I n="flask" s={14} /> Test kaydı gir</button>
-                      : <button className="sag btn ince" onClick={() => bitir(g.id)}><I n="check" s={14} /> {t('Bitti')}</button>}
-                  </div>
-                )
-              })}
-            </div>
-            <RaporFormu />
+        <div className="bugun-akis">
+          <div className="blok" data-tur="beklenenler">
+            <h3>Senden beklenenler {isler.length > 0 && <span className="a">{isler.length} iş</span>}</h3>
+            {isler.length === 0 && <div className="bos">Şu an senden beklenen bir şey yok.</div>}
+            {gorunen.map((x) => (
+              <div key={x.id} className="bk-satir">
+                <div className="bk-yazi"><div className="bk-ad"><b translate="no">{x.baslik}</b>{x.rozet}</div><div className="etk">{x.alt}</div></div>
+                {x.eylem}
+              </div>
+            ))}
+            {isler.length > gorunen.length && <button type="button" className="btn ince kucuk" style={{ marginTop: 8 }} onClick={() => setHepsi(true)}>Hepsini göster</button>}
           </div>
-          <div className="bugun-sag">
-            <div className="blok bugun-hafta" data-tur="takvim-ozet">
-              <h3>{t('Bu hafta')} <button className="a" onClick={() => s.git({ sayfa: 'takvim' })}>{t('Takvim')}</button></h3>
-              {hafta.map((e) => (
-                <button key={e.id} className="gun" style={{ width: '100%', textAlign: 'left' }} onClick={() => s.git({ sayfa: 'takvim', sekme: e.id })}>
-                  <div className="tarih">{tr.kisaGun(e.tarih)}<b>{tr.gunNo(e.tarih)}</b></div>
-                  <div style={{ minWidth: 0 }}><b>{e.baslik}</b><div className="etk">{e.saat} · {yerYazi(e)}</div></div>
-                  <span className="sag"><TurRozet e={e} /></span>
-                </button>
-              ))}
-            </div>
-            {sonDuyuru && (
-              <button className="blok bugun-duyuru" style={{ textAlign: 'left' }} onClick={() => s.git({ sayfa: 'kanal', kanal: 'duyurular' })}>
-                <h3>{t('Son duyuru')}</h3>
-                <div style={{ display: 'flex', gap: 10 }}><Av u={s.uye(sonDuyuru.yazar)} s={30} /><div><b>{s.uye(sonDuyuru.yazar)?.ad}</b> <span className="etk">{tr.goreli(sonDuyuru.zaman)}</span><div style={{ fontWeight: 600, marginTop: 2 }}>{sonDuyuru.baslik}</div><div className="etk" style={{ fontSize: 13 }}>{sonDuyuru.metin}</div></div></div>
-              </button>
+          <HaftaSeridi />
+          <div className="bugun-alt">
+            {raporBekliyor || raporAcik ? <RaporFormu kapat={() => setRaporAcik(false)} /> : (
+              <div className="blok" data-tur="rapor">
+                <h3>{t('Haftalık rapor')}<span className="rapor-durum-pil ok">Bu hafta gönderildi</span></h3>
+                <div className="etk" style={{ fontSize: 13, marginBottom: 12 }}>Son raporun: {tr.uzun(sonRaporum.tarih)}</div>
+                <button type="button" className="btn ince" onClick={() => setRaporAcik(true)}><I n="plus" s={14} /> Yeni rapor yaz</button>
+              </div>
             )}
+            <div className="bugun-yan">
+              {sonDuyuru && (
+                <button className="blok bugun-duyuru" style={{ textAlign: 'left' }} onClick={() => s.git({ sayfa: 'kanal', kanal: 'duyurular' })}>
+                  <h3>{t('Son duyuru')}</h3>
+                  <div style={{ display: 'flex', gap: 10 }}><Av u={s.uye(sonDuyuru.yazar)} s={30} /><div style={{ minWidth: 0 }}><b>{s.uye(sonDuyuru.yazar)?.ad}</b> <span className="etk">{tr.goreli(sonDuyuru.zaman)}</span><div style={{ fontWeight: 600, marginTop: 2 }}>{sonDuyuru.baslik}</div><div className="etk" style={{ fontSize: 13 }}>{sonDuyuru.metin}</div></div></div>
+                </button>
+              )}
+              <Teslimler />
+            </div>
           </div>
         </div>
       </div>
     </>
+  )
+}
+
+/** ISO (UTC) zamanı, bildirimlerin kullandığı yerel "YYYY-AA-GGTSS:DD" biçimine çevirir */
+const iki = (n: number) => String(n).padStart(2, '0')
+const yerelTarih = (d: Date) => `${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}`
+const yerelZaman = (z: string) => { const d = new Date(z); return `${yerelTarih(d)}T${iki(d.getHours())}:${iki(d.getMinutes())}` }
+
+/** Bu haftanın günleri (pazartesi-pazar). Dar ekranda günler düğme olur, altında seçilen günün işleri yazar. */
+function HaftaSeridi() {
+  const s = useS()
+  const tr = useTarih()
+  const b = bugunStr()
+  const [sec, setSec] = useState(b)
+  const bugun = new Date(`${b}T12:00`)
+  const gunler = Array.from({ length: 7 }, (_, i) => yerelTarih(new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() - ((bugun.getDay() + 6) % 7) + i, 12)))
+  const olaylar = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= gunler[0] && e.tarih <= gunler[6] && etkinlikGorur(e, s.ben!)))
+  const renk = (e: Etkinlik) => (e.toplanti ? TOPLANTI_RENK : e.etkinlik ? ETKINLIK_RENK : birim(e.birim).renk)
+  const ac = (e: Etkinlik) => s.git({ sayfa: 'takvim', sekme: e.id })
+  const secilen = olaylar.filter((e) => e.tarih === sec)
+  return (
+    <div className="blok" data-tur="takvim-ozet">
+      <h3>{s.t('Bu hafta')} <button className="a" onClick={() => s.git({ sayfa: 'takvim' })}>{s.t('Takvim')}</button></h3>
+      <div className="hs">
+        {gunler.map((g) => (
+          <div key={g} className={`hs-gun ${g === b ? 'bugun' : ''}`}>
+            <div className="hs-bas">{tr.kisaGun(g)} {tr.gunNo(g)}{g === b && <span> · Bugün</span>}</div>
+            {olaylar.filter((e) => e.tarih === g).map((e) => <button key={e.id} type="button" onClick={() => ac(e)} title={`${e.saat} · ${yerYazi(e)}`}><i style={{ background: renk(e) }} /><span translate="no">{e.baslik}</span></button>)}
+          </div>
+        ))}
+      </div>
+      <div className="hs-dar">
+        <div className="hs-secim">
+          {gunler.map((g) => { const l = olaylar.filter((e) => e.tarih === g); return (
+            <button key={g} type="button" className={g === sec ? 'secili' : ''} aria-pressed={g === sec} aria-label={`${tr.uzun(g)}, ${l.length} kayıt`} onClick={() => setSec(g)}><span>{tr.kisaGun(g)}</span><b>{tr.gunNo(g)}</b><span className="hs-noktalar">{l.slice(0, 3).map((e) => <i key={e.id} style={{ background: renk(e) }} />)}</span></button>
+          ) })}
+        </div>
+        {secilen.map((e) => <button key={e.id} type="button" className="hs-olay" onClick={() => ac(e)}><span className="etk">{e.saat}</span><b translate="no">{e.baslik}</b><span className="etk">{yerYazi(e)}</span></button>)}
+        {secilen.length === 0 && <div className="etk" style={{ padding: '12px 2px 2px' }}>Bu gün için kayıt yok.</div>}
+      </div>
+    </div>
   )
 }
 
@@ -354,7 +413,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
   )
 }
 
-function PitDuvari() {
+function Teslimler() {
   const s = useS()
   const { veri, ana, katmanAc } = s
   const [yarisAcik, setYarisAcik] = useState(false)
@@ -364,7 +423,7 @@ function PitDuvari() {
   const teslimler = [...sezonTeslimleri(sezon)].sort((x, y) => x.tarih.localeCompare(y.tarih))
   const yarisT = teslimler.find((x) => x.yaris) ?? teslimler[teslimler.length - 1]
   const yaris = yarisT ? Math.max(0, kalan(yarisT.tarih)) : 0
-  const sonraki = teslimler.filter((x) => kalan(x.tarih) >= 0).slice(0, 4)
+  const sonraki = teslimler.filter((x) => kalan(x.tarih) >= 0 && x !== yarisT).slice(0, 4)
   const ay = yarisT ? new Date(yarisT.tarih + 'T00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : ''
   const ac = () => { setYarisTarih(yarisT?.tarih ?? bugunStr()); setYarisAcik(true) }
   const kaydet = () => {
@@ -381,20 +440,12 @@ function PitDuvari() {
     setYarisAcik(false)
   }
   return (
-    <div className="pit">
-      <div className="blok pit-yaris">
-        <div className="pit-etiket">
-          <I n="flag" s={15} /> Yarış haftasına
-          {ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Yarış tarihini düzenle" aria-label="Yarış tarihini düzenle" onClick={ac}><I n="pencil" s={13} /></button>}
-        </div>
-        <div><span className="pit-sayi">{yaris}</span> <span style={{ fontWeight: 650 }}>gün</span></div>
-        <div className="etk" style={{ fontSize: 12 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
-      </div>
-      <div className="blok pit-teslim">
-        <div className="pit-etiket"><I n="calendar" s={15} /> Teslim tarihleri{ana && <button className="ikon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Teslim tarihlerini düzenle" onClick={() => katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /></button>}</div>
-        <div>{sonraki.map((x) => <div key={x.id} className="teslim"><i style={{ background: x.renk }} />{x.ad}<b>{kalan(x.tarih)} gün</b></div>)}</div>
-        <div className="etk" style={{ fontSize: 11.5 }}>{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>
-      </div>
+    <div className="blok" data-tur="teslimler">
+      <h3>Yaklaşan teslimler {ana && <button className="ikon-btn sag" style={{ width: 26, height: 26 }} title="Teslim tarihlerini düzenle" aria-label="Teslim tarihlerini düzenle" onClick={() => katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /></button>}</h3>
+      {sonraki.map((x) => <div key={x.id} className="ts-satir"><span>{x.ad}</span><b>{kalan(x.tarih) === 0 ? 'bugün' : `${kalan(x.tarih)} gün`}</b></div>)}
+      <div className="ts-satir"><span>Yarış haftası{ana && <button className="ikon-btn" style={{ width: 24, height: 24, marginLeft: 4 }} title="Yarış tarihini düzenle" aria-label="Yarış tarihini düzenle" onClick={ac}><I n="pencil" s={12} /></button>}</span><b>{yaris} gün</b></div>
+      <div className="etk" style={{ marginTop: 8 }}>{sezon?.yarisma ?? VARSAYILAN_YARISMA}{ay && ` · ${ay}`}{sezon?.arac && ` · ${sezon.arac}`}</div>
+      <div className="etk">{sezon?.takvimNot ?? VARSAYILAN_TAKVIM_NOT}</div>
       {yarisAcik && (
         <Pencere kapat={() => setYarisAcik(false)} genislik={380}>
           <h2>Yarış haftası tarihi</h2>

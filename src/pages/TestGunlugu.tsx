@@ -119,7 +119,7 @@ export default function TestGunlugu() {
                   <table className="tablo"><thead><tr><th>Ölçüm</th><th>Değer</th><th>Beklenen</th><th></th></tr></thead>
                     <tbody>{secili.olcumler.map((o, i) => { const u = olcumUygun(o); return (
                       <tr key={i}><td>{o.ad}{o.not && <div className="etk" style={{ fontSize: 12 }}>{o.not}</div>}</td><td><b>{o.deger}</b>{o.birim ? ` ${o.birim}` : ''}</td><td className="etk">{o.min || o.max ? `${o.min || '…'} – ${o.max || '…'}${o.birim ? ` ${o.birim}` : ''}` : ''}</td>
-                        <td>{u !== null && <span className="tg-uygun" style={{ color: u ? '#2E9E5B' : '#D93838' }}><I n={u ? 'circle-check' : 'alert'} s={13} /> {u ? 'Uygun' : 'Uygun değil'}</span>}</td></tr>) })}</tbody></table>
+                        <td>{u !== null && <span className="tg-uygun" style={{ color: `color-mix(in srgb, ${u ? '#2E9E5B' : '#D93838'} 58%, var(--yazi))` }}><I n={u ? 'circle-check' : 'alert'} s={13} /> {u ? 'Uygun' : 'Uygun değil'}</span>}</td></tr>) })}</tbody></table>
                 </Bolum>
               )}
               {secili.olasiNeden && <Bolum b="OLASI NEDEN">{secili.olasiNeden}</Bolum>}
