@@ -41,7 +41,8 @@ export const sponsorBekleyen = (v: DemoVeri, u: Uye) => (v.sponsorAdaylari ?? []
   return x === 'onay' ? sponsorOnayci(u) : (x === 'duzelt' || x === 'hatirlat') && a.sorumlu === u.id
 })
 
-export const mailGecerli = (m: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(m)
+/** Türkçe harf, virgül ya da ikinci adres kabul edilmez: hatalı adrese giden mail geri döner ve takım adresini spam'e yaklaştırır */
+export const mailGecerli = (m: string) => /^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$/i.test(m)
 export const mailImza = (a: SponsorAday, v: DemoVeri) => {
   const u = v.uyeler.find((x) => x.id === a.sorumlu)
   return ['Saygılarımızla,', ...(u ? [u.birim === 'genel' ? u.ad : `${u.ad}, ${birim(u.birim).kisa} Birimi`] : []), 'GTÜ Alfa Eta Elektrikli Araç Takımı', TAKIM_MAILI].join('\n')
@@ -68,7 +69,7 @@ export function mailDenetle(a: SponsorAday, konu: string, metin: string): string
 export const zetaMailBilgi = (a: SponsorAday, v: DemoVeri) => {
   const t = v.takim ?? TAKIM_BILGI
   return {
-    firma: a.firma, birim: birim(a.birim).ad, istek: a.istek ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
+    firma: a.firma, birim: birim(a.birim).ad, destek: a.destek ?? '', istek: a.istek ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
     takim: [`${t.ad}, ${t.alt}`, t.aciklama, t.araclar && `Araçlar: ${t.araclar}`, t.basarilar && `Başarılar: ${t.basarilar}`].filter(Boolean).join('\n'),
     ...(a.gonderimler?.length ? { oncekiMail: a.gonderimler[0].metin } : {}),
   }

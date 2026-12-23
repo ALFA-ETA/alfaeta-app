@@ -1,7 +1,7 @@
 // Sponsor maili yardımı: maili üye yazar, ZETA yanında soru sorar ve küçük öneriler verir.
 // Metin baştan yazılmaz; her öneri ayrı ayrı üyenin onayıyla uygulanır (src/ZetaMail.tsx).
 
-export interface MailIstek { firma: string; birim: string; istek: string; neden: string; sunulan: string[]; takim: string; konu: string; metin: string; mesaj: string; oncekiMail: string }
+export interface MailIstek { firma: string; birim: string; destek: string; istek: string; neden: string; sunulan: string[]; takim: string; konu: string; metin: string; mesaj: string; oncekiMail: string }
 /** eski boşsa öneri metnin sonuna eklenir; kontrol: öneride üyenin yazmadığı bir sayı var */
 export interface MailOneri { eski: string; yeni: string; neden: string; kontrol?: boolean }
 export interface MailYardim { yorum: string; sorular: string[]; konular: string[]; oneriler: MailOneri[] }
@@ -14,7 +14,7 @@ export function mailIstek(b: unknown): MailIstek | null {
   const firma = yazi(x.firma, 120)
   if (!firma) return null
   return {
-    firma, birim: yazi(x.birim, 60), istek: yazi(x.istek, 500), neden: yazi(x.neden, 500), takim: yazi(x.takim, 1500),
+    firma, birim: yazi(x.birim, 60), destek: yazi(x.destek, 300), istek: yazi(x.istek, 500), neden: yazi(x.neden, 500), takim: yazi(x.takim, 1500),
     sunulan: (Array.isArray(x.sunulan) ? x.sunulan : []).slice(0, 8).map((s) => yazi(s, 200)).filter(Boolean),
     konu: yazi(x.konu, 200), metin: yazi(x.metin, 4000), mesaj: yazi(x.mesaj, 500), oncekiMail: yazi(x.oncekiMail, 4000),
   }
@@ -52,6 +52,7 @@ export const mailMesaji = (i: MailIstek) => [
   'BİLGİLER',
   `Firma: ${i.firma}`,
   `Yazan birim: ${i.birim || 'belirtilmedi'}`,
+  `Firmanın verebileceği destek: ${i.destek || 'BELİRTİLMEDİ'}`,
   `Firmadan istenen: ${i.istek || 'BELİRTİLMEDİ'}`,
   `Neden bu firma: ${i.neden || 'BELİRTİLMEDİ'}`,
   `Takım: ${i.takim}`,
@@ -68,7 +69,7 @@ const sayilar = (s: string) => s.match(/\d+(?:[.,]\d+)*/g) ?? []
 export function mailCoz(ham: unknown, i: MailIstek): MailYardim {
   const x = (ham && typeof ham === 'object' ? ham : {}) as Record<string, unknown>
   const liste = (v: unknown, adet: number, n: number) => (Array.isArray(v) ? v : []).map((s) => yazi(s, n)).filter(Boolean).slice(0, adet)
-  const bilinen = new Set(sayilar([i.firma, i.istek, i.neden, i.takim, i.konu, i.metin, i.mesaj, i.oncekiMail, ...i.sunulan].join(' ')))
+  const bilinen = new Set(sayilar([i.firma, i.destek, i.istek, i.neden, i.takim, i.konu, i.metin, i.mesaj, i.oncekiMail, ...i.sunulan].join(' ')))
   const yabanci = (s: string) => sayilar(s).some((n) => !bilinen.has(n))
   const oneriler = (Array.isArray(x.oneriler) ? x.oneriler : []).flatMap((o): MailOneri[] => {
     const h = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>
