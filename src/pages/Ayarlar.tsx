@@ -4,7 +4,8 @@ import { hexHsl, hslHex, sonGorulmeYazi, TAKIM_TON, useS, type Ayarlar } from '.
 import { buCihazId, cihazBilgisiAl, cihazKaldir, cihazKaydet, tarayiciCihaz, type CihazKayit } from '../cihaz'
 import { Anahtar, Av, BirimRozet, I, Pencere, Rozet, Secici, Sekme } from '../ui'
 import { dosyaYukle, resimYukle } from '../depo'
-import { geciciIstemci, ONLINE, sb } from '../online'
+import { geciciIstemci, ikiAdimDurum, ONLINE, sb } from '../online'
+import { demoIkiAdim, IkiAdimPenceresi } from '../ikiAdim'
 import { rolAdi } from '../Shell'
 import { UYGULAMALAR, UygulamaIkon } from '../profil'
 import { Banner, bannerTuru } from '../bannerlar'
@@ -396,8 +397,15 @@ const adGecerli = (ad: string) => {
   return ''
 }
 const sifreDogru = async (mail: string, sifre: string) => {
-  // Online: şifre Supabase'de doğrulanır (oturum aynı kişiyle yenilenir); demo: cihazdaki kayıt
-  if (ONLINE && sb) return !(await sb.auth.signInWithPassword({ email: mail.trim().toLowerCase(), password: sifre })).error
+  // Online: şifre Supabase'de doğrulanır (oturum aynı kişiyle yenilenir); demo: cihazdaki kayıt.
+  // İki adım açıksa ayrı bir geçici oturumda denenir: asıl oturum şifreli olanla değişirse kod yeniden istenirdi.
+  if (ONLINE && sb) {
+    const iki = (await ikiAdimDurum())?.acik
+    const istemci = iki ? geciciIstemci() : sb
+    const { error } = await istemci.auth.signInWithPassword({ email: mail.trim().toLowerCase(), password: sifre })
+    if (!error && iki) await istemci.auth.signOut({ scope: 'local' })
+    return !error
+  }
   const k = hesaplar()[mail.toLowerCase()]; return k ? k === sifre : sifreUygun(sifre)
 }
 
@@ -413,8 +421,10 @@ function Hesap() {
   const [girisMail, setGirisMail] = useState('')
   useEffect(() => { if (ONLINE && sb) void sb.auth.getSession().then(({ data }) => setGirisMail(data.session?.user.email ?? '')) }, [u.mail])
   const mail = girisMail || (u.mail ?? '')
+  const [ikiAcik, setIkiAcik] = useState<boolean | null>(null)   // null: okunamadı ya da sunucuda henüz yok, satır gizli
+  useEffect(() => { if (!ONLINE) setIkiAcik(demoIkiAdim(mail)); else void ikiAdimDurum().then((d) => setIkiAcik(d?.acik ?? null)) }, [mail])
   const [mailGor, setMailGor] = useState(false)
-  const [pencere, setPencere] = useState<'ad' | 'mail' | 'sifre' | 'dondur' | 'sil' | null>(null)
+  const [pencere, setPencere] = useState<'ad' | 'mail' | 'sifre' | 'iki' | 'dondur' | 'sil' | null>(null)
   const buId = `${u.id}:${buCihazId()}`
   const ilkCihaz = tarayiciCihaz()
   const [cihazlar, setCihazlar] = useState([
@@ -467,6 +477,7 @@ function Hesap() {
           <HesapSatir ad="Ad Soyad" deger={u.ad}><button className="btn ince kucuk" onClick={() => setPencere('ad')}>Düzenle</button></HesapSatir>
           <HesapSatir ad="E-posta" deger={<>{mailGor ? mail : maske} <button className="giris-link" onClick={() => setMailGor(!mailGor)}>{mailGor ? 'Gizle' : 'Göster'}</button></>}><button className="btn ince kucuk" onClick={() => setPencere('mail')}>Değiştir</button></HesapSatir>
           <HesapSatir ad="Şifre" deger="••••••••••"><button className="btn ince kucuk" onClick={() => setPencere('sifre')}>Şifreyi değiştir</button></HesapSatir>
+          {ikiAcik !== null && <HesapSatir ad="İki adımlı giriş" deger={ikiAcik ? 'Açık. Girişte şifrenden sonra mailine gelen kod da sorulur.' : 'Kapalı. Açarsan girişte mailine gelen kod da sorulur.'}><button className="btn ince kucuk" onClick={() => setPencere('iki')}>{ikiAcik ? 'Kapat' : 'Aç'}</button></HesapSatir>}
         </div>
       </div>
 
@@ -544,6 +555,7 @@ function Hesap() {
       {pencere === 'ad' && <AdPenceresi kapat={() => setPencere(null)} />}
       {pencere === 'mail' && <MailPenceresi mail={mail} degisti={setGirisMail} kapat={() => setPencere(null)} />}
       {pencere === 'sifre' && <SifrePenceresi mail={mail} kapat={() => setPencere(null)} />}
+      {pencere === 'iki' && <IkiAdimPenceresi mail={mail} acik={!!ikiAcik} degisti={setIkiAcik} kapat={() => setPencere(null)} />}
       {pencere === 'dondur' && <DondurPenceresi kapat={() => setPencere(null)} />}
       {pencere === 'sil' && <SilPenceresi mail={mail} kapat={() => setPencere(null)} />}
     </>
@@ -586,7 +598,7 @@ function SifrePenceresi({ mail, kapat }: { mail: string; kapat: () => void }) {
     if (!sifreUygun(yeni)) return setHata('Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli.')
     if (yeni !== yeni2) return setHata('Yeni şifreler aynı değil.')
     if (!(await sifreDogru(mail, eski))) return setHata('Mevcut şifren yanlış.')
-    if (ONLINE && sb) { const { error } = await sb.auth.updateUser({ password: yeni }); if (error) return setHata(`Şifre değiştirilemedi: ${error.message}`) }
+    if (ONLINE && sb) { const { error } = await sb.auth.updateUser({ password: yeni }); if (error) return setHata(/reauthentication|recent/i.test(error.message) ? 'Güvenlik için çıkış yapıp yeniden gir, sonra şifreni değiştir.' : `Şifre değiştirilemedi: ${error.message}`) }
     else sifreKaydet(mail, yeni)
     s.tost('Şifren değişti'); kapat()
   }

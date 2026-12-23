@@ -7,6 +7,11 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 22.12.2026 (iki adımlı giriş, Enes istedi, Claude yazdı; sürüm numarası değişmedi, v0.7.0'a girip girmeyeceği belli değil):
+  - Ayarlar > Hesabım > İki adımlı giriş (`src/ikiAdim.tsx`), varsayılan kapalı. Açıkken şifreden sonra maile kod gider. Açmak ve kapatmak da kod ister.
+  - Kuralı veritabanı uygular (`0024_iki_adimli_giris.sql`): açıksa yalnız mail koduyla kurulan oturum veriye ulaşır. YENİ TABLO ekleyen migration'a `iki_adim_siniri` politikasını da ekle.
+  - CANLIDA DEĞİL. Sıra: 1) `0024`, 2) `mail-degistir` işlevi (0024'ten önce yayınlanırsa mail değiştirme hata verir), 3) uygulama. İki adımı açan üye eski sürümle giremez: bütün cihazları güncellendikten sonra açsın.
+  - Ekranlar demo modunda, veritabanı kuralı yerel Postgres'te denendi; gerçek mailli uçtan uca giriş denenmedi.
 - v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
   - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon), #178 (ZETA), #179 ve #180 (gizlilik, mail değiştirme, ZETA izni), #177 (canlıdaki 0017'nin kaydı). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
   - ZETA (22.12, Enes istedi): kaynak bağlantıları, 👍/👎, onaylı arıza/görev/malzeme taslağı (`src/ZetaKayit.tsx`), fotoğraf ve uzun PDF, adların Google'a kodla gitmesi (`functions/zeta/gizlilik.ts`), kural kitapçığı özetlerinin otomatik dolması. Sunucu kısmı CANLIDA (22.12, Enes onayladı): `0021`, `zeta` (v9), `teknofest-kural-takip` (v3); yedi kitapçığın özeti gerçek Gemini ile doldu. ZETA sohbeti gerçek Gemini ile henüz bir üye sorusuyla denenmedi. İki işlevin canlıdaki `index.ts`'i repodaki dosyayı commit numarasıyla (`a32e9c5`) içe aktarır: bu commit geçmişte kalmalı (squash ya da dal geçmişini yeniden yazma yok); işlev kodu değişirse numara güncellenip yeniden yayınlanır.

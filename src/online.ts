@@ -15,6 +15,16 @@ export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { aut
 /** Yeni maile kod yollayıp doğrulamak için ayrı istemci: açık oturuma dokunmaz, cihaza bir şey yazmaz */
 export const geciciIstemci = (): SupabaseClient => createClient(URL!, KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'alfaeta-gecici' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } })
 
+/** İki adımlı giriş (0024): açık mı, bu oturum mail koduyla mı kuruldu */
+export interface IkiAdimDurum { acik: boolean; kodlu: boolean }
+
+/** Okunamazsa (bağlantı yok ya da 0024 uygulanmamış) null */
+export async function ikiAdimDurum(): Promise<IkiAdimDurum | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('iki_adim_durum')
+  return error ? null : (data as IkiAdimDurum)
+}
+
 /** Sürüm karşılaştırma: a<b ise negatif */
 export function surumKarsilastir(a: string, b: string): number {
   const p = (v: string) => v.split('-')[0].split('.').map((x) => parseInt(x, 10) || 0)
