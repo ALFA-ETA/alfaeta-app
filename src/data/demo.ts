@@ -312,7 +312,7 @@ export const BIRIMLER: Birim[] = [
   { id: 'elektronik', ad: 'Elektronik ve Gömülü Yazılım', kisa: 'Elektronik', renk: '#2E9E5B', ikon: 'zap' },
   { id: 'mekanik', ad: 'Mekanik', kisa: 'Mekanik', renk: '#3E7BE0', ikon: 'cog' },
   { id: 'kompozit', ad: 'Kompozit', kisa: 'Kompozit', renk: '#E0782E', ikon: 'layers' },
-  { id: 'sosyal', ad: 'Sosyal Medya ve Sponsorluk', kisa: 'Sosyal Medya', renk: '#B54AC4', ikon: 'camera' },
+  { id: 'sosyal', ad: 'Sosyal Medya', kisa: 'Sosyal Medya', renk: '#B54AC4', ikon: 'camera' },
 ]
 export const TOPLANTI_RENK = '#7C5CE0'
 /** Takım etkinlikleri: koyu, okunur bir sarı (dark goldenrod) */
@@ -323,7 +323,7 @@ export const ALT_SISTEMLER: Record<string, string[]> = {
   elektronik: ['Motor Sürücü', 'Batarya', 'BMS', 'AKS', 'İzolasyon İzleme Cihazı', 'Telemetri', 'Yerleşik Şarj Birimi'],
   mekanik: ['Süspansiyon Sistemi', 'Direksiyon Sistemi', 'Fren Sistemi', 'Şasi/Rollcage Sistemi'],
   kompozit: ['Gövde/Kabuk', 'Kalıp', 'Yolcu Koltuğu', 'Batarya Kutusu', 'Kapı Paneli'],
-  sosyal: ['Sosyal Medya', 'Sponsorluk', 'Tasarım'],
+  sosyal: ['Sosyal Medya', 'Tasarım'],
 }
 
 /** Demo sürümü mü: Supabase anahtarları yoksa uygulama örnek veriyle çalışır. Online sürümde örnek veri ve demo düğmeleri görünmez. */

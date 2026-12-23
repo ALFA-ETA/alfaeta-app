@@ -8,7 +8,8 @@ import { useS } from '../store'
 import { birimSecenek, disAc, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust } from '../ui'
 import ZetaMail from '../ZetaMail'
 
-const BIRIMLER: BirimId[] = ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal']
+// Sosyal medya ekibi sponsor aramaz (Enes, 23.12): listesi yoktur, diğer listeleri yalnız okur
+const BIRIMLER: BirimId[] = ['genel', 'elektronik', 'mekanik', 'kompozit']
 const DURUMLAR: { id: SponsorAday['durum']; ad: string }[] = [{ id: 'yazilacak', ad: 'Yazılacak' }, { id: 'yazildi', ad: 'Cevap bekleniyor' }, { id: 'gorusuluyor', ad: 'Görüşülüyor' }, { id: 'oldu', ad: 'Sponsor oldu' }, { id: 'olmadi', ad: 'Olmadı' }]
 const temizWeb = (w?: string) => { const x = w?.trim(); return x ? (/^https?:\/\//i.test(x) ? x : `https://${x}`) : undefined }
 
@@ -27,7 +28,7 @@ function FirmaPencere({ a, birimi, kapat }: { a?: SponsorAday; birimi: BirimId; 
   const [cikar, setCikar] = useState(false)
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }))
   const duzenler = !a || sponsorDuzenler(a, ben)
-  const kisiler = s.veri.uyeler.filter((u) => u.id === f.sorumlu || (!u.ayrildi && !u.donduruldu && !mezunMu(u) && (u.birim === f.birim || (onayci && u.birim === 'sosyal') || u.id === ben.id)))
+  const kisiler = s.veri.uyeler.filter((u) => u.id === f.sorumlu || (!u.ayrildi && !u.donduruldu && !mezunMu(u) && (u.birim === f.birim || u.id === ben.id)))
   const ayni = firmaAnahtari(f.firma) ? s.veri.sponsorAdaylari!.find((x) => x.id !== a?.id && firmaAnahtari(x.firma) === firmaAnahtari(f.firma)) : undefined
   const kaydet = () => {
     const firma = f.firma.trim(), eposta = f.eposta.trim()
@@ -155,13 +156,14 @@ export default function Sponsorlar() {
   const s = useS()
   const ben = s.ben!, onayci = sponsorOnayci(ben)
   const tr = useTarih()
+  const benimki = BIRIMLER.includes(ben.birim)
   const liste = s.veri.sponsorAdaylari!
   // Bildirimden gelince o firmanın sıradaki adımı açılır
   const gelen = liste.find((a) => a.id === s.konum.sekme)
   const [pencere, setPencere] = useState<{ tur: 'firma' | 'mail'; id?: string } | null>(gelen ? { tur: mailYazilir(gelen) && sponsorDuzenler(gelen, ben) ? 'mail' : 'firma', id: gelen.id } : null)
   const [suz, setSuz] = useState<'acik' | 'oldu' | 'olmadi'>('acik')
   // Üye kendi biriminin listesiyle başlar; onaylayan kişi bütün birimleri birlikte görür
-  const [b, setB] = useState<BirimId | 'hepsi'>(onayci ? 'hepsi' : ben.birim)
+  const [b, setB] = useState<BirimId | 'hepsi'>(onayci || !benimki ? 'hepsi' : ben.birim)
   const [ara, setAra] = useState('')
   const grup = (a: SponsorAday) => (a.durum === 'oldu' || a.durum === 'olmadi' ? a.durum : 'acik')
   const birimde = liste.filter((a) => b === 'hepsi' || a.birim === b)
@@ -178,7 +180,7 @@ export default function Sponsorlar() {
   return (
     <>
       <Ust baslik="Sponsorlar" alt="Birimlerin aday listeleri" ikon={<I n="handshake" s={19} c="var(--ton-yazi)" />}>
-        <div className="sag"><button type="button" className="btn" onClick={() => setPencere({ tur: 'firma' })}><I n="plus" s={14} /> Firma ekle</button></div>
+        {(onayci || benimki) && <div className="sag"><button type="button" className="btn" onClick={() => setPencere({ tur: 'firma' })}><I n="plus" s={14} /> Firma ekle</button></div>}
       </Ust>
       <div className="icerik">
         <div className="sp-ust">
@@ -210,7 +212,7 @@ export default function Sponsorlar() {
           )}
         </div>
       </div>
-      {pencere?.tur === 'firma' && (!pencere.id || secili) && <FirmaPencere key={pencere.id ?? 'yeni'} a={secili} birimi={onayci && b !== 'hepsi' ? b : ben.birim} kapat={() => setPencere(null)} />}
+      {pencere?.tur === 'firma' && (!pencere.id || secili) && <FirmaPencere key={pencere.id ?? 'yeni'} a={secili} birimi={onayci && b !== 'hepsi' ? b : benimki ? ben.birim : 'genel'} kapat={() => setPencere(null)} />}
       {pencere?.tur === 'mail' && secili && <MailPencere key={secili.id} a={secili} kapat={() => setPencere(null)} />}
     </>
   )

@@ -1,7 +1,6 @@
 // Sponsor adayları: ortak liste, mail kuralları ve ZETA'nın yazım yardımı (sayfa: src/pages/Sponsorlar.tsx).
 // Yetki kuralı veritabanındaki sponsor_koru() ile aynıdır (0025).
 import { birim, gun, TAKIM_BILGI, type DemoVeri, type SponsorAday, type Uye } from './data/demo'
-import { izinVar } from './roller'
 
 /** Mailler takımın okul hesabından, okulun kendi sunucusundan gider: başka servisten bu adres adına göndermek spam'e düşürür */
 export const TAKIM_MAILI = 'gtualfaeta@gtu.edu.tr'
@@ -13,7 +12,8 @@ export const SUNULAN = [
   'Sezon sonunda desteğin nerede kullanıldığını anlatan özet',
 ]
 
-export const sponsorOnayci = (u?: Uye | null) => izinVar(u, 'sponsor')
+/** Mailleri kaptanlar onaylar */
+export const sponsorOnayci = (u?: Uye | null) => !!u && u.rol !== 'uye'
 export const sponsorDuzenler = (a: SponsorAday, u: Uye) => a.birim === u.birim || sponsorOnayci(u)
 
 /** Veritabanındaki firma_anahtari ile aynı: "ACME A.Ş." ve "Acme" aynı firmadır */

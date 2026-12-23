@@ -11,7 +11,6 @@ export const IZINLER: [string, string, string][] = [
   ['sabitle', 'Mesaj sabitleyebilir', 'Kanallarda mesaj sabitler ve kaldırır'],
   ['emoji', 'Emoji yönetebilir', 'Takıma özel emoji ekler ve siler'],
   ['galeri', 'Galeriye yükleyebilir', 'Sezon galerisine fotoğraf ekler'],
-  ['sponsor', 'Sponsor maillerini onaylayabilir', 'Bütün birimlerin sponsor adaylarını düzenler, mailleri takım adresinden gönderir'],
   ['kanal', 'Kanalları yönetebilir', 'Kanal ekler, düzenler, siler'],
   ['uye', 'Üyeleri yönetebilir', 'Davet kodu oluşturur, rolleri değiştirir'],
 ]

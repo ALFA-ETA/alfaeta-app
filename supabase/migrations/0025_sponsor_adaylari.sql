@@ -1,13 +1,13 @@
 -- 0025: Sponsor adayları (23.12.2026, Enes istedi)
 -- Her birimin aday listesi: herkes hepsini görür, üye yalnız kendi biriminin firmasını ekler ve mailini hazırlar.
--- Maili gönderildi diye işaretlemek kaptanın ya da 'sponsor' izni olan rolün işidir (kaptan rolü Sezon ayarları > Roller'den verir).
+-- Maili gönderildi diye işaretlemek kaptanların işidir. Sosyal medya ekibinin listesi yoktur.
 -- Bu dosya uygulanana kadar Sponsorlar sayfası uygulamada görünmez. Tekrar çalıştırılabilir; 0018'den sonra uygulanır.
 
 create table if not exists sponsor_adaylari (id text primary key, veri jsonb not null, arsiv boolean not null default false,
   birim text generated always as (veri->>'birim') stored,
   olusturma timestamptz not null default clock_timestamp(), guncelleme timestamptz not null default now(), guncelleyen uuid default auth.uid(),
   constraint sponsor_firma check (length(btrim(coalesce(veri->>'firma', ''))) between 1 and 120),
-  constraint sponsor_birim check (coalesce(veri->>'birim', '') in ('genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal')),
+  constraint sponsor_birim check (coalesce(veri->>'birim', '') in ('genel', 'elektronik', 'mekanik', 'kompozit')),
   constraint sponsor_durum check (coalesce(veri->>'durum', '') in ('yazilacak', 'yazildi', 'gorusuluyor', 'oldu', 'olmadi')),
   -- Bir ilk mail, bir hatırlatma: aynı firmaya üçüncü mail gitmez
   constraint sponsor_gonderim check (jsonb_typeof(coalesce(veri->'gonderimler', '[]'::jsonb)) = 'array' and jsonb_array_length(coalesce(veri->'gonderimler', '[]'::jsonb)) <= 2));
@@ -19,10 +19,10 @@ create trigger sponsor_adaylari_damga before insert or update on sponsor_adaylar
 drop policy if exists oku on sponsor_adaylari;
 create policy oku on sponsor_adaylari for select using (ben_uye());
 drop policy if exists ekle on sponsor_adaylari;
-create policy ekle on sponsor_adaylari for insert with check (ben_uye() and (birim = ben_birim() or rol_izni('sponsor')));
+create policy ekle on sponsor_adaylari for insert with check (ben_uye() and (birim = ben_birim() or ben_kaptan()));
 drop policy if exists duzenle on sponsor_adaylari;
 create policy duzenle on sponsor_adaylari for update
-  using (ben_uye() and (birim = ben_birim() or rol_izni('sponsor'))) with check (ben_uye() and (birim = ben_birim() or rol_izni('sponsor')));
+  using (ben_uye() and (birim = ben_birim() or ben_kaptan())) with check (ben_uye() and (birim = ben_birim() or ben_kaptan()));
 drop policy if exists surum_kontrol on sponsor_adaylari;
 create policy surum_kontrol on sponsor_adaylari as restrictive for all to anon, authenticated using (surum_uygun()) with check (surum_uygun());
 drop policy if exists mezun_siniri on sponsor_adaylari;
@@ -55,12 +55,12 @@ begin
   if new.veri->>'ekleyen' is distinct from (case when tg_op = 'INSERT' then auth.uid()::text else old.veri->>'ekleyen' end) then
     raise exception 'Firmayı ekleyen kişi değiştirilemez';
   end if;
-  if rol_izni('sponsor') then return new; end if;
+  if ben_kaptan() then return new; end if;
   if coalesce(new.veri->'gonderimler', '[]'::jsonb) <> eski_g then
-    raise exception 'Maili sadece kaptan ya da sponsor sorumlusu gönderebilir';
+    raise exception 'Maili sadece kaptan gönderebilir';
   end if;
   if tg_op = 'UPDATE' and new.arsiv and not old.arsiv and jsonb_array_length(eski_g) > 0 then
-    raise exception 'Mail gönderilmiş firmayı listeden sadece kaptan ya da sponsor sorumlusu çıkarabilir';
+    raise exception 'Mail gönderilmiş firmayı listeden sadece kaptan çıkarabilir';
   end if;
   return new;
 end $$;

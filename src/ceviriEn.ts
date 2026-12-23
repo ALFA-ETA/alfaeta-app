@@ -1598,8 +1598,6 @@ export const EN_EK: Record<string, string> = {
   "Sosyal Medya": "Social Media",
   "Sosyal Medya Kaptanı": "Social Media Captain",
   "Sosyal Medya biriminin listesi boş.": "The Social Media unit's list is empty.",
-  "Sosyal Medya ve Sponsorluk": "Social Media and Sponsorship",
-  "Sponsorluk": "Sponsorship",
   "Sürücü akım sınırı": "Driver current limit",
   "Sürücü komutları": "Driver commands",
   "Sürücü modeli": "Driver model",
