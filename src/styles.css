@@ -2503,3 +2503,14 @@ button.pit-satir, button.pit-ad { text-align: left; }
 }
 /* İzin penceresi, telefonda ekranı kaplayan ZETA panelinin (z-index 120-130) üstünde açılır */
 .ortu:has(> .zeta-izin) { z-index: 200; }
+
+/* Kaptan Paneli > Onaylar */
+.onay-liste { border: 1px solid var(--cizgi); border-radius: 12px; background: var(--panel); }
+.onay-satir { display: grid; grid-template-columns: minmax(170px, 1.5fr) 1.3fr repeat(4, minmax(96px, 1fr)); gap: 10px; align-items: start; padding: 11px 15px; font-size: 13px; }
+.onay-satir + .onay-satir { border-top: 1px solid var(--cizgi); }
+.onay-satir > div { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.onay-satir .onay-kisi { gap: 5px; }
+@media (max-width: 900px) {
+  .onay-satir { grid-template-columns: 1fr 1fr; }
+  .onay-satir .onay-kisi { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+}

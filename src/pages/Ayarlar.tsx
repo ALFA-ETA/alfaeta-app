@@ -181,6 +181,7 @@ function WebBaglantilar() {
   const siteGorunur = sp.gorunsun === true   // site de yalnız açıkça verilen izni sayar
   const sitedeBaglanti = b.sitedeGoster !== false
   const onizlemeUye: Uye = { ...u, foto: sp.foto ?? u.foto }
+  const kartUye: Uye = sp.fotoIzin === true ? onizlemeUye : { ...u, foto: undefined }
   const aktifBaglantilar = baglantiListesi(b)
 
   return (
@@ -248,6 +249,20 @@ function WebBaglantilar() {
         </div>
         <Anahtar acik={siteGorunur} degis={(v) => siteGuncelle({ gorunsun: v })} />
       </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Fotoğrafım sitede görünsün</b>
+          <div className="etk">Kapalıyken sitede fotoğrafının yerinde adının baş harfleri görünür.</div>
+        </div>
+        <Anahtar acik={sp.fotoIzin === true} degis={(v) => siteGuncelle({ fotoIzin: v })} />
+      </div>
+      <div className="satir">
+        <div style={{ flex: 1 }}>
+          <b style={{ fontWeight: 550 }}>Fotoğraf ve videolarım sosyal medyada paylaşılabilir</b>
+          <div className="etk">Takımın ve kulübün hesapları için geçerlidir. Kapatırsan yeni paylaşım yapılmaz, eskilerin kaldırılmasını kaptanından isteyebilirsin.</div>
+        </div>
+        <Anahtar acik={sp.sosyalIzin === true} degis={(v) => siteGuncelle({ sosyalIzin: v })} />
+      </div>
 
       <div style={{ opacity: siteGorunur ? 1 : 0.45, pointerEvents: siteGorunur ? undefined : 'none', marginTop: 12 }}>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 14 }}>
@@ -289,7 +304,7 @@ function WebBaglantilar() {
 
         <div className="form-baslik" style={{ margin: '14px 0 8px' }}>Web sitesi kart önizlemesi</div>
         <div className="site-onizleme">
-          <Av u={onizlemeUye} s={56} />
+          <Av u={kartUye} s={56} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>{u.ad}</div>
             <div className="etk" style={{ fontSize: 12.5 }}>

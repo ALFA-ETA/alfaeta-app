@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, KURALLAR, mezunMu } from './data/demo'
 import { dosyaUrl, dosyaYukle } from './depo'
 import { useS } from './store'
-import { taahhutnameBaytOku, taahhutnameListele, taahhutnameYukleVeKaydet, type TaahhutnameKayit } from './taahhutnameDepo'
+import { AydinlatmaMetni } from './gizlilik'
+import TaahhutnameAdimlar, { guncelRiza, RIZALAR, TaahhutnameMetniGoster } from './TaahhutnameAdimlar'
+import { acikMetin, kopyaGonder, metinleriOku, taahhutnameBaytOku, taahhutnameListele, taahhutnameYukleVeKaydet, type TaahhutnameKayit, type TaahhutnameMetin } from './taahhutnameDepo'
 import { sablondanTaahhutnamePdfUret, sezonSenesiStr, taahhutnameDosyaAdi, taahhutnamePdfUret } from './taahhutnamePdf'
-import { boyutYaz, I, Rozet } from './ui'
+import { boyutYaz, I, Pencere, Rozet } from './ui'
 import { dosyaIndir } from './xlsx'
 
 const VARSAYILAN_KONUM = { adX: 0.21, adY: 0.815, imzaX: 0.13, imzaY: 0.835 }
@@ -19,6 +21,9 @@ export default function TaahhutnameImza() {
   const kurallar = veri.kurallar ?? KURALLAR
 
   const [mevcut, setMevcut] = useState<TaahhutnameKayit | null>(null)
+  const [metinler, setMetinler] = useState<TaahhutnameMetin[]>([])   // açık metin varsa üç adımlı imza kullanılır
+  const [oku, setOku] = useState<'taahhutname' | 'aydinlatma' | null>(null)
+  const [kopya, setKopya] = useState(false)
   const [yukleniyor, setYukleniyor] = useState(true)
   const [sablonYukleniyor, setSablonYukleniyor] = useState(false)
   const [sablonSayfalar, setSablonSayfalar] = useState<string[]>([])
@@ -46,9 +51,10 @@ export default function TaahhutnameImza() {
     let iptal = false
     if (!ben?.id) { setYukleniyor(false); return }
     setYukleniyor(true); setListeHata(false)
-    void taahhutnameListele(sezon.id)
-      .then((liste) => {
+    void Promise.all([taahhutnameListele(sezon.id), metinleriOku()])
+      .then(([liste, m]) => {
         if (iptal) return
+        setMetinler(m)
         setMevcut(liste.find((x) => x.uye_id === ben.id) ?? null)
         setYukleniyor(false)
       })
@@ -111,6 +117,8 @@ export default function TaahhutnameImza() {
   }, [sablon?.ref, deneme])
 
   const imzalayabilir = !mevcut || mevcut.durum === 'reddedildi'
+  const metin = acikMetin(metinler)
+  const imzalanan = metinler.find((x) => x.surum === mevcut?.veri?.metinSurum)
 
   useEffect(() => {
     const cv = cvRef.current
@@ -276,6 +284,22 @@ export default function TaahhutnameImza() {
     }
   }
 
+  const kopyaYolla = async () => {
+    setKopya(true)
+    try { setMevcut(await kopyaGonder()); s.tost('Kopya mailine gönderildi') } catch (e) { s.tost(e instanceof Error ? e.message : String(e)) } finally { setKopya(false) }
+  }
+  // Üç adımlı imzadan sonra: metinler her zaman yeniden okunabilir, izinler Ayarlar'dan değişir
+  const ucBilgi = mevcut?.veri?.metinSurum && ben && (
+    <div className="etk" style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.6 }}>
+      <div>{mevcut.veri.mail?.zaman ? <span>İmzalı kopyan mailine gönderildi.</span> : <><span>İmzalı kopyan mailine gönderilemedi.</span> <button type="button" className="giris-link" disabled={kopya} onClick={() => void kopyaYolla()}>Yeniden gönder</button></>}</div>
+      <div><span>İzinlerin:</span> {RIZALAR.map((r) => <span key={r.k} style={{ marginRight: 10 }}><span>{r.kisa}</span>: <span>{guncelRiza(ben)[r.k] ? 'İzin verdi' : 'İzin vermedi'}</span></span>)} <span>(Ayarlar › Web &amp; Bağlantılar bölümünden değiştirebilirsin)</span></div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+        {imzalanan && <button type="button" className="giris-link" onClick={() => setOku('taahhutname')}>Taahhütnameyi oku</button>}
+        <button type="button" className="giris-link" onClick={() => setOku('aydinlatma')}>Aydınlatma metnini oku</button>
+      </div>
+    </div>
+  )
+
   const aktifUyeler = veri.uyeler.filter((u) => !mezunMu(u) && !u.ayrildi)
   const aktifUyeSay = aktifUyeler.length
   const imzalayanSay = aktifUyeler.filter((u) => veri.kurallarOkuyan.includes(u.id)).length
@@ -284,7 +308,7 @@ export default function TaahhutnameImza() {
   return (
     <div>
       {/* Kaptanlar için sezonluk resmi PDF şablonu yükleme çubuğu */}
-      {kaptan && (
+      {kaptan && !yukleniyor && !metin && (
         <div className="blok" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Rozet c="#E0313B"><I n="lock" s={11} /> Kaptan</Rozet>
           <div style={{ flex: 1, minWidth: 200 }}>
@@ -321,7 +345,7 @@ export default function TaahhutnameImza() {
       )}
 
       {/* Resmi PDF şablonu yüklüyse tüm sayfaları göster */}
-      {sablon && (
+      {sablon && !yukleniyor && !metin && (
         <div className="blok" style={{ marginBottom: 14, padding: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <I n="file-text" s={15} c="#D93838" />
@@ -426,6 +450,7 @@ export default function TaahhutnameImza() {
               <I n="download" s={13} /> {indiriyor ? 'İndiriliyor…' : 'İmzalı PDF\'imi indir'}
             </button>
           </div>
+          {ucBilgi}
         </div>
       ) : mevcut && mevcut.durum === 'bekliyor' ? (
         <div className="blok" style={{ borderLeft: '3px solid #E0782E' }}>
@@ -445,7 +470,18 @@ export default function TaahhutnameImza() {
               <I n="download" s={13} /> {indiriyor ? 'İndiriliyor…' : 'Gönderdiğim PDF\'i gör'}
             </button>
           </div>
+          {ucBilgi}
         </div>
+      ) : metin ? (
+        <>
+          {mevcut?.durum === 'reddedildi' && (
+            <div className="blok" style={{ marginBottom: 12 }}>
+              <b>Kaptan taahhütnameni yeniden imzalaman için geri gönderdi.</b>
+              {mevcut.red_notu && <div className="etk" style={{ marginTop: 4 }} translate="no">{mevcut.red_notu}</div>}
+            </div>
+          )}
+          <TaahhutnameAdimlar key={metin.surum} metin={metin} bitti={setMevcut} />
+        </>
       ) : (
         <div className="blok" style={{ borderLeft: '3px solid var(--ton)' }}>
           {mevcut?.durum === 'reddedildi' && (
@@ -509,6 +545,12 @@ export default function TaahhutnameImza() {
             </button>
           </div>
         </div>
+      )}
+      {oku && (
+        <Pencere kapat={() => setOku(null)} genislik={680}>
+          <h2>{oku === 'taahhutname' ? 'Taahhütname' : 'Aydınlatma metni'}</h2>
+          <div style={{ maxHeight: 'min(520px, 62vh)', overflowY: 'auto', paddingRight: 8, marginTop: 12 }} tabIndex={0}>{oku === 'taahhutname' ? <TaahhutnameMetniGoster metin={imzalanan!.metin} /> : <AydinlatmaMetni />}</div>
+        </Pencere>
       )}
     </div>
   )

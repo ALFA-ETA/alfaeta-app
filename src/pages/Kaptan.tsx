@@ -15,8 +15,9 @@ import { SezonFormu } from './Sezonlar'
 import { aktifSezonRozetleri } from '../rozet'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
+import { OnayDurumu, TaahhutnameMetinKarti } from '../TaahhutnamePanel'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'onaylar'
 
 export default function Kaptan() {
   const s = useS()
@@ -24,7 +25,7 @@ export default function Kaptan() {
   const [sekme, setSekme] = useState<Sk>((konum.sekme as Sk) ?? 'yoklama')
   useEffect(() => { if (konum.sekme) setSekme(konum.sekme as Sk) }, [konum.sekme])
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // takım kaptanında yönetim Sezon ayarları'nda
   const birimde = (u: Uye) => kap === 'hepsi' || u.birim === kap || (kap === 'genel')
   return (
@@ -40,6 +41,7 @@ export default function Kaptan() {
         {sekme === 'aktiflik' && <Aktiflik birimde={birimde} />}
         {sekme === 'takvim' && <TakvimSekme kap={kap} />}
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
+        {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
@@ -314,6 +316,7 @@ export function KurallarDuzenle() {
   }
   return (
     <div style={{ maxWidth: 760 }}>
+      <TaahhutnameMetinKarti />
       <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür.</div>
       {l.map((b, i) => (
         <div key={i} className="blok" style={{ marginBottom: 10 }}>

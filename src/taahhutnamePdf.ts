@@ -15,6 +15,35 @@ export interface TaahhutnamePdfGirdi {
   kurallar: TaahhutnameMaddeBlok[]
   imzaDataUrl: string
   imzaTarihiIso: string
+  /** Üç adımlı imza: metnin sürümü, ekler ve kod doğrulaması da belgeye yazılır */
+  uc?: UcAdimBilgi
+}
+
+export interface UcAdimBilgi {
+  surum: number
+  /** Metnin sunucuda hesaplanan SHA-256'sı */
+  ozet: string
+  onaylayan: string
+  onayTarihi: string
+  /** Kodun gönderildiği adres */
+  mail: string
+  aydinlatma: TaahhutnameMaddeBlok[]
+  aydinlatmaSurum: number
+  rizaSurum: number
+  rizalar: { metin: string; izin: boolean }[]
+  /** Hiçbir izin verilmediyse yoktur */
+  rizaImza?: string
+}
+
+/** Düz metni bölümlere ayırır: "5. GİZLİLİK" başlık, "5.1. ..." ve numarasız satırlar maddedir */
+export function metniBol(metin: string): TaahhutnameMaddeBlok[] {
+  const l: TaahhutnameMaddeBlok[] = []
+  for (const s of metin.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    if (/^\d+\.\s/.test(s)) l.push({ baslik: s, maddeler: [] })
+    else if (l.length) l[l.length - 1].maddeler.push(s)
+    else l.push({ baslik: '', maddeler: [s] })
+  }
+  return l
 }
 
 export interface TaahhutnamePdfCikti {
@@ -43,7 +72,7 @@ export function taahhutnameDosyaAdi(tamAd: string, sezonId: string): string {
   return `${temizAd}_AlfaETATaahütname_${sezonSenesiStr(sezonId)}.pdf`
 }
 
-async function sha256Hex(girdi: string | Uint8Array): Promise<string> {
+export async function sha256Hex(girdi: string | Uint8Array): Promise<string> {
   const veri = typeof girdi === 'string' ? new TextEncoder().encode(girdi) : girdi
   const buf = await crypto.subtle.digest('SHA-256', veri as BufferSource)
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -159,13 +188,14 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
 
   const hamMetin = [
     sezonStr, g.tamAd, g.birimAd, g.okulBilgi ?? '', g.ogrenciNo ?? '', g.imzaTarihiIso,
-    ...g.kurallar.flatMap((b) => [b.baslik, ...b.maddeler]), g.imzaDataUrl,
+    ...g.kurallar.flatMap((b) => [b.baslik, ...b.maddeler]), g.imzaDataUrl, ...(g.uc ? [JSON.stringify(g.uc)] : []),
   ].join('|')
   const belgeHash = await sha256Hex(hamMetin)
 
-  const [logoImg, imzaImg] = await Promise.all([
+  const [logoImg, imzaImg, rizaImg] = await Promise.all([
     resimYukle('/logo-k.png'),
     resimYukle(g.imzaDataUrl),
+    g.uc?.rizaImza ? resimYukle(g.uc.rizaImza) : null,
   ])
 
   const W = 1240
@@ -254,18 +284,21 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
       ],
     }]
 
-  bloklar.forEach((b, bi) => {
+  // Üç adımlı metinde bölüm ve madde numaraları metnin kendisinde yazar
+  const bloklariYaz = (liste: TaahhutnameMaddeBlok[], numarali: boolean) => liste.forEach((b, bi) => {
     yerKontrol(68)
     ctx.fillStyle = '#111827'
     ctx.font = '700 21px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(`${bi + 1}. ${b.baslik}`, M, y)
-    y += 30
+    if (b.baslik) for (const s of satirKir(ctx, numarali ? `${bi + 1}. ${b.baslik}` : b.baslik, IcerikW)) { ctx.fillText(s, M, y); y += 30 }
 
     ctx.fillStyle = '#1F2937'
     ctx.font = '400 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
     for (const madde of b.maddeler) {
-      const satirlar = satirKir(ctx, `• ${madde}`, IcerikW - 14)
+      const satirlar = satirKir(ctx, numarali ? `• ${madde}` : madde, IcerikW - 14)
       yerKontrol(satirlar.length * 26 + 10)
+      // Yeni sayfa başlığı yazı tipini değiştirir
+      ctx.fillStyle = '#1F2937'
+      ctx.font = '400 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
       for (const s of satirlar) {
         ctx.fillText(s, M + 12, y)
         y += 26
@@ -274,9 +307,25 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
     }
     y += 14
   })
+  const imzaKutusu = (img: HTMLImageElement | null, x: number, ust: number) => {
+    ctx.fillStyle = '#FAFAFA'
+    ctx.fillRect(x, ust, 380, 148)
+    ctx.strokeStyle = '#D1D5DB'
+    ctx.strokeRect(x, ust, 380, 148)
+    if (img) {
+      const oran = Math.min(340 / img.width, 108 / img.height)
+      const iw = img.width * oran
+      const ih = img.height * oran
+      ctx.drawImage(img, x + (380 - iw) / 2, ust + (116 - ih) / 2, iw, ih)
+    }
+    ctx.fillStyle = '#374151'
+    ctx.font = '600 15px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(g.tamAd, x + 14, ust + 136)
+  }
+  bloklariYaz(bloklar, !g.uc)
 
   // Beyan ve İmza Alanı
-  yerKontrol(270)
+  yerKontrol(g.uc ? 330 : 270)
   ctx.strokeStyle = '#D1D5DB'
   ctx.lineWidth = 1.5
   ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke()
@@ -286,7 +335,7 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
   ctx.font = '600 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
   const beyan = satirKir(
     ctx,
-    `Yukarıda yer alan ${sezonStr} sezonu GTÜ Alfa Eta Elektrikli Araç Takımı kurallarını ve taahhütname maddelerini okuduğumu, anladığımı ve kabul ettiğimi beyan ederim.`,
+    g.uc ? `Yukarıdaki taahhütnameyi (sürüm ${g.uc.surum}) okudum, anladım ve kabul ediyorum.` : `Yukarıda yer alan ${sezonStr} sezonu GTÜ Alfa Eta Elektrikli Araç Takımı kurallarını ve taahhütname maddelerini okuduğumu, anladığımı ve kabul ettiğimi beyan ederim.`,
     IcerikW,
   )
   for (const s of beyan) {
@@ -298,20 +347,7 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
   // İmza kutusu
   const kutuX = W - M - 380
   const kutuY = y
-  ctx.fillStyle = '#FAFAFA'
-  ctx.fillRect(kutuX, kutuY, 380, 148)
-  ctx.strokeStyle = '#D1D5DB'
-  ctx.strokeRect(kutuX, kutuY, 380, 148)
-
-  if (imzaImg) {
-    const oran = Math.min(340 / imzaImg.width, 108 / imzaImg.height)
-    const iw = imzaImg.width * oran
-    const ih = imzaImg.height * oran
-    ctx.drawImage(imzaImg, kutuX + (380 - iw) / 2, kutuY + (116 - ih) / 2, iw, ih)
-  }
-  ctx.fillStyle = '#374151'
-  ctx.font = '600 15px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
-  ctx.fillText(g.tamAd, kutuX + 14, kutuY + 136)
+  imzaKutusu(imzaImg, kutuX, kutuY)
 
   // Sol tarafta doğrulama bilgileri
   ctx.fillStyle = '#374151'
@@ -321,10 +357,46 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
   ctx.font = '400 15px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
   ctx.fillText(`İmzalayan: ${g.tamAd}`, M, kutuY + 54)
   ctx.fillText(`Tarih / Saat: ${tarihGoster}`, M, kutuY + 80)
-  ctx.fillText(`Belge SHA-256:`, M, kutuY + 108)
+  ctx.fillText(g.uc ? 'İçerik kodu:' : `Belge SHA-256:`, M, kutuY + 108)
   ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace'
   ctx.fillText(belgeHash.slice(0, 32), M, kutuY + 130)
   ctx.fillText(belgeHash.slice(32), M, kutuY + 148)
+
+  if (g.uc) {
+    const uc = g.uc
+    const onay = new Date(uc.onayTarihi).toLocaleDateString('tr-TR')
+    const bilgi = [`Kimlik: ${uc.mail} adresine gelen kodla doğrulandı`, `Metin: sürüm ${uc.surum}, ${onay} tarihinde takım kaptanı ${uc.onaylayan} onayladı`, `Metnin SHA-256 özeti: ${uc.ozet}`]
+    ctx.font = '400 15px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+    bilgi.forEach((b, i) => ctx.fillText(b, M, kutuY + 184 + i * 24))
+
+    const ekBaslik = (ad: string, alt: string, yeni: boolean) => {
+      if (yeni || y + 460 > AltSinir) yeniSayfa(false)
+      y += 20
+      ctx.fillStyle = '#B51C29'
+      ctx.font = '700 24px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+      ctx.fillText(ad, M, y)
+      y += 32
+      ctx.fillStyle = '#4B5563'
+      ctx.font = '400 17px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+      for (const s of satirKir(ctx, alt, IcerikW)) { ctx.fillText(s, M, y); y += 25 }
+      y += 22
+    }
+    ekBaslik('EK 1: KVKK AYDINLATMA METNİ', `Sürüm ${uc.aydinlatmaSurum}. Bilgilendirmedir, onay istenmez. Üye ${tarihGoster} itibarıyla okuduğunu belirtti.`, true)
+    bloklariYaz(uc.aydinlatma, false)
+
+    ekBaslik('EK 2: AÇIK RIZA', `Sürüm ${uc.rizaSurum}. Her seçim ayrıdır ve üyeliği etkilemez. Üye iznini istediği zaman geri alabilir.`, false)
+    for (const r of uc.rizalar) {
+      ctx.strokeStyle = '#374151'
+      ctx.lineWidth = 2
+      ctx.strokeRect(M, y - 18, 22, 22)
+      if (r.izin) { ctx.beginPath(); ctx.moveTo(M + 4, y - 7); ctx.lineTo(M + 9, y - 1); ctx.lineTo(M + 18, y - 14); ctx.stroke() }
+      ctx.fillStyle = '#1F2937'
+      ctx.font = '400 19px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+      for (const s of satirKir(ctx, `${r.metin} (${r.izin ? 'İzin verdi' : 'İzin vermedi'})`, IcerikW - 40)) { ctx.fillText(s, M + 38, y); y += 28 }
+      y += 14
+    }
+    if (rizaImg) { y += 16; imzaKutusu(rizaImg, kutuX, y); y += 170 }
+  }
 
   // Sayfa alt bilgisi (numara + hash özeti)
   sayfalar.forEach((sf, idx) => {
@@ -334,7 +406,7 @@ export async function taahhutnamePdfUret(g: TaahhutnamePdfGirdi): Promise<Taahhu
     c.beginPath(); c.moveTo(M, H - 64); c.lineTo(W - M, H - 64); c.stroke()
     c.fillStyle = '#9CA3AF'
     c.font = '400 13px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
-    c.fillText(`Alfa Eta Takım Uygulaması · Doğrulama: ${belgeHash.slice(0, 16)}`, M, H - 38)
+    c.fillText(`Alfa Eta Takım Uygulaması · ${g.uc ? 'İçerik kodu' : 'Doğrulama'}: ${belgeHash.slice(0, 16)}`, M, H - 38)
     const sfYazi = `Sayfa ${idx + 1} / ${sayfalar.length}`
     c.fillText(sfYazi, W - M - c.measureText(sfYazi).width, H - 38)
   })
