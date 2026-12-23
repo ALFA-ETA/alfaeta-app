@@ -100,6 +100,13 @@ export type GorevAsama = 'bekliyor' | 'yapiliyor' | 'kontrol' | 'bitti'
 /** Ortak görevde her üyenin ayrı satırı vardır; hepsini tek iş sayan anahtar */
 export const gorevAnahtar = (g: Pick<Gorev, 'id' | 'grup'>) => g.grup ?? g.id
 /** Üyenin bir çalışmaya verdiği yanıt. Nedeni yalnız kendisi ve kaptanlar okur. id = etkinlik_uye */
+/** Sponsor adayı (0025). mail: hazırlanan metin (imzasız), gonderimler: okul hesabından gidenler (ilk mail + tek hatırlatma) */
+export interface SponsorAday {
+  id: string; firma: string; birim: BirimId; sorumlu: string; durum: 'yazilacak' | 'yazildi' | 'gorusuluyor' | 'oldu' | 'olmadi'
+  eposta?: string; web?: string; istek?: string; neden?: string; not?: string; ekleyen: string; zaman: string
+  mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
+  gonderimler?: { kisi: string; tarih: string; konu: string; metin: string }[]
+}
 export interface CalismaYaniti { id: string; etkinlik: string; uye: string; yanit: 'gelir' | 'gelmez'; neden?: string; zaman: string }
 export const gorevTesti = (v: { testler: Test[] }, g: Gorev): Test | undefined =>
   v.testler.find((t) => t.gorevGrup && t.gorevGrup === (g.grup ?? g.id))
@@ -545,6 +552,8 @@ export interface DemoVeri {
   malzemeler?: Malzeme[]
   /** Çalışmalara "Geliyorum / Gelemem" yanıtları. Tanımsızsa sunucuda tablo henüz yoktur ve düğmeler gizlenir. */
   yanitlar?: CalismaYaniti[]
+  /** Ortak sponsor aday listesi. Tanımsızsa sunucuda tablo henüz yoktur ve sayfa gizlenir. */
+  sponsorAdaylari?: SponsorAday[]
 }
 
 export function demoVeri(): DemoVeri {
@@ -637,11 +646,19 @@ export function demoVeri(): DemoVeri {
     { id: 'f19', ad: 'YANKI yarış haftası.jpg', klasor: 'genel', tur: 'gorsel', boyut: '2,4 MB', yukleyen: 'yusuf', tarih: '2026-08-25', sezon: '2025-26' },
   ]
   return {
-    uyeler: UYELER.map((u) => ({ ...u, mail: okulMaili(u.ad) })), gorevler, raporlar, etkinlikler, ...(() => { const y = yoklamaUret(etkinlikler); return { yoklama: y, yoklamaDetay: detayUret(y, etkinlikler) } })(), duyurular, mesajlar, testler, dosyalar, malzemeler: malzemeOrnek(),
+    uyeler: UYELER.map((u) => ({ ...u, mail: okulMaili(u.ad) })), gorevler, raporlar, etkinlikler, ...(() => { const y = yoklamaUret(etkinlikler); return { yoklama: y, yoklamaDetay: detayUret(y, etkinlikler) } })(), duyurular, mesajlar, testler, dosyalar, malzemeler: malzemeOrnek(), sponsorAdaylari: sponsorOrnek(),
     sezonlar: SEZONLAR.map((s) => ({ ...s })), galeri: GALERI, kurallarOkuyan: ['cengiz', 'hatice', 'mustafa', 'gulsum', 'muhammed', 'omer', 'ibrahim'], davetler: [],
     kayitlar: KAYITLAR(), emojiler: EMOJILER.map((e) => ({ ...e })),
   }
 }
+
+/** Örnek adaylar: firmalar uydurmadır */
+export const sponsorOrnek = (): SponsorAday[] => [
+  { id: 'sa1', firma: 'Örnek Kablo A.Ş.', birim: 'elektronik', sorumlu: 'enes', durum: 'yazilacak', eposta: 'info@ornekkablo.example', istek: '20 metre 16 mm² silikon kablo', neden: 'Yüksek akıma dayanan silikon kablo üretiyorlar', ekleyen: 'enes', zaman: zaman(-1, '17:10') },
+  { id: 'sa2', firma: 'Deneme Metal', birim: 'mekanik', sorumlu: 'ibrahim', durum: 'yazilacak', eposta: 'bilgi@denememetal.example', istek: 'Şasi borularının lazer kesimi', ekleyen: 'ibrahim', zaman: zaman(-2, '15:00'), mail: { konu: 'GTÜ elektrikli araç takımı için lazer kesim desteği', metin: 'Merhaba,\n\nGebze Teknik Üniversitesi\'nin elektrikli araç takımı Alfa Eta\'da mekanik birimindeyim. Bu sezonki aracımızın şasi borularını kestirmek için Deneme Metal\'den destek istiyoruz.\n\nKarşılığında logonuza aracımızda ve web sitemizde yer verebiliriz.\n\nUygunsa çizimleri gönderebilir miyim?', durum: 'onayda', yazan: 'ibrahim' } },
+  { id: 'sa3', firma: 'Numune Reçine', birim: 'kompozit', sorumlu: 'elif', durum: 'yazildi', eposta: 'info@numunerecine.example', istek: 'Epoksi reçine ve sertleştirici', ekleyen: 'elif', zaman: zaman(-12, '12:00'), gonderimler: [{ kisi: 'yusuf', tarih: gun(-9), konu: 'Elektrikli araç kabuğumuz için epoksi reçine desteği', metin: 'Merhaba,\n\nGTÜ Alfa Eta takımının kompozit birimindeyim. Numune Reçine\'nin epoksi sistemini araç kabuğumuzda kullanmak istiyoruz.\n\nKısa bir görüşme yapabilir miyiz?' }] },
+  { id: 'sa4', firma: 'Misal Yazılım', birim: 'elektronik', sorumlu: 'hatice', durum: 'gorusuluyor', eposta: 'iletisim@misalyazilim.example', istek: 'PCB tasarım programı lisansı', ekleyen: 'hatice', zaman: zaman(-20, '12:00'), not: 'Lisans sayısını sordular', gonderimler: [{ kisi: 'yusuf', tarih: gun(-15), konu: 'Öğrenci takımı için PCB tasarım lisansı', metin: 'Merhaba, …' }] },
+]
 
 const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', İ: 'i' }
 export const okulMaili = (ad: string) => ad.toLocaleLowerCase('tr').replace(/[çğıöşüİ]/g, (c) => ASCII[c] ?? c).replace(/[^a-z ]/g, '').trim().split(/\s+/).filter((p) => p.length > 1).join('.') + '@gtu.edu.tr'
@@ -678,7 +695,7 @@ function KAYITLAR(): Kayit[] {
 export function bosVeri(): DemoVeri {
   const kaptan: Uye = { id: 'kaptan', ad: 'Yusuf Aksoy', birim: 'genel', rol: 'ana', etiketler: ['Takım Kaptanı'], katilis: SEZON_YILI, durum: 'on', sonGorulme: 'şimdi', aktifGun: 1 }
   return {
-    uyeler: [{ ...kaptan, mail: okulMaili(kaptan.ad) }], gorevler: [], raporlar: [], etkinlikler: [], yoklama: {}, yoklamaDetay: {}, duyurular: [], mesajlar: [], testler: [], dosyalar: [], malzemeler: [],
+    uyeler: [{ ...kaptan, mail: okulMaili(kaptan.ad) }], gorevler: [], raporlar: [], etkinlikler: [], yoklama: {}, yoklamaDetay: {}, duyurular: [], mesajlar: [], testler: [], dosyalar: [], malzemeler: [], sponsorAdaylari: [],
     sezonlar: [{ id: AKTIF_SEZON, ad: '2026–27', aktif: true, kaptan: kaptan.ad, uyeSayisi: 1 }], galeri: [], kurallarOkuyan: [], kurallar: [], davetler: [], kayitlar: [], emojiler: [], ttr: ttrBos(),
     kanallar: KANALLAR.filter((k) => ['kurallar', 'duyurular', 'genel'].includes(k.id)).map((k) => ({ ...k })),
     takim: { ...TAKIM_BILGI, araclar: '', basarilar: '', sponsorlar: '' }, alanlar: JSON.parse(JSON.stringify(ALT_SISTEMLER)), kurulum: true,

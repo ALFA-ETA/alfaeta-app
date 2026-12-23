@@ -1,0 +1,75 @@
+// Sponsor adayları: ortak liste, mail kuralları ve ZETA'nın yazım yardımı (sayfa: src/pages/Sponsorlar.tsx).
+// Yetki kuralı veritabanındaki sponsor_koru() ile aynıdır (0025).
+import { birim, gun, TAKIM_BILGI, type DemoVeri, type SponsorAday, type Uye } from './data/demo'
+import { izinVar } from './roller'
+
+/** Mailler takımın okul hesabından, okulun kendi sunucusundan gider: başka servisten bu adres adına göndermek spam'e düşürür */
+export const TAKIM_MAILI = 'gtualfaeta@gtu.edu.tr'
+/** Firmaya sunduklarımız. ZETA yalnız bunları önerebilir; kaptanlar karar verince burası değişir. */
+export const SUNULAN = [
+  'Araçta, takım formasında, web sitesinde ve sosyal medyada logo',
+  'Ürünün araçta kullanıldığını gösteren fotoğraf, video ve test sonucu',
+  'Okulda tanıtım ya da atölye günü, stajyer arayan firmaya takım üyeleriyle tanışma',
+  'Sezon sonunda desteğin nerede kullanıldığını anlatan özet',
+]
+
+export const sponsorOnayci = (u?: Uye | null) => izinVar(u, 'sponsor')
+export const sponsorDuzenler = (a: SponsorAday, u: Uye) => a.birim === u.birim || sponsorOnayci(u)
+
+/** Veritabanındaki firma_anahtari ile aynı: "ACME A.Ş." ve "Acme" aynı firmadır */
+export const firmaAnahtari = (ad: string) => ad.toLocaleLowerCase('tr').replace(/[ıçğöşü]/g, (c) => ({ ı: 'i', ç: 'c', ğ: 'g', ö: 'o', ş: 's', ü: 'u' })[c]!)
+  .replace(/(?<![a-z0-9_])(a\.? ?s\.?|ltd\.?|sti\.?|san\.?|tic\.?|ve)(?=\s|$)/g, '').replace(/[^a-z0-9]/g, '')
+
+export type SponsorAsama = 'yazilacak' | 'duzelt' | 'onay' | 'yazildi' | 'hatirlat' | 'gorusuluyor' | 'oldu' | 'olmadi'
+export const SPONSOR_DURUM: Record<SponsorAsama, [string, string]> = {
+  yazilacak: ['Yazılacak', '#6B7280'], duzelt: ['Düzeltilecek', '#E0782E'], onay: ['Onay bekliyor', '#E5A11B'], yazildi: ['Cevap bekleniyor', '#3E7BE0'],
+  hatirlat: ['Hatırlatma zamanı', '#E0782E'], gorusuluyor: ['Görüşülüyor', '#8B5CF6'], oldu: ['Sponsor oldu', '#2E9E5B'], olmadi: ['Olmadı', '#6B7280'],
+}
+export const sonGonderim = (a: SponsorAday) => a.gonderimler?.at(-1)
+/** Listede görünen aşama: kayıtlı durum + bekleyen mailin yeri + bir haftadır cevap gelmemesi */
+export function sponsorAsama(a: SponsorAday): SponsorAsama {
+  if (a.durum !== 'yazilacak' && a.durum !== 'yazildi') return a.durum
+  if (a.mail?.durum === 'onayda') return 'onay'
+  if (a.mail?.iade) return 'duzelt'
+  return a.durum === 'yazildi' && a.gonderimler?.length === 1 && sonGonderim(a)!.tarih <= gun(-7) ? 'hatirlat' : a.durum
+}
+/** Bu firmaya şimdi mail yazılabilir mi: ilk mail ya da bir hafta sonra tek hatırlatma */
+export const mailYazilir = (a: SponsorAday) => ['yazilacak', 'duzelt', 'onay', 'hatirlat'].includes(sponsorAsama(a))
+/** Kişinin sıradaki işi olan adaylar (menüdeki sayı ve bildirimler) */
+export const sponsorBekleyen = (v: DemoVeri, u: Uye) => (v.sponsorAdaylari ?? []).filter((a) => {
+  const x = sponsorAsama(a)
+  return x === 'onay' ? sponsorOnayci(u) : (x === 'duzelt' || x === 'hatirlat') && a.sorumlu === u.id
+})
+
+export const mailGecerli = (m: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(m)
+export const mailImza = (a: SponsorAday, v: DemoVeri) => {
+  const u = v.uyeler.find((x) => x.id === a.sorumlu)
+  return ['Saygılarımızla,', ...(u ? [u.birim === 'genel' ? u.ad : `${u.ad}, ${birim(u.birim).kisa} Birimi`] : []), 'GTÜ Alfa Eta Elektrikli Araç Takımı', TAKIM_MAILI].join('\n')
+}
+/** Outlook'un web'deki yeni mail penceresi; alıcı, konu ve metin dolu açılır */
+export const outlookAdresi = (kime: string, konu: string, metin: string) =>
+  `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(kime)}&subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}`
+
+/** Yazarken anında gösterilen uyarılar: cihazda çalışır, ZETA hakkı harcamaz */
+export function mailDenetle(a: SponsorAday, konu: string, metin: string): string[] {
+  const l: string[] = [], tum = `${konu}\n${metin}`
+  if (/\[[^\]\n]*\]/.test(tum)) l.push('Köşeli parantezli yerleri doldur.')
+  if (konu.length > 70) l.push('Konu uzun, telefonda yarıda kesilir. 70 karakteri geçmesin.')
+  if (metin.trim() && !firmaAnahtari(metin).includes(firmaAnahtari(a.firma))) l.push('Metinde firmanın adı geçmiyor. Toplu mail gibi durur, spam\'e düşebilir.')
+  if ((tum.match(/!/g) ?? []).length > 1) l.push('Birden çok ünlem işareti spam filtresini tetikleyebilir.')
+  if ((tum.match(/(?<!\p{L})\p{Lu}{5,}(?!\p{L})/gu) ?? []).filter((k) => !['TEKNOFEST', 'YANKI', 'ETAFLY', 'TÜBİTAK'].includes(k) && !a.firma.includes(k)).length) l.push('Tamamı büyük harfli kelime kullanma, spam sayılabilir.')
+  if ((metin.match(/https?:\/\/|www\./gi) ?? []).length > 1) l.push('İlk mailde en çok bir bağlantı olsun.')
+  if (/(?<!\p{L})(kampanya|fırsat|acil|tıkla|bedava|kaçırma|son şans)/iu.test(tum)) l.push('Reklam gibi duran kelime var (kampanya, fırsat, acil, tıkla gibi).')
+  if (metin.trim().split(/\s+/).length > 220) l.push('Metin uzun. 220 kelimenin altı daha çok okunur.')
+  return l
+}
+
+/** ZETA'ya giden bilgiler. Firmanın mail adresi ve üyenin adı gönderilmez. */
+export const zetaMailBilgi = (a: SponsorAday, v: DemoVeri) => {
+  const t = v.takim ?? TAKIM_BILGI
+  return {
+    firma: a.firma, birim: birim(a.birim).ad, istek: a.istek ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
+    takim: [`${t.ad}, ${t.alt}`, t.aciklama, t.araclar && `Araçlar: ${t.araclar}`, t.basarilar && `Başarılar: ${t.basarilar}`].filter(Boolean).join('\n'),
+    ...(a.gonderimler?.length ? { oncekiMail: a.gonderimler[0].metin } : {}),
+  }
+}

@@ -24,6 +24,8 @@ import Arsiv from './pages/Arsiv'
 import Sezonlar, { SezonSayfasi } from './pages/Sezonlar'
 import Kanal from './pages/Kanal'
 import Kaptan from './pages/Kaptan'
+import Sponsorlar from './pages/Sponsorlar'
+import { sponsorBekleyen } from './sponsor'
 import AyarlarPenceresi from './pages/Ayarlar'
 import SezonAyar from './pages/SezonAyar'
 import AracAyar from './pages/AracAyar'
@@ -134,7 +136,8 @@ export default function Shell() {
 }
 
 function Icerik() {
-  const { ben, konum, sezon, aktifSezonId } = useS()
+  const s = useS()
+  const { ben, konum, sezon, aktifSezonId } = s
   if (mezunMu(ben)) {
     if (konum.sayfa === 'ekip') return <Ekip />
     if (konum.sayfa === 'sezon' || sezon !== aktifSezonId) return <SezonSayfasi />
@@ -155,6 +158,7 @@ function Icerik() {
     case 'sezonlar': return <Sezonlar />
     case 'kanal': return <Kanal key={konum.kanal} />
     case 'kaptan': return <Kaptan />
+    case 'sponsor': return s.veri.sponsorAdaylari ? <Sponsorlar key={konum.sekme} /> : <Bugun />
     case 'sezon': return <SezonSayfasi />
     default: return <Bugun />
   }
@@ -186,7 +190,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
         ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
-        ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+        ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar', sponsorBekleyen(veri, ben!).length] as MOge] : [])]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
@@ -343,7 +347,7 @@ function AraPenceresi() {
     const k = q.trim().toLocaleLowerCase('tr')
     const sayfalar: [SayfaId, string, string][] = mezun
       ? [['ekip', 'users', 'Ekip'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
-      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(s.veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar'] as [SayfaId, string, string]] : [])]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))

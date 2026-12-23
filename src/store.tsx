@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
+import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, sponsorOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
@@ -13,7 +13,7 @@ import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
 import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
 
-export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon'
+export type SayfaId = 'bugun' | 'pit' | 'gorevler' | 'raporlar' | 'ttr' | 'hazirlik' | 'test' | 'malzeme' | 'takvim' | 'ekip' | 'arsiv' | 'sezonlar' | 'kaptan' | 'kanal' | 'sezon' | 'sponsor'
 /** kayit: sayfada açılacak kayıt (ör. Kaptan Paneli > Görevler'de bir görev) */
 export interface Konum { sayfa: SayfaId; kanal?: string; sekme?: string; kayit?: string }
 
@@ -143,6 +143,7 @@ function eksikTamamla(v: DemoVeri): DemoVeri {
   if (t.malzemeler === undefined) t.malzemeler = v.uyeler.some((u) => u.id === 'yusuf') ? malzemeOrnek() : []
   // 22.12.2026: çalışma yanıtları. Online'da tanımsız bırakılır: tablo yoksa düğmeler görünmez
   if (!ONLINE && t.yanitlar === undefined) t.yanitlar = []
+  if (!ONLINE && t.sponsorAdaylari === undefined) t.sponsorAdaylari = v.uyeler.some((u) => u.id === 'yusuf') ? sponsorOrnek() : []
   return t as unknown as DemoVeri
 }
 
