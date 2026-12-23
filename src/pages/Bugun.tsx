@@ -9,7 +9,7 @@ import { BildirimDaveti } from '../bildirim'
 import { siparisAsama } from './MalzemeSiparis'
 import HizliAriza from '../hizliAriza'
 import { TestKayitFormu } from './TestGunlugu'
-import { acikYanit, sponsorAsama, sponsorBekleyen, sponsorYazilari } from '../sponsor'
+import { acikGonderim, acikYanit, sponsorAsama, sponsorBekleyen, sponsorYazilari } from '../sponsor'
 import { useS } from '../store'
 import { Av, ekleriYukle, EkKart, I, Pencere, Secici, Rozet, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
@@ -49,9 +49,9 @@ export default function Bugun() {
     // Kritik arıza: arızanın birimi ve bütün kaptanlar (sunucudaki ariza_bildirim ile aynı kural)
     ...veri.testler.filter((x) => x.tur === 'ariza' && x.onem === 'kritik' && x.sonuc !== 'cozuldu' && x.gecmis?.[0]?.kisi !== ben!.id && (s.kaptan || x.birim === 'genel' || x.birim === ben!.birim)).map((x) => ({ id: `a-${x.id}`, ik: 'alert', u: s.uye(x.gecmis?.[0]?.kisi ?? ''), baslik: `Kritik arıza: ${x.baslik}`, alt: [birim(x.birim).kisa, x.altSistem].filter(Boolean).join(' · '), zaman: `${x.tarih}T${x.saat || '00:00'}`, git: () => s.git({ sayfa: 'test', sekme: x.id }) })),
     ...sponsorBekleyen(veri, ben!).map((a) => {
-      const yz = sponsorYazilari(veri, a, ben!), x = sponsorAsama(a, yz), yanit = acikYanit(yz)
+      const yz = sponsorYazilari(veri, a, ben!), x = sponsorAsama(a, yz, acikGonderim(veri, a)), yanit = acikYanit(yz), gonderim = acikGonderim(veri, a)
       const iade = yanit ? yanit.iade : a.mail?.iade, kisi = x === 'onay' ? yanit?.kisi ?? a.mail!.yazan : x === 'duzelt' ? iade!.kisi : a.sorumlu, gelen = yz.filter((y) => y.tur === 'gelen').at(-1)
-      return { id: `sp-${a.id}-${x}-${x === 'cevapla' ? gelen?.id : iade?.zaman ?? yanit?.id ?? a.gonderimler?.length ?? 0}`, ik: 'handshake', u: s.uye(kisi), baslik: x === 'onay' ? `Sponsor maili onayını bekliyor: ${a.firma}` : x === 'duzelt' ? `Sponsor maili geri geldi: ${a.firma}` : x === 'cevapla' ? `Sponsordan cevap geldi: ${a.firma}` : `Hatırlatma maili zamanı: ${a.firma}`, alt: x === 'cevapla' ? 'Cevabı oku ve yanıtını yaz' : iade?.metin ?? s.uye(kisi)?.ad ?? '', zaman: x === 'cevapla' && gelen ? yerelZaman(gelen.zaman) : iade ? yerelZaman(iade.zaman) : `${b}T00:00`, git: () => s.git({ sayfa: 'sponsor', sekme: a.id }) }
+      return { id: `sp-${a.id}-${x}-${x === 'cevapla' ? gelen?.id : x === 'gitmedi' ? gonderim!.id : iade?.zaman ?? yanit?.id ?? a.gonderimler?.length ?? 0}`, ik: 'handshake', u: s.uye(kisi), baslik: x === 'gitmedi' ? `Sponsor maili gönderilemedi: ${a.firma}` : x === 'onay' ? `Sponsor maili onayını bekliyor: ${a.firma}` : x === 'duzelt' ? `Sponsor maili geri geldi: ${a.firma}` : x === 'cevapla' ? `Sponsordan cevap geldi: ${a.firma}` : `Hatırlatma maili zamanı: ${a.firma}`, alt: x === 'cevapla' ? 'Cevabı oku ve yanıtını yaz' : x === 'gitmedi' ? gonderim!.hata ?? '' : iade?.metin ?? s.uye(kisi)?.ad ?? '', zaman: x === 'cevapla' && gelen ? yerelZaman(gelen.zaman) : iade ? yerelZaman(iade.zaman) : `${b}T00:00`, git: () => s.git({ sayfa: 'sponsor', sekme: a.id }) }
     }),
     // Gelemeyenler bütün kaptanlara nedeniyle düşer
     ...(s.kaptan ? veri.yanitlar ?? [] : []).filter((y) => y.yanit === 'gelmez' && y.uye !== ben!.id).flatMap((y) => {

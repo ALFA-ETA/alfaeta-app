@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { bugunStr, type SponsorAday, type SponsorYazi } from './data/demo'
 import { yeniId } from './hesap'
-import { acikYanit, mailImza, OUTLOOK_KUTU, sponsorOnayci, sponsorYazilari, TAKIM_MAILI } from './sponsor'
+import { acikGonderim, acikYanit, mailImza, OUTLOOK_KUTU, sponsorOnayci, sponsorYazilari, TAKIM_MAILI, yanitUygulamadan } from './sponsor'
 import { kalipAl, kalipDoldur } from './sponsorKalip'
 import { useS } from './store'
 import { disAc, I, Pencere, useTarih } from './ui'
@@ -66,6 +66,17 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
     // Önce kopyala, sonra aç: Outlook öne gelince tarayıcı panoya yazmaya izin vermez
     void navigator.clipboard.writeText(tam).then(() => s.tost('Yanıt kopyalandı'), () => s.tost('Kopyalanamadı')).then(() => disAc(OUTLOOK_KUTU))
   }
+  const otomatik = yanitUygulamadan(s.veri, a), sirada = acikGonderim(s.veri, a)
+  const siraya = () => {
+    if (eksik()) return s.tost(eksik())
+    const m = metin.trim(), zaman = new Date().toISOString(), id = taslak?.id ?? yeniId('sy')
+    s.guncelle((v) => ({
+      ...v,
+      sponsorYazilari: taslak ? v.sponsorYazilari!.map((y) => (y.id === id ? { ...y, metin: m, durum: 'onayda', iade: undefined } : y)) : [...(v.sponsorYazilari ?? []), { id, aday: a.id, tur: 'giden', durum: 'onayda', metin: m, kisi: ben.id, zaman }],
+      sponsorGonderimleri: [...v.sponsorGonderimleri!.filter((g) => !(g.aday === a.id && g.durum === 'hata')), { id: yeniId('sg'), aday: a.id, tur: 'yanit', yazi: id, kime: a.eposta ?? '', konu: '', metin: m, imza, kisi: ben.id, zaman, durum: 'bekliyor' }],
+    }))
+    s.kaydet('uye', 'Sponsor yanıtını onayladı', a.firma); s.tost('Onaylandı, birkaç dakika içinde gider'); kapat()
+  }
   const gonderdim = () => {
     yaz({ durum: 'gonderildi', iade: undefined, zaman: new Date().toISOString() })
     s.guncelle((v) => ({ ...v, sponsorAdaylari: v.sponsorAdaylari!.map((x) => (x.id === a.id ? { ...x, temas: bugunStr() } : x)) }))
@@ -84,6 +95,7 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
         {yazilar.filter((y) => y !== taslak).map((y) => <div key={y.id} className={y.tur === 'giden' ? 'biz' : ''}><b><span translate="no">{y.tur === 'gelen' ? a.firma : s.uye(y.kisi)?.ad ?? 'Takım'}</span> · {tr.kisa(y.zaman.slice(0, 10))}</b><p className="secilebilir" translate="no">{y.metin}</p></div>)}
       </div>
       {taslak?.iade && <div className="not-kutu uyari" style={{ marginBottom: 12 }}><I n="reply" s={15} /><span>{s.uye(taslak.iade.kisi)?.ad ?? 'Kaptan'} geri gönderdi: {taslak.iade.metin}</span></div>}
+      {sirada && <div className="not-kutu uyari" style={{ marginBottom: 12 }}><I n="mail" s={15} /><span>{sirada.durum === 'hata' ? `Yanıt gönderilemedi: ${sirada.hata}` : 'Yanıt gönderiliyor.'}</span></div>}
       <div className="sm-govde">
         <div>
           <div className="form-satir"><label htmlFor="sy-metin">Yanıtın</label><textarea id="sy-metin" className="alan sm-metin" maxLength={4000} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Teşekkür et, sorularını tek tek cevapla, sıradaki adımı yaz." /></div>
@@ -98,6 +110,7 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
         <span style={{ marginLeft: 'auto' }} />
         {!onayda && <button type="button" className="btn ince" onClick={() => sakla('taslak')}>Taslağı kaydet</button>}
         {!onayci ? <button type="button" className="btn" onClick={() => sakla('onayda')}>Onaya gönder</button>
+          : otomatik ? <button type="button" className="btn" disabled={!!sirada && sirada.durum !== 'hata'} onClick={siraya}>Onayla ve gönder</button>
           : <><button type="button" className={acildi ? 'btn ince' : 'btn'} onClick={ac}>{onayda ? "Onayla ve Outlook'ta aç" : "Kopyala ve Outlook'u aç"}</button>{acildi && <button type="button" className="btn" onClick={gonderdim}>Gönderdim</button>}</>}
       </div>
     </Pencere>

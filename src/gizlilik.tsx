@@ -194,6 +194,7 @@ function verilerimiTopla(v: DemoVeri, u: Uye) {
     calismaYanitlari: (v.yanitlar ?? []).filter((y) => y.uye === id),
     sponsorAdaylari: (v.sponsorAdaylari ?? []).filter((a) => [a.ekleyen, a.sorumlu, a.mail?.yazan].includes(id) || a.gonderimler?.some((g) => g.kisi === id)),
     sponsorYanitlari: (v.sponsorYazilari ?? []).filter((y) => y.kisi === id && y.tur === 'giden'),
+    sponsorGonderimleri: (v.sponsorGonderimleri ?? []).filter((g) => g.kisi === id),
     islemKayitlari: v.kayitlar.filter((k) => k.kisi === id),
   }
 }

@@ -108,7 +108,12 @@ export interface SponsorAday {
   /** Firmanın verebileceği destek; istek ise bizim talep ettiğimiz. temas: son iletişime geçme günü (mail gönderilince kendiliğinden dolar) */
   destek?: string; temas?: string; web?: string; istek?: string; /** İsteneni araçta nerede kullanacağımız ve neden bu firma: mail kalıbını doldurur */ kullanim?: string; neden?: string; not?: string; ekleyen: string; zaman: string
   mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
-  gonderimler?: { kisi: string; tarih: string; konu: string; metin: string }[]
+  gonderimler?: { /** Uygulamadan gittiyse sıradaki kaydı (0026) */ id?: string; kisi: string; tarih: string; konu: string; metin: string }[]
+}
+/** Kaptanın onaylayıp sıraya koyduğu mail. durum'u sunucu ilerletir (0026); geri: mail geri döndü ya da firma cevap yazdığı için durdu */
+export interface SponsorGonderim {
+  id: string; aday: string; tur: 'mail' | 'yanit'; yazi?: string; kime: string; konu: string; metin: string; imza: string; kisi: string; zaman: string
+  durum: 'bekliyor' | 'gonderiliyor' | 'gonderildi' | 'hata' | 'geri'; hata?: string
 }
 /** Sponsor maili kalıbı; {firma} gibi yerler mail açılınca dolar (src/sponsorKalip.ts) */
 export interface MailKalip { konu: string; metin: string }
@@ -566,6 +571,9 @@ export interface DemoVeri {
   /** Ortak sponsor aday listesi. Tanımsızsa sunucuda tablo henüz yoktur ve sayfa gizlenir. */
   sponsorAdaylari?: SponsorAday[]
   sponsorYazilari?: SponsorYazi[]
+  sponsorGonderimleri?: SponsorGonderim[]
+  /** Onaylanan mail nasıl gider: uygulamadan (takımın Gmail'i) ya da kaptanın Outlook'undan (varsayılan) */
+  sponsorGonderim?: { yol: 'uygulama' | 'outlook' }
   /** Kaptanların değiştirdiği kalıplar; olmayanlar koddaki hâliyle kullanılır */
   sponsorKaliplari?: Record<string, MailKalip>
 }

@@ -145,6 +145,7 @@ function eksikTamamla(v: DemoVeri): DemoVeri {
   if (!ONLINE && t.yanitlar === undefined) t.yanitlar = []
   if (!ONLINE && t.sponsorAdaylari === undefined) t.sponsorAdaylari = v.uyeler.some((u) => u.id === 'yusuf') ? sponsorOrnek() : []
   if (!ONLINE && t.sponsorYazilari === undefined) t.sponsorYazilari = []
+  if (!ONLINE && t.sponsorGonderimleri === undefined) t.sponsorGonderimleri = []
   return t as unknown as DemoVeri
 }
 

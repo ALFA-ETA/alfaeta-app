@@ -55,6 +55,10 @@ begin
   if new.veri->>'ekleyen' is distinct from (case when tg_op = 'INSERT' then auth.uid()::text else old.veri->>'ekleyen' end) then
     raise exception 'Firmayı ekleyen kişi değiştirilemez';
   end if;
+  -- Uygulamadan giden mailin kaydı (0026) eski bir ekrandan silinemez
+  if exists (select 1 from jsonb_array_elements(eski_g) e where e ? 'id' and not coalesce(new.veri->'gonderimler', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('id', e->'id'))) then
+    raise exception 'Bu firmaya az önce mail gitti, sayfayı yenile';
+  end if;
   if ben_kaptan() then return new; end if;
   -- Yazışmayı okumak için kimse kendini "iletişime geçen" yapamaz; devri o üye ya da kaptan yapar
   if tg_op = 'UPDATE' and new.veri->>'sorumlu' is distinct from old.veri->>'sorumlu' and old.veri->>'sorumlu' is distinct from auth.uid()::text
@@ -109,9 +113,9 @@ end $$;
 create or replace function sponsor_yazi_bildirim() returns trigger language plpgsql security definer set search_path = public as $$
 declare a sponsor_adaylari; kime text[];
 begin
-  if auth.uid() is null or new.arsiv or new.veri->>'tur' <> 'gelen' then return null; end if;
+  if new.arsiv or new.veri->>'tur' <> 'gelen' then return null; end if;
   select * into a from sponsor_adaylari where id = new.aday and not arsiv;
-  select array_agg(u.id) into kime from uyeler u where u.id = a.veri->>'sorumlu' and u.id <> auth.uid()::text and bildirim_alir(u);
+  select array_agg(u.id) into kime from uyeler u where u.id = a.veri->>'sorumlu' and u.id is distinct from auth.uid()::text and bildirim_alir(u);
   perform bildirim_ekle(kime, 'sponsor', 'sp-' || a.id || '-cevapla-' || new.id, 'Sponsordan cevap geldi: ' || (a.veri->>'firma'), 'Cevabı oku ve yanıtını yaz', jsonb_build_object('sayfa', 'sponsor', 'sekme', a.id));
   return null;
 exception when others then raise warning 'sponsor_yazi_bildirim: %', sqlerrm; return null;

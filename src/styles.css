@@ -2514,6 +2514,7 @@ textarea.alan.sm-metin { min-height: 260px; }
 .sm-yazisma b { font-size: 12.5px; } .sm-yazisma p { margin: 3px 0 0; white-space: pre-wrap; }
 .sm-uyari { margin: 12px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
 .sp-aktar { margin: 8px 0 12px; padding-left: 18px; max-height: 220px; overflow-y: auto; line-height: 1.6; overflow-wrap: anywhere; }
+.sp-kurulum { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 13.5px; line-height: 1.5; }
 .sk-alanlar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .sk-alanlar .etk { font-size: 12.5px; min-width: 128px; }
 .sm-kontrol { font-size: 12.5px; font-weight: 600; }
 .sm-zeta { display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--cizgi); padding-left: 18px; min-width: 0; }

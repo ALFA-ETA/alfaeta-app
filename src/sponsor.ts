@@ -1,6 +1,6 @@
 // Sponsor adayları: ortak liste, mail kuralları ve ZETA'nın yazım yardımı (sayfa: src/pages/Sponsorlar.tsx).
 // Yetki kuralı veritabanındaki sponsor_koru() ile aynıdır (0025).
-import { birim, gun, TAKIM_BILGI, type DemoVeri, type SponsorAday, type SponsorYazi, type Uye } from './data/demo'
+import { birim, gun, TAKIM_BILGI, type DemoVeri, type SponsorAday, type SponsorGonderim, type SponsorYazi, type Uye } from './data/demo'
 
 /** Mailler takımın okul hesabından, okulun kendi sunucusundan gider: başka servisten bu adres adına göndermek spam'e düşürür */
 export const TAKIM_MAILI = 'gtualfaeta@gtu.edu.tr'
@@ -20,20 +20,28 @@ export const sponsorDuzenler = (a: SponsorAday, u: Uye) => a.birim === u.birim |
 export const firmaAnahtari = (ad: string) => ad.toLocaleLowerCase('tr').replace(/[ıçğöşü]/g, (c) => ({ ı: 'i', ç: 'c', ğ: 'g', ö: 'o', ş: 's', ü: 'u' })[c]!)
   .replace(/(?<![a-z0-9_])(a\.? ?s\.?|ltd\.?|sti\.?|san\.?|tic\.?|ve)(?=\s|$)/g, '').replace(/[^a-z0-9]/g, '')
 
-export type SponsorAsama = 'yazilacak' | 'duzelt' | 'cevapla' | 'onay' | 'yazildi' | 'hatirlat' | 'gorusuluyor' | 'oldu' | 'olmadi'
+export type SponsorAsama = 'yazilacak' | 'duzelt' | 'cevapla' | 'onay' | 'gidiyor' | 'gitmedi' | 'yazildi' | 'hatirlat' | 'gorusuluyor' | 'oldu' | 'olmadi'
 export const SPONSOR_DURUM: Record<SponsorAsama, [string, string]> = {
   yazilacak: ['Yazılacak', '#6B7280'], duzelt: ['Düzeltilecek', '#E0782E'], onay: ['Onay bekliyor', '#E5A11B'], cevapla: ['Cevap geldi', '#2E9E5B'], yazildi: ['Cevap bekleniyor', '#3E7BE0'],
+  gidiyor: ['Gönderiliyor', '#3E7BE0'], gitmedi: ['Gönderilemedi', '#E0313B'],
   hatirlat: ['Hatırlatma zamanı', '#E0782E'], gorusuluyor: ['Görüşülüyor', '#8B5CF6'], oldu: ['Sponsor oldu', '#2E9E5B'], olmadi: ['Olmadı', '#6B7280'],
 }
 export const sonGonderim = (a: SponsorAday) => a.gonderimler?.at(-1)
 /** Firmayla yazışma, eskiden yeniye. Yetkisi olmayana sunucu bu kayıtları göndermez; demo sürümünde aynı kural burada uygulanır */
 export const sponsorYazilari = (v: DemoVeri, a: SponsorAday, u: Uye): SponsorYazi[] =>
   sponsorOnayci(u) || a.sorumlu === u.id ? (v.sponsorYazilari ?? []).filter((y) => y.aday === a.id).sort((x, y) => x.zaman.localeCompare(y.zaman)) : []
+/** Sıradaki ya da gönderilemeyen mail (yalnız kaptanlar ve iletişime geçen üye görür) */
+export const acikGonderim = (v: DemoVeri, a: SponsorAday) => v.sponsorGonderimleri?.findLast((g) => g.aday === a.id && (g.durum === 'bekliyor' || g.durum === 'gonderiliyor' || g.durum === 'hata'))
+export const uygulamadanGider = (v: DemoVeri) => v.sponsorGonderim?.yol === 'uygulama' && !!v.sponsorGonderimleri
+/** Yanıt aynı yazışmada gider: ilk mail uygulamadan gitmişse yazışma takımın Gmail'indedir */
+export const yanitUygulamadan = (v: DemoVeri, a: SponsorAday) => uygulamadanGider(v) && v.sponsorGonderimleri!.some((g) => g.aday === a.id && g.durum === 'gonderildi')
 /** Gönderilmemiş yanıt; aynı anda bir tane olur */
 export const acikYanit = (l: SponsorYazi[]) => l.find((y) => y.tur === 'giden' && y.durum !== 'gonderildi')
 
 /** Listede görünen aşama: kayıtlı durum + bekleyen mailin yeri + bir haftadır cevap gelmemesi */
-export function sponsorAsama(a: SponsorAday, yazi: SponsorYazi[] = []): SponsorAsama {
+export function sponsorAsama(a: SponsorAday, yazi: SponsorYazi[] = [], gonderim?: SponsorGonderim): SponsorAsama {
+  if (gonderim && gonderim.durum !== 'hata') return 'gidiyor'
+  if (gonderim && (gonderim.tur === 'mail' ? a.mail : acikYanit(yazi))) return 'gitmedi'
   if (a.durum === 'oldu' || a.durum === 'olmadi') return a.durum
   const yanit = acikYanit(yazi)
   if (yanit) return yanit.durum === 'onayda' ? 'onay' : yanit.iade ? 'duzelt' : 'cevapla'
@@ -44,11 +52,11 @@ export function sponsorAsama(a: SponsorAday, yazi: SponsorYazi[] = []): SponsorA
   return a.durum === 'yazildi' && a.gonderimler?.length === 1 && sonGonderim(a)!.tarih <= gun(-7) ? 'hatirlat' : a.durum
 }
 /** Bu firmaya şimdi mail yazılabilir mi: ilk mail ya da bir hafta sonra tek hatırlatma */
-export const mailYazilir = (a: SponsorAday, yazi: SponsorYazi[] = []) => ['yazilacak', 'duzelt', 'onay', 'hatirlat', 'cevapla'].includes(sponsorAsama(a, yazi))
+export const mailYazilir = (a: SponsorAday, yazi: SponsorYazi[] = [], gonderim?: SponsorGonderim) => ['yazilacak', 'duzelt', 'onay', 'gitmedi', 'hatirlat', 'cevapla'].includes(sponsorAsama(a, yazi, gonderim))
 /** Kişinin sıradaki işi olan adaylar (menüdeki sayı ve bildirimler) */
 export const sponsorBekleyen = (v: DemoVeri, u: Uye) => (v.sponsorAdaylari ?? []).filter((a) => {
-  const x = sponsorAsama(a, sponsorYazilari(v, a, u))
-  return x === 'onay' ? sponsorOnayci(u) : (x === 'duzelt' || x === 'hatirlat' || x === 'cevapla') && a.sorumlu === u.id
+  const x = sponsorAsama(a, sponsorYazilari(v, a, u), acikGonderim(v, a))
+  return x === 'onay' || x === 'gitmedi' ? sponsorOnayci(u) : (x === 'duzelt' || x === 'hatirlat' || x === 'cevapla') && a.sorumlu === u.id
 })
 
 /** Türkçe harf, virgül ya da ikinci adres kabul edilmez: hatalı adrese giden mail geri döner ve takım adresini spam'e yaklaştırır */
