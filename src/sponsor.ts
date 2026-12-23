@@ -88,10 +88,10 @@ export const OUTLOOK_KUTU = 'https://outlook.office.com/mail/'
 export const zetaMailBilgi = (a: SponsorAday, v: DemoVeri, cevap?: string) => {
   const t = v.takim ?? TAKIM_BILGI
   return {
-    firma: a.firma, birim: birim(a.birim).ad, destek: a.destek ?? '', istek: a.istek ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
+    firma: a.firma, birim: birim(a.birim).ad, destek: a.destek ?? '', istek: a.istek ?? '', kullanim: a.kullanim ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
     takim: [`${t.ad}, ${t.alt}`, t.aciklama, t.araclar && `Araçlar: ${t.araclar}`].filter(Boolean).join('\n'),
     ...(a.gonderimler?.length ? { oncekiMail: a.gonderimler.at(-1)!.metin } : {}),
-    // Kişi adı sunucuda koda çevrilmek için gider, yapay zeka sağlayıcısına gitmez (functions/zeta/mail.ts)
-    ...(cevap ? { cevap, yetkili: a.ilgili ?? '' } : {}),
+    // Kişi adı metinde geçer ("Sayın …"); sunucuda koda çevrilmek için gider, yapay zeka sağlayıcısına gitmez (functions/zeta/mail.ts)
+    yetkili: a.ilgili ?? '', ...(cevap ? { cevap } : {}),
   }
 }

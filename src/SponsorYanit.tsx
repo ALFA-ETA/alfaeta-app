@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { bugunStr, type SponsorAday, type SponsorYazi } from './data/demo'
 import { yeniId } from './hesap'
 import { acikYanit, mailImza, OUTLOOK_KUTU, sponsorOnayci, sponsorYazilari, TAKIM_MAILI } from './sponsor'
+import { kalipAl, kalipDoldur } from './sponsorKalip'
 import { useS } from './store'
 import { disAc, I, Pencere, useTarih } from './ui'
 import ZetaMail from './ZetaMail'
@@ -40,7 +41,8 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
   const ben = s.ben!, onayci = sponsorOnayci(ben)
   const tr = useTarih()
   const yazilar = sponsorYazilari(s.veri, a, ben), taslak = acikYanit(yazilar), gelen = yazilar.filter((y) => y.tur === 'gelen').at(-1)
-  const [metin, setMetin] = useState(taslak?.metin ?? '')
+  const [ilk] = useState(() => taslak?.metin ?? (yazilar.at(-1)?.tur === 'gelen' ? kalipDoldur(kalipAl(s.veri, 'yanit'), a, s.veri, { istek: a.istek ?? '', kullanim: a.kullanim ?? '', neden: a.neden ?? '' }).metin : ''))
+  const [metin, setMetin] = useState(ilk)
   const [acildi, setAcildi] = useState(false)
   const [iade, setIade] = useState<string>()
   const onayda = taslak?.durum === 'onayda'
@@ -57,7 +59,7 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
     if (durum === 'onayda') s.kaydet('uye', 'Sponsor mailini onaya gönderdi', a.firma)
     s.tost(durum === 'onayda' ? 'Onaya gönderildi' : 'Taslak kaydedildi'); kapat()
   }
-  const birak = () => (!onayda && !acildi && metin.trim() && metin.trim() !== (taslak?.metin ?? '') ? sakla('taslak') : kapat())
+  const birak = () => (!onayda && !acildi && metin.trim() && metin.trim() !== ilk.trim() ? sakla('taslak') : kapat())
   const ac = () => {
     if (eksik()) return s.tost(eksik())
     setAcildi(true)

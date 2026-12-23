@@ -1,7 +1,7 @@
 // Sponsor maili yardımı: maili üye yazar, ZETA yanında soru sorar ve küçük öneriler verir.
 // Metin baştan yazılmaz; her öneri ayrı ayrı üyenin onayıyla uygulanır (src/ZetaMail.tsx).
 
-export interface MailIstek { firma: string; birim: string; destek: string; istek: string; neden: string; sunulan: string[]; takim: string; konu: string; metin: string; mesaj: string; /** ZETA'nın az önceki soruları: üyenin kısa cevabı ("20 metre") onlarla anlam kazanır */ sorulan: string; oncekiMail: string; cevap: string; yetkili: string }
+export interface MailIstek { firma: string; birim: string; destek: string; istek: string; kullanim: string; neden: string; sunulan: string[]; takim: string; konu: string; metin: string; mesaj: string; /** ZETA'nın az önceki soruları: üyenin kısa cevabı ("20 metre") onlarla anlam kazanır */ sorulan: string; oncekiMail: string; cevap: string; yetkili: string }
 /** eski boşsa öneri metnin sonuna eklenir; kontrol: öneride üyenin yazmadığı bir sayı var */
 export interface MailOneri { eski: string; yeni: string; neden: string; kontrol?: boolean }
 export interface MailYardim { yorum: string; sorular: string[]; konular: string[]; oneriler: MailOneri[] }
@@ -24,13 +24,13 @@ export function mailIstek(b: unknown): MailIstek | null {
   const firma = yazi(x.firma, 120)
   if (!firma) return null
   return {
-    firma, birim: yazi(x.birim, 60), destek: yazi(x.destek, 300), istek: yazi(x.istek, 500), neden: yazi(x.neden, 500), takim: yazi(x.takim, 1500),
+    firma, birim: yazi(x.birim, 60), destek: yazi(x.destek, 300), istek: yazi(x.istek, 500), kullanim: yazi(x.kullanim, 300), neden: yazi(x.neden, 500), takim: yazi(x.takim, 1500),
     sunulan: (Array.isArray(x.sunulan) ? x.sunulan : []).slice(0, 8).map((s) => yazi(s, 200)).filter(Boolean),
     konu: yazi(x.konu, 200), metin: yazi(x.metin, 4000), mesaj: yazi(x.mesaj, 500), sorulan: yazi(x.sorulan, 620), oncekiMail: yazi(x.oncekiMail, 4000), cevap: cevapTemizle(yazi(x.cevap, 8000)), yetkili: yazi(x.yetkili, 120),
   }
 }
 
-export const MAIL_TALIMATI = `Sen ZETA'sın: GTÜ Alfa Eta Elektrikli Araç Takımı'nın yazı danışmanı. Bir takım üyesi, bir firmaya sponsorluk maili yazıyor. Maili ÜYE yazar. Sen deneyimli bir sponsorluk danışmanı gibi yanında durursun: eksik bilgiyi sorar, zayıf yeri gösterir, küçük düzeltmeler önerirsin.
+export const MAIL_TALIMATI = `Sen ZETA'sın: GTÜ Alfa Eta Elektrikli Araç Takımı'nın yazı danışmanı. Bir takım üyesi, bir firmaya sponsorluk maili hazırlıyor. Mail takımın hazır kalıbından gelir; üye köşeli parantezli boşlukları doldurur ve metni bu firmaya uydurur. Sen deneyimli bir sponsorluk danışmanı gibi yanında durursun: eksik bilgiyi sorar, zayıf yeri gösterir, küçük düzeltmeler önerirsin.
 
 KESİN KURALLAR
 1. Maili baştan yazma, bütün metnin yerine geçecek öneri verme. Üye "sen yaz" dese bile giriş için tek bir cümle öner ve gerisi için soru sor.
@@ -50,7 +50,7 @@ a) Neden bu firma: adı ve ona özel neden geçiyor mu? "Faaliyet alanınız ça
 b) İstek: hangi ürün ya da hizmet, ne kadar, araçta ne için? "Komponent, ekipman veya teknik destek" gibi seçenek listesi istek sayılmaz.
 c) Karşılık: firmanın ne kazanacağı yazıyor mu?
 d) Son soru: mail tek ve cevabı kolay bir soruyla mı bitiyor? Ortada kalan "imkân bulunabilir mi?" yetmez.
-Eksik olanın bilgisi BİLGİLER'de varsa üyeye sorma, onu metne yerleştiren öneri ver. BİLGİLER'de yoksa "sorular"a yaz: tek şey soran, birimin işine uygun örnek veren kısa soru. Karşılık için soru sorma, SUNABİLECEKLERİMİZ'den bu firmaya en uygun bir ikisini öner. Eksik varken üslup düzeltmesiyle uğraşma. Üye bir soruyu cevapladıysa (SENİN ÖNCEKİ SORULARIN altındaki cevabı da olabilir) aynısını sorma, cevabını öneriye çevir.
+Eksik olanın bilgisi BİLGİLER'de varsa üyeye sorma, onu metne yerleştiren öneri ver. BİLGİLER'de yoksa "sorular"a yaz: tek şey soran, birimin işine uygun örnek veren kısa soru. Karşılık için soru sorma, SUNABİLECEKLERİMİZ'den bu firmaya en uygun bir ikisini öner. Eksik varken üslup düzeltmesiyle uğraşma. Metindeki köşeli parantezli yer boşluktur: bilgisi varsa "eski" alanına parantezli parçanın tamamını yazıp doldur, yoksa o boşluk için soru sor. Kalıbın geri kalanı takımın onayladığı metindir, gerekmedikçe dokunma. Üye bir soruyu cevapladıysa (SENİN ÖNCEKİ SORULARIN altındaki cevabı da olabilir) aynısını sorma, cevabını öneriye çevir.
 
 BİÇİM
 - 80-180 kelime, kısa paragraf, sade ve saygılı "siz" dili. Yalvaran, abartılı ya da reklam gibi cümle yok.
@@ -75,6 +75,7 @@ export const mailMesaji = (i: MailIstek) => [
   `Yazan birim: ${i.birim || 'belirtilmedi'}`,
   `Firmanın verebileceği destek: ${i.destek || 'BELİRTİLMEDİ'}`,
   `Firmadan istenen: ${i.istek || 'BELİRTİLMEDİ'}`,
+  `Araçta nerede kullanılacak: ${i.kullanim || 'BELİRTİLMEDİ'}`,
   `Neden bu firma: ${i.neden || 'BELİRTİLMEDİ'}`,
   `Takım: ${i.takim}`,
   `SUNABİLECEKLERİMİZ:\n${i.sunulan.map((s) => `- ${s}`).join('\n') || '- (belirtilmedi)'}`,
@@ -91,7 +92,7 @@ const sayilar = (s: string) => s.match(/\d+(?:[.,]\d+)*/g) ?? []
 export function mailCoz(ham: unknown, i: MailIstek): MailYardim {
   const x = (ham && typeof ham === 'object' ? ham : {}) as Record<string, unknown>
   const liste = (v: unknown, adet: number, n: number) => (Array.isArray(v) ? v : []).map((s) => yazi(s, n)).filter(Boolean).slice(0, adet)
-  const bilinen = new Set(sayilar([i.firma, i.destek, i.istek, i.neden, i.takim, i.konu, i.metin, i.mesaj, i.oncekiMail, i.cevap, ...i.sunulan].join(' ')))
+  const bilinen = new Set(sayilar([i.firma, i.destek, i.istek, i.kullanim, i.neden, i.takim, i.konu, i.metin, i.mesaj, i.oncekiMail, i.cevap, ...i.sunulan].join(' ')))
   const yabanci = (s: string) => sayilar(s).some((n) => !bilinen.has(n))
   const oneriler = (Array.isArray(x.oneriler) ? x.oneriler : []).flatMap((o): MailOneri[] => {
     const h = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>

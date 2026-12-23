@@ -106,10 +106,12 @@ export interface SponsorAday {
   /** Firmadaki kişi ve iş iletişimi: ZETA'ya gönderilmez */
   ilgili?: string; telefon?: string; eposta?: string
   /** Firmanın verebileceği destek; istek ise bizim talep ettiğimiz. temas: son iletişime geçme günü (mail gönderilince kendiliğinden dolar) */
-  destek?: string; temas?: string; web?: string; istek?: string; neden?: string; not?: string; ekleyen: string; zaman: string
+  destek?: string; temas?: string; web?: string; istek?: string; /** İsteneni araçta nerede kullanacağımız ve neden bu firma: mail kalıbını doldurur */ kullanim?: string; neden?: string; not?: string; ekleyen: string; zaman: string
   mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
   gonderimler?: { kisi: string; tarih: string; konu: string; metin: string }[]
 }
+/** Sponsor maili kalıbı; {firma} gibi yerler mail açılınca dolar (src/sponsorKalip.ts) */
+export interface MailKalip { konu: string; metin: string }
 /** Firmanın cevabı ve bizim yanıtımız. Ayrı tablodadır: yalnız kaptanlar ve firmayla iletişime geçen üye okur (0025) */
 export interface SponsorYazi {
   id: string; aday: string; tur: 'gelen' | 'giden'; metin: string; kisi: string; zaman: string
@@ -564,6 +566,8 @@ export interface DemoVeri {
   /** Ortak sponsor aday listesi. Tanımsızsa sunucuda tablo henüz yoktur ve sayfa gizlenir. */
   sponsorAdaylari?: SponsorAday[]
   sponsorYazilari?: SponsorYazi[]
+  /** Kaptanların değiştirdiği kalıplar; olmayanlar koddaki hâliyle kullanılır */
+  sponsorKaliplari?: Record<string, MailKalip>
 }
 
 export function demoVeri(): DemoVeri {
@@ -664,8 +668,8 @@ export function demoVeri(): DemoVeri {
 
 /** Örnek adaylar: firmalar uydurmadır */
 export const sponsorOrnek = (): SponsorAday[] => [
-  { id: 'sa1', firma: 'Örnek Kablo A.Ş.', birim: 'elektronik', sorumlu: 'enes', durum: 'yazilacak', destek: 'Silikon ve yüksek akım kablosu', eposta: 'info@ornekkablo.example', istek: '20 metre 16 mm² silikon kablo', neden: 'Yüksek akıma dayanan silikon kablo üretiyorlar', ekleyen: 'enes', zaman: zaman(-1, '17:10') },
-  { id: 'sa2', firma: 'Deneme Metal', birim: 'mekanik', sorumlu: 'ibrahim', durum: 'yazilacak', destek: 'Lazer kesim, sac büküm', eposta: 'bilgi@denememetal.example', istek: 'Şasi borularının lazer kesimi', ekleyen: 'ibrahim', zaman: zaman(-2, '15:00'), mail: { konu: 'GTÜ elektrikli araç takımı için lazer kesim desteği', metin: 'Merhaba,\n\nGebze Teknik Üniversitesi\'nin elektrikli araç takımı Alfa Eta\'da mekanik birimindeyim. Bu sezonki aracımızın şasi borularını kestirmek için Deneme Metal\'den destek istiyoruz.\n\nKarşılığında logonuza aracımızda ve web sitemizde yer verebiliriz.\n\nUygunsa çizimleri gönderebilir miyim?', durum: 'onayda', yazan: 'ibrahim' } },
+  { id: 'sa1', firma: 'Örnek Kablo A.Ş.', birim: 'elektronik', sorumlu: 'enes', durum: 'yazilacak', destek: 'Silikon ve yüksek akım kablosu', eposta: 'info@ornekkablo.example', istek: '20 metre 16 mm² silikon kablo', kullanim: 'Batarya ile motor sürücü arasındaki hat', neden: 'Yüksek akıma dayanan silikon kabloyu kendiniz üretiyorsunuz', ekleyen: 'enes', zaman: zaman(-1, '17:10') },
+  { id: 'sa2', firma: 'Deneme Metal', birim: 'mekanik', sorumlu: 'ibrahim', durum: 'yazilacak', destek: 'Lazer kesim, sac büküm', eposta: 'bilgi@denememetal.example', istek: 'Şasi borularının lazer kesimi', kullanim: 'Şasi', neden: 'Boru lazer kesimini kendi atölyenizde yapıyorsunuz', ekleyen: 'ibrahim', zaman: zaman(-2, '15:00'), mail: { konu: 'GTÜ elektrikli araç takımı için lazer kesim desteği', metin: 'Merhaba,\n\nGebze Teknik Üniversitesi\'nin elektrikli araç takımı Alfa Eta\'da mekanik birimindeyim. Bu sezonki aracımızın şasi borularını kestirmek için Deneme Metal\'den destek istiyoruz.\n\nKarşılığında logonuza aracımızda ve web sitemizde yer verebiliriz.\n\nUygunsa çizimleri gönderebilir miyim?', durum: 'onayda', yazan: 'ibrahim' } },
   { id: 'sa3', firma: 'Numune Reçine', birim: 'kompozit', sorumlu: 'elif', durum: 'yazildi', temas: gun(-9), destek: 'Kompozit malzeme', eposta: 'info@numunerecine.example', istek: 'Epoksi reçine ve sertleştirici', ekleyen: 'elif', zaman: zaman(-12, '12:00'), gonderimler: [{ kisi: 'yusuf', tarih: gun(-9), konu: 'Elektrikli araç kabuğumuz için epoksi reçine desteği', metin: 'Merhaba,\n\nGTÜ Alfa Eta takımının kompozit birimindeyim. Numune Reçine\'nin epoksi sistemini araç kabuğumuzda kullanmak istiyoruz.\n\nKısa bir görüşme yapabilir miyiz?' }] },
   { id: 'sa4', firma: 'Misal Yazılım', birim: 'elektronik', sorumlu: 'hatice', durum: 'gorusuluyor', temas: gun(-5), destek: 'Yazılım lisansı', ilgili: 'Örnek Kişi, satış', telefon: '0212 000 00 00', eposta: 'iletisim@misalyazilim.example', istek: 'PCB tasarım programı lisansı', ekleyen: 'hatice', zaman: zaman(-20, '12:00'), not: 'Lisans sayısını sordular', gonderimler: [{ kisi: 'yusuf', tarih: gun(-15), konu: 'Öğrenci takımı için PCB tasarım lisansı', metin: 'Merhaba, …' }] },
 ]

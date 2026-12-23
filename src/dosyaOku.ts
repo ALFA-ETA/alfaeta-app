@@ -78,3 +78,28 @@ export async function dosyaBilgi(f: File): Promise<DosyaBilgi> {
   } catch { /* okunamazsa tahmin */ }
   return { sayfa: 1, kelime: 0, sekil: 0, boyut }
 }
+
+/** .xlsx dosyasının ilk sayfasını satır satır metin olarak okur; boş satırlar atlanır. Okunamazsa null */
+export async function xlsxOku(buf: ArrayBuffer): Promise<string[][] | null> {
+  const xml = async (ad: string) => { const t = await zipOku(buf, ad); return t ? new DOMParser().parseFromString(t, 'application/xml') : null }
+  const el = (d: Document | Element, ad: string) => [...d.getElementsByTagNameNS('*', ad)]
+  // Okunuş notları (rPh) hücrenin metni değildir
+  const metin = (e: Element) => el(e, 't').filter((t) => t.parentElement?.localName !== 'rPh').map((t) => t.textContent ?? '').join('')
+  const kitap = await xml('xl/workbook.xml'), bag = await xml('xl/_rels/workbook.xml.rels')
+  if (!kitap || !bag) return null
+  const kimlik = [...(el(kitap, 'sheet')[0]?.attributes ?? [])].find((x) => x.localName === 'id' && x.prefix)?.value
+  const hedef = el(bag, 'Relationship').find((x) => x.getAttribute('Id') === kimlik)?.getAttribute('Target')
+  const sayfa = hedef && await xml(hedef.startsWith('/') ? hedef.slice(1) : `xl/${hedef}`)
+  if (!sayfa) return null
+  const ortakXml = await xml('xl/sharedStrings.xml'), ortak = ortakXml ? el(ortakXml, 'si').map(metin) : []
+  return el(sayfa, 'row').map((r) => {
+    const satir: string[] = []
+    el(r, 'c').forEach((c, i) => {
+      const harf = /^[A-Z]+/.exec(c.getAttribute('r') ?? '')?.[0]
+      const s = harf ? [...harf].reduce((n, h) => n * 26 + h.charCodeAt(0) - 64, 0) - 1 : i
+      const tur = c.getAttribute('t'), v = el(c, 'v')[0]?.textContent ?? ''
+      satir[s] = (tur === 's' ? ortak[Number(v)] ?? '' : tur === 'inlineStr' ? metin(c) : tur === 'e' ? '' : v).trim()
+    })
+    return Array.from(satir, (x) => x ?? '')
+  }).filter((r) => r.some(Boolean))
+}
