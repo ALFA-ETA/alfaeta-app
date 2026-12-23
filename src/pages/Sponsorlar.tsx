@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { birim, bugunStr, mezunMu, type BirimId, type SponsorAday } from '../data/demo'
 import { yeniId } from '../hesap'
-import { firmaAnahtari, mailDenetle, mailGecerli, mailImza, mailYazilir, outlookAdresi, sonGonderim, SPONSOR_DURUM, sponsorAsama, sponsorDuzenler, sponsorOnayci, TAKIM_MAILI } from '../sponsor'
+import { acikYanit, firmaAnahtari, mailDenetle, mailGecerli, mailImza, mailYazilir, outlookAdresi, sonGonderim, SPONSOR_DURUM, sponsorAsama, sponsorDuzenler, sponsorOnayci, sponsorYazilari, TAKIM_MAILI } from '../sponsor'
+import { CevapPencere, YanitPencere } from '../SponsorYanit'
 import { useS } from '../store'
 import { birimSecenek, disAc, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust } from '../ui'
 import ZetaMail from '../ZetaMail'
@@ -19,7 +20,9 @@ function useDegistir() {
   return (id: string, f: (a: SponsorAday) => Partial<SponsorAday>) => s.guncelle((v) => ({ ...v, sponsorAdaylari: (v.sponsorAdaylari ?? []).map((a) => (a.id === id ? { ...a, ...f(a) } : a)) }))
 }
 
-function FirmaPencere({ a, birimi, kapat }: { a?: SponsorAday; birimi: BirimId; kapat: () => void }) {
+type Acik = { tur: 'firma' | 'mail' | 'cevap' | 'yanit'; id?: string }
+
+function FirmaPencere({ a, birimi, ac, kapat }: { a?: SponsorAday; birimi: BirimId; ac: (tur: Acik['tur']) => void; kapat: () => void }) {
   const s = useS()
   const ben = s.ben!, onayci = sponsorOnayci(ben)
   const degistir = useDegistir()
@@ -52,7 +55,7 @@ function FirmaPencere({ a, birimi, kapat }: { a?: SponsorAday; birimi: BirimId; 
             {ayni && <span className="sm-kontrol">Bu firma listede var: {birim(ayni.birim).kisa}, {s.uye(ayni.sorumlu)?.ad ?? 'eski üye'} ilgileniyor.</span>}</div>
           <div className="yan-yana">
             <div className="form-satir"><label>Birim</label><Secici<BirimId> genislik="100%" disabled={!duzenler || !onayci} deger={f.birim} degis={(b) => set({ birim: b })} secenekler={birimSecenek(BIRIMLER)} /></div>
-            <div className="form-satir"><label>İletişime geçen</label><Secici<string> ara genislik="100%" disabled={!duzenler} deger={f.sorumlu} degis={(sorumlu) => set({ sorumlu })} secenekler={kisiSecenek(kisiler)} /></div>
+            <div className="form-satir"><label>İletişime geçen</label><Secici<string> ara genislik="100%" disabled={!duzenler || (a?.durum === 'gorusuluyor' && !onayci && a.sorumlu !== ben.id)} deger={f.sorumlu} degis={(sorumlu) => set({ sorumlu })} secenekler={kisiSecenek(kisiler)} /></div>
           </div>
           {a && <div className="yan-yana">
             <div className="form-satir"><label>Durum</label><Secici<SponsorAday['durum']> genislik="100%" disabled={!duzenler} deger={f.durum} degis={(durum) => set({ durum })} secenekler={DURUMLAR} /></div>
@@ -81,6 +84,8 @@ function FirmaPencere({ a, birimi, kapat }: { a?: SponsorAday; birimi: BirimId; 
             if (!cikar) return setCikar(true)
             s.guncelle((v) => ({ ...v, sponsorAdaylari: v.sponsorAdaylari!.filter((x) => x.id !== a.id) })); s.kaydet('uye', 'Sponsor adayını listeden çıkardı', a.firma); s.tost('Listeden çıkarıldı'); kapat()
           }}>{cikar ? 'Emin misin? Çıkar' : 'Listeden çıkar'}</button>}
+          {a && onayci && !!a.gonderimler?.length && <button type="button" className="btn ince" onClick={() => ac('cevap')}>Cevap geldi</button>}
+          {a && sponsorYazilari(s.veri, a, ben).length > 0 && <button type="button" className="btn ince" onClick={() => ac('yanit')}>Yazışma</button>}
           {a?.durum === 'oldu' && s.kaptan && <button type="button" className="btn ince" onClick={() => { kapat(); s.git({ sayfa: 'kaptan', sekme: 'sponsor' }) }}>Siteye ekle</button>}
           <span style={{ marginLeft: 'auto' }} />
           <button type="button" className="btn ince" onClick={kapat}>{duzenler ? 'Vazgeç' : 'Kapat'}</button>
@@ -158,9 +163,14 @@ export default function Sponsorlar() {
   const tr = useTarih()
   const benimki = BIRIMLER.includes(ben.birim)
   const liste = s.veri.sponsorAdaylari!
+  /** Sıradaki adım hangi pencerede: ilk mail ya da hatırlatma mi, firmaya yanıt mı */
+  const yaziTuru = (a: SponsorAday) => {
+    const y = sponsorYazilari(s.veri, a, ben)
+    return sponsorDuzenler(a, ben) && mailYazilir(a, y) ? (y.length ? 'yanit' as const : 'mail' as const) : null
+  }
   // Bildirimden gelince o firmanın sıradaki adımı açılır
   const gelen = liste.find((a) => a.id === s.konum.sekme)
-  const [pencere, setPencere] = useState<{ tur: 'firma' | 'mail'; id?: string } | null>(gelen ? { tur: mailYazilir(gelen) && sponsorDuzenler(gelen, ben) ? 'mail' : 'firma', id: gelen.id } : null)
+  const [pencere, setPencere] = useState<Acik | null>(gelen ? { tur: yaziTuru(gelen) ?? 'firma', id: gelen.id } : null)
   const [suz, setSuz] = useState<'acik' | 'oldu' | 'olmadi'>('acik')
   // Üye kendi biriminin listesiyle başlar; onaylayan kişi bütün birimleri birlikte görür
   const [b, setB] = useState<BirimId | 'hepsi'>(onayci || !benimki ? 'hepsi' : ben.birim)
@@ -172,10 +182,10 @@ export default function Sponsorlar() {
   const say = (g: typeof suz) => birimde.filter((a) => grup(a) === g).length
   const secili = pencere?.id ? liste.find((a) => a.id === pencere.id) : undefined
   const eylem = (a: SponsorAday) => {
-    const x = sponsorAsama(a)
-    if (!sponsorDuzenler(a, ben) || !mailYazilir(a)) return null
-    const ad = x === 'onay' ? (onayci ? 'İncele' : 'Maili gör') : x === 'duzelt' ? 'Maili düzelt' : x === 'hatirlat' ? 'Hatırlatma yaz' : a.mail ? 'Taslağa devam et' : 'Mail yaz'
-    return <button type="button" className={`btn ${x === 'onay' && onayci ? '' : 'ince'}`} onClick={() => setPencere({ tur: 'mail', id: a.id })}>{ad}</button>
+    const y = sponsorYazilari(s.veri, a, ben), x = sponsorAsama(a, y), tur = yaziTuru(a)
+    if (!tur) return onayci && a.gonderimler?.length && (x === 'yazildi' || x === 'gorusuluyor') ? <button type="button" className="btn ince" onClick={() => setPencere({ tur: 'cevap', id: a.id })}>Cevap geldi</button> : null
+    const ad = x === 'onay' ? (onayci ? 'İncele' : 'Maili gör') : x === 'duzelt' ? 'Maili düzelt' : x === 'cevapla' ? (acikYanit(y) ? 'Yanıta devam et' : 'Yanıt yaz') : x === 'hatirlat' ? 'Hatırlatma yaz' : a.mail ? 'Taslağa devam et' : 'Mail yaz'
+    return <button type="button" className={`btn ${x === 'onay' && onayci ? '' : 'ince'}`} onClick={() => setPencere({ tur, id: a.id })}>{ad}</button>
   }
   return (
     <>
@@ -195,7 +205,7 @@ export default function Sponsorlar() {
             <table className="tablo sp-tablo">
               <thead><tr><th>Firma</th>{b === 'hepsi' && <th>Birim</th>}<th>İletişim</th><th>İletişime geçen</th><th>Tarih</th><th>Durum</th><th>Sıradaki adım</th></tr></thead>
               <tbody>{gorunen.map((a) => {
-                const x = sponsorAsama(a), g = a.temas ?? sonGonderim(a)?.tarih
+                const x = sponsorAsama(a, sponsorYazilari(s.veri, a, ben)), g = a.temas ?? sonGonderim(a)?.tarih
                 return (
                   <tr key={a.id}>
                     <td className="sp-ad"><button type="button" onClick={() => setPencere({ tur: 'firma', id: a.id })}><b translate="no">{a.firma}</b><span className="etk">{a.destek ?? a.istek ?? 'Destek türü yazılmadı'}</span></button></td>
@@ -212,7 +222,9 @@ export default function Sponsorlar() {
           )}
         </div>
       </div>
-      {pencere?.tur === 'firma' && (!pencere.id || secili) && <FirmaPencere key={pencere.id ?? 'yeni'} a={secili} birimi={onayci && b !== 'hepsi' ? b : benimki ? ben.birim : 'genel'} kapat={() => setPencere(null)} />}
+      {pencere?.tur === 'firma' && (!pencere.id || secili) && <FirmaPencere key={pencere.id ?? 'yeni'} a={secili} ac={(tur) => setPencere({ tur, id: secili?.id })} birimi={onayci && b !== 'hepsi' ? b : benimki ? ben.birim : 'genel'} kapat={() => setPencere(null)} />}
+      {pencere?.tur === 'cevap' && secili && <CevapPencere key={secili.id} a={secili} kapat={() => setPencere(null)} />}
+      {pencere?.tur === 'yanit' && secili && <YanitPencere key={secili.id} a={secili} kapat={() => setPencere(null)} />}
       {pencere?.tur === 'mail' && secili && <MailPencere key={secili.id} a={secili} kapat={() => setPencere(null)} />}
     </>
   )

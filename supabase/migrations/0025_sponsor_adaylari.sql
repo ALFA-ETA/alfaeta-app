@@ -56,6 +56,11 @@ begin
     raise exception 'Firmayı ekleyen kişi değiştirilemez';
   end if;
   if ben_kaptan() then return new; end if;
+  -- Yazışmayı okumak için kimse kendini "iletişime geçen" yapamaz; devri o üye ya da kaptan yapar
+  if tg_op = 'UPDATE' and new.veri->>'sorumlu' is distinct from old.veri->>'sorumlu' and old.veri->>'sorumlu' is distinct from auth.uid()::text
+    and exists (select 1 from sponsor_yazilari y where y.aday = old.id) then
+    raise exception 'Bu firmayı sadece iletişime geçen üye ya da kaptan devredebilir';
+  end if;
   if coalesce(new.veri->'gonderimler', '[]'::jsonb) <> eski_g then
     raise exception 'Maili sadece kaptan gönderebilir';
   end if;
@@ -64,6 +69,57 @@ begin
   end if;
   return new;
 end $$;
+-- Yazışma: firmanın cevabında kişisel bilgi olabilir; yalnız kaptanlar ve firmayla iletişime geçen üye okur.
+-- Firma listeden çıkarılınca o üyeye de kapanır.
+create table if not exists sponsor_yazilari (id text primary key, veri jsonb not null, arsiv boolean not null default false,
+  aday text generated always as (veri->>'aday') stored,
+  olusturma timestamptz not null default clock_timestamp(), guncelleme timestamptz not null default now(), guncelleyen uuid default auth.uid(),
+  constraint sponsor_yazi_tur check (coalesce(veri->>'tur', '') in ('gelen', 'giden')),
+  constraint sponsor_yazi_durum check (veri->>'tur' = 'gelen' or coalesce(veri->>'durum', '') in ('taslak', 'onayda', 'gonderildi')),
+  constraint sponsor_yazi_metin check (length(coalesce(veri->>'metin', '')) between 1 and 8000));
+create index if not exists sponsor_yazilari_aday on sponsor_yazilari (aday);
+alter table sponsor_yazilari enable row level security;
+drop trigger if exists sponsor_yazilari_damga on sponsor_yazilari;
+create trigger sponsor_yazilari_damga before insert or update on sponsor_yazilari for each row execute function damga();
+
+create or replace function sponsor_ilgili(p_aday text) returns boolean language sql stable security definer set search_path = public as $$
+  select ben_uye() and (ben_kaptan() or exists (select 1 from sponsor_adaylari a where a.id = p_aday and not a.arsiv and a.veri->>'sorumlu' = auth.uid()::text))
+$$;
+drop policy if exists oku on sponsor_yazilari;
+create policy oku on sponsor_yazilari for select using (sponsor_ilgili(aday));
+-- Üye yalnız kendi yanıtının taslağını yazar ve onaya gönderir; gelen cevabı ekleyen ve yanıtı gönderen kaptandır
+drop policy if exists ekle on sponsor_yazilari;
+create policy ekle on sponsor_yazilari for insert with check (sponsor_ilgili(aday) and benim(veri->>'kisi') and (ben_kaptan() or (veri->>'tur' = 'giden' and veri->>'durum' <> 'gonderildi')));
+drop policy if exists duzenle on sponsor_yazilari;
+create policy duzenle on sponsor_yazilari for update
+  using (sponsor_ilgili(aday) and (ben_kaptan() or (veri->>'tur' = 'giden' and veri->>'durum' <> 'gonderildi')))
+  with check (sponsor_ilgili(aday) and (ben_kaptan() or (veri->>'tur' = 'giden' and veri->>'durum' <> 'gonderildi')));
+drop policy if exists surum_kontrol on sponsor_yazilari;
+create policy surum_kontrol on sponsor_yazilari as restrictive for all to anon, authenticated using (surum_uygun()) with check (surum_uygun());
+drop policy if exists mezun_siniri on sponsor_yazilari;
+create policy mezun_siniri on sponsor_yazilari as restrictive for all to authenticated using ((select ben_mezun()) is not true) with check ((select ben_mezun()) is not true);
+do $$ begin
+  if to_regprocedure('public.iki_adim_tamam()') is not null then
+    drop policy if exists iki_adim_siniri on sponsor_yazilari;
+    create policy iki_adim_siniri on sponsor_yazilari as restrictive for all to authenticated using ((select iki_adim_tamam())) with check ((select iki_adim_tamam()));
+  end if;
+end $$;
+
+-- Cevap gelince firmayla iletişime geçen üyeye bildirim (0015). Firmanın yazdığı metin bildirime konmaz.
+create or replace function sponsor_yazi_bildirim() returns trigger language plpgsql security definer set search_path = public as $$
+declare a sponsor_adaylari; kime text[];
+begin
+  if auth.uid() is null or new.arsiv or new.veri->>'tur' <> 'gelen' then return null; end if;
+  select * into a from sponsor_adaylari where id = new.aday and not arsiv;
+  select array_agg(u.id) into kime from uyeler u where u.id = a.veri->>'sorumlu' and u.id <> auth.uid()::text and bildirim_alir(u);
+  perform bildirim_ekle(kime, 'sponsor', 'sp-' || a.id || '-cevapla-' || new.id, 'Sponsordan cevap geldi: ' || (a.veri->>'firma'), 'Cevabı oku ve yanıtını yaz', jsonb_build_object('sayfa', 'sponsor', 'sekme', a.id));
+  return null;
+exception when others then raise warning 'sponsor_yazi_bildirim: %', sqlerrm; return null;
+end $$;
+revoke all on function sponsor_yazi_bildirim() from public, anon, authenticated;
+drop trigger if exists sponsor_yazilari_bildirim on sponsor_yazilari;
+create trigger sponsor_yazilari_bildirim after insert on sponsor_yazilari for each row execute function sponsor_yazi_bildirim();
+
 revoke all on function sponsor_koru() from public, anon, authenticated;
 drop trigger if exists sponsor_adaylari_koru on sponsor_adaylari;
 create trigger sponsor_adaylari_koru before insert or update on sponsor_adaylari for each row execute function sponsor_koru();
@@ -71,5 +127,8 @@ create trigger sponsor_adaylari_koru before insert or update on sponsor_adaylari
 do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sponsor_adaylari') then
     alter publication supabase_realtime add table sponsor_adaylari;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sponsor_yazilari') then
+    alter publication supabase_realtime add table sponsor_yazilari;
   end if;
 end $$;

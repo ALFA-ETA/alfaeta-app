@@ -16,7 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AdKodlayici } from './gizlilik.ts'
 import { satirSec } from './kurallar.ts'
-import { MAIL_TALIMATI, mailCoz, mailIstek, mailMesaji } from './mail.ts'
+import { MAIL_TALIMATI, mailCoz, mailIstek, mailKisileri, mailMesaji } from './mail.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -604,7 +604,7 @@ Deno.serve(async (req) => {
   if (mail) {
     try {
       const { data: kisiler } = await sb.from('uyeler').select('veri->>ad').limit(600)
-      const k = new AdKodlayici((kisiler ?? []).map((x) => String((x as { ad?: string }).ad ?? '')).filter((x) => /^[\p{L}.\s'-]{3,60}$/u.test(x)))
+      const k = new AdKodlayici((kisiler ?? []).map((x) => String((x as { ad?: string }).ad ?? '')).concat(mailKisileri(mail)).filter((x) => /^[\p{L}.\s'-]{3,60}$/u.test(x)))
       const icerik = k.gizle(mailMesaji(mail))
       const { sonuc, model } = await modelleriDene('dengeli', () => [{ role: 'system', content: MAIL_TALIMATI }, { role: 'user', content: icerik }],
         { dusunme: 'medium', maxTokens: 8000 }, () => Math.min(55_000, 140_000 - (Date.now() - basla)))

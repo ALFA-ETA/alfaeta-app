@@ -144,6 +144,7 @@ function eksikTamamla(v: DemoVeri): DemoVeri {
   // 22.12.2026: çalışma yanıtları. Online'da tanımsız bırakılır: tablo yoksa düğmeler görünmez
   if (!ONLINE && t.yanitlar === undefined) t.yanitlar = []
   if (!ONLINE && t.sponsorAdaylari === undefined) t.sponsorAdaylari = v.uyeler.some((u) => u.id === 'yusuf') ? sponsorOrnek() : []
+  if (!ONLINE && t.sponsorYazilari === undefined) t.sponsorYazilari = []
   return t as unknown as DemoVeri
 }
 

@@ -110,6 +110,12 @@ export interface SponsorAday {
   mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
   gonderimler?: { kisi: string; tarih: string; konu: string; metin: string }[]
 }
+/** Firmanın cevabı ve bizim yanıtımız. Ayrı tablodadır: yalnız kaptanlar ve firmayla iletişime geçen üye okur (0025) */
+export interface SponsorYazi {
+  id: string; aday: string; tur: 'gelen' | 'giden'; metin: string; kisi: string; zaman: string
+  /** Yalnız giden yanıtta */
+  durum?: 'taslak' | 'onayda' | 'gonderildi'; iade?: { kisi: string; metin: string; zaman: string }
+}
 export interface CalismaYaniti { id: string; etkinlik: string; uye: string; yanit: 'gelir' | 'gelmez'; neden?: string; zaman: string }
 export const gorevTesti = (v: { testler: Test[] }, g: Gorev): Test | undefined =>
   v.testler.find((t) => t.gorevGrup && t.gorevGrup === (g.grup ?? g.id))
@@ -557,6 +563,7 @@ export interface DemoVeri {
   yanitlar?: CalismaYaniti[]
   /** Ortak sponsor aday listesi. Tanımsızsa sunucuda tablo henüz yoktur ve sayfa gizlenir. */
   sponsorAdaylari?: SponsorAday[]
+  sponsorYazilari?: SponsorYazi[]
 }
 
 export function demoVeri(): DemoVeri {
@@ -649,7 +656,7 @@ export function demoVeri(): DemoVeri {
     { id: 'f19', ad: 'YANKI yarış haftası.jpg', klasor: 'genel', tur: 'gorsel', boyut: '2,4 MB', yukleyen: 'yusuf', tarih: '2026-08-25', sezon: '2025-26' },
   ]
   return {
-    uyeler: UYELER.map((u) => ({ ...u, mail: okulMaili(u.ad) })), gorevler, raporlar, etkinlikler, ...(() => { const y = yoklamaUret(etkinlikler); return { yoklama: y, yoklamaDetay: detayUret(y, etkinlikler) } })(), duyurular, mesajlar, testler, dosyalar, malzemeler: malzemeOrnek(), sponsorAdaylari: sponsorOrnek(),
+    uyeler: UYELER.map((u) => ({ ...u, mail: okulMaili(u.ad) })), gorevler, raporlar, etkinlikler, ...(() => { const y = yoklamaUret(etkinlikler); return { yoklama: y, yoklamaDetay: detayUret(y, etkinlikler) } })(), duyurular, mesajlar, testler, dosyalar, malzemeler: malzemeOrnek(), sponsorAdaylari: sponsorOrnek(), sponsorYazilari: [],
     sezonlar: SEZONLAR.map((s) => ({ ...s })), galeri: GALERI, kurallarOkuyan: ['cengiz', 'hatice', 'mustafa', 'gulsum', 'muhammed', 'omer', 'ibrahim'], davetler: [],
     kayitlar: KAYITLAR(), emojiler: EMOJILER.map((e) => ({ ...e })),
   }

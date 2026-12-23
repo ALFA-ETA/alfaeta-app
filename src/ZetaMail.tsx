@@ -6,7 +6,7 @@ import { useS } from './store'
 import { I } from './ui'
 import { zetaMailYardim, type ZetaMailOneri, type ZetaMailYardim } from './zeta'
 
-export default function ZetaMail({ a, konu, metin, setKonu, setMetin }: { a: SponsorAday; konu: string; metin: string; setKonu: (k: string) => void; setMetin: (m: string) => void }) {
+export default function ZetaMail({ a, cevap, konu, metin, setKonu, setMetin }: { a: SponsorAday; /** Firmanın cevabı: verilirse yazılan metin ona yanıttır */ cevap?: string; konu: string; metin: string; setKonu: (k: string) => void; setMetin: (m: string) => void }) {
   const s = useS()
   const [mesaj, setMesaj] = useState('')
   const [bakiyor, setBakiyor] = useState(false)
@@ -15,7 +15,7 @@ export default function ZetaMail({ a, konu, metin, setKonu, setMetin }: { a: Spo
   const sor = async () => {
     if (bakiyor) return
     setBakiyor(true); setHata('')
-    const r = await zetaMailYardim({ ...zetaMailBilgi(a, s.veri), konu, metin, mesaj }, s.ben!)
+    const r = await zetaMailYardim({ ...zetaMailBilgi(a, s.veri, cevap), konu, metin, mesaj }, s.ben!)
     setBakiyor(false)
     if ('hata' in r) return setHata(r.hata)
     setY(r.yardim); setMesaj('')
@@ -35,7 +35,7 @@ export default function ZetaMail({ a, konu, metin, setKonu, setMetin }: { a: Spo
         {hata && <p>{hata}</p>}
         {y?.yorum && <p>{y.yorum}</p>}
         {!!y?.sorular.length && <><b>Eksik bilgi</b><ul>{y.sorular.map((x) => <li key={x}>{x}</li>)}</ul></>}
-        {!!y?.konular.length && <><b>Konu önerisi</b>{y.konular.map((k) => <button key={k} type="button" className="sm-konu" onClick={() => { setKonu(k); setY({ ...y, konular: [] }) }}>{k}</button>)}</>}
+        {!cevap && !!y?.konular.length && <><b>Konu önerisi</b>{y.konular.map((k) => <button key={k} type="button" className="sm-konu" onClick={() => { setKonu(k); setY({ ...y, konular: [] }) }}>{k}</button>)}</>}
         {y?.oneriler.map((o, i) => (
           <div key={i} className="sm-oneri">
             {o.eski && <del>{o.eski}</del>}
