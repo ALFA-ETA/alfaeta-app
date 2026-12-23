@@ -1,6 +1,7 @@
 // Demo verisi: gerçek isimler temsilidir, sayılar örnektir.
 // Tarihler bugüne göre üretilir, böylece demo her gün açıldığında güncel görünür.
 
+import type { SiteSponsor } from './sponsorlar'
 import { ttrBos, type Bolum as TTRBolum } from './ttr'
 
 export type BirimId = 'genel' | 'elektronik' | 'mekanik' | 'kompozit' | 'sosyal'
@@ -522,7 +523,7 @@ export function malzemeOrnek(): Malzeme[] {
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
-  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; site_sponsorlar?: SiteSponsor[]; site_basvuru_ayar?: { acik: boolean; donemNot?: string }; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
   /** Birimlerin çalışma alanları (kaptan düzenler) */
