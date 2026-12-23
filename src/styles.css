@@ -2508,6 +2508,11 @@ button.pit-satir, button.pit-ad { text-align: left; }
 /* Sponsor maili (23.12.2026): solda üyenin yazdığı mail, sağda ZETA'nın önerileri */
 .sm-govde { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
 textarea.alan.sm-metin { min-height: 260px; }
+.bosluklu { position: relative; } .bosluklu > .alan { line-height: 1.5; overflow-wrap: break-word; scrollbar-gutter: stable; }
+.bosluklu > div { position: absolute; inset: 0; min-height: 0 !important; overflow: hidden; white-space: pre-wrap; color: transparent; }
+.bosluklu > textarea.alan { position: relative; display: block; background: transparent; }
+.bosluklu mark { color: transparent; background: color-mix(in srgb, #F2A20C 48%, transparent); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+input.alan.eksik { border-color: #E5A11B; background: color-mix(in srgb, #F2A20C 14%, var(--panel2)); } input.alan.eksik::placeholder { color: var(--yazi); opacity: .7; }
 .sm-imza { white-space: pre-line; color: var(--soluk); font-size: 13px; line-height: 1.5; }
 .sm-yazisma { display: grid; gap: 10px; max-height: 260px; overflow-y: auto; margin-bottom: 14px; }
 .sm-yazisma > div { background: var(--panel2); border-radius: 10px; padding: 9px 12px; margin-right: 8%; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; } .sm-yazisma > .biz { margin: 0 0 0 8%; }

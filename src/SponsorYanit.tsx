@@ -1,5 +1,6 @@
 // Firmadan gelen cevap: kaptan okul kutusundaki cevabı ekler, iletişime geçen üye yanıtını yazar, kaptan aynı yazışmada gönderir.
 import { useState } from 'react'
+import { BoslukluMetin } from './BoslukluMetin'
 import { bugunStr, type SponsorAday, type SponsorYazi } from './data/demo'
 import { yeniId } from './hesap'
 import { acikGonderim, acikYanit, mailImza, OUTLOOK_KUTU, sponsorOnayci, sponsorYazilari, TAKIM_MAILI, yanitUygulamadan } from './sponsor'
@@ -98,7 +99,7 @@ export function YanitPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }
       {sirada && <div className="not-kutu uyari" style={{ marginBottom: 12 }}><I n="mail" s={15} /><span>{sirada.durum === 'hata' ? `Yanıt gönderilemedi: ${sirada.hata}` : 'Yanıt gönderiliyor.'}</span></div>}
       <div className="sm-govde">
         <div>
-          <div className="form-satir"><label htmlFor="sy-metin">Yanıtın</label><textarea id="sy-metin" className="alan sm-metin" maxLength={4000} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Teşekkür et, sorularını tek tek cevapla, sıradaki adımı yaz." /></div>
+          <div className="form-satir"><label htmlFor="sy-metin">Yanıtın</label><BoslukluMetin id="sy-metin" deger={metin} degis={setMetin} placeholder="Teşekkür et, sorularını tek tek cevapla, sıradaki adımı yaz." /></div>
           <div className="sm-imza" translate="no">{imza}</div>
         </div>
         <ZetaMail a={a} cevap={gelen?.metin} konu="" metin={metin} setKonu={() => {}} setMetin={setMetin} />

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { birim, bugunStr, mezunMu, type BirimId, type SponsorAday } from '../data/demo'
 import { yeniId } from '../hesap'
 import { acikGonderim, acikYanit, firmaAnahtari, mailDenetle, mailGecerli, mailImza, mailYazilir, outlookAdresi, sonGonderim, SPONSOR_DURUM, sponsorAsama, sponsorDuzenler, sponsorOnayci, sponsorYazilari, TAKIM_MAILI, uygulamadanGider } from '../sponsor'
+import { BOSLUK, BoslukluMetin } from '../BoslukluMetin'
 import { alanParcasi, ilkKalip, kalipAl, kalipAlanlari, kalipDoldur, nedenSorunu, type KalipAlan } from '../sponsorKalip'
 import { KalipPencere } from '../SponsorKalipPencere'
 import { AktarPencere } from '../SponsorAktarPencere'
@@ -179,10 +180,10 @@ function MailPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }) {
         <div>
           {kalipAlanlari(kalip).map((k) => (
             <div key={k} className="form-satir"><label htmlFor={`sm-${k}`}>{k === 'istek' ? 'Ne istiyoruz, ne kadar' : k === 'kullanim' ? 'Araçta nerede kullanılacak' : 'Neden bu firma, "çünkü" diye tamamla'}</label>
-              <input id={`sm-${k}`} className="alan" maxLength={300} value={alan[k]} placeholder={k === 'istek' && a.destek ? `Listede yazan destek: ${a.destek}` : ORNEK[k]} onFocus={() => alanGir(k)} onChange={(e) => alanYaz(k, e.target.value)} /></div>
+              <input id={`sm-${k}`} className={`alan${alan[k].trim() ? '' : ' eksik'}`} maxLength={300} value={alan[k]} placeholder={k === 'istek' && a.destek ? `Listede yazan destek: ${a.destek}` : ORNEK[k]} onFocus={() => alanGir(k)} onChange={(e) => alanYaz(k, e.target.value)} /></div>
           ))}
-          <div className="form-satir"><label htmlFor="sm-konu">Konu</label><input id="sm-konu" className="alan" maxLength={200} value={konu} onChange={(e) => setKonu(e.target.value)} /></div>
-          <div className="form-satir"><label htmlFor="sm-metin">Mail</label><textarea id="sm-metin" className="alan sm-metin" maxLength={4000} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder={hatirlatma ? 'Önceki maili hatırlat, isteği tek cümleyle yinele.' : 'Kim olduğun, neden bu firma, ne istediğin, karşılığında ne sunduğumuz, sonda tek bir soru.'} /></div>
+          <div className="form-satir"><label htmlFor="sm-konu">Konu</label><input id="sm-konu" className={`alan${BOSLUK.test(konu) ? ' eksik' : ''}`} maxLength={200} value={konu} onChange={(e) => setKonu(e.target.value)} /></div>
+          <div className="form-satir"><label htmlFor="sm-metin">Mail</label><BoslukluMetin id="sm-metin" deger={metin} degis={setMetin} placeholder={hatirlatma ? 'Önceki maili hatırlat, isteği tek cümleyle yinele.' : 'Kim olduğun, neden bu firma, ne istediğin, karşılığında ne sunduğumuz, sonda tek bir soru.'} /></div>
           <div className="sm-imza" translate="no">{imza}</div>
           {(metin !== dolu.metin || konu !== dolu.konu) && <button type="button" className="btn ince kucuk" style={{ marginTop: 10 }} onClick={() => { setKonu(dolu.konu); setMetin(dolu.metin) }}><I n="rotate" s={13} /> Kalıba dön</button>}
           {uyarilar.length > 0 && <ul className="sm-uyari">{uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
