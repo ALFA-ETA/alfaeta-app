@@ -14,9 +14,9 @@ import { SezonFormu } from './Sezonlar'
 import { aktifSezonRozetleri } from '../rozet'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
-import { Basvurular, Sponsorlar, useBasvurular } from './SitePaneli'
+import { Basvurular, Haberler, Sponsorlar, useBasvurular } from './SitePaneli'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'basvuru' | 'sponsor'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'basvuru' | 'sponsor' | 'haber'
 
 export default function Kaptan() {
   const s = useS()
@@ -26,7 +26,7 @@ export default function Kaptan() {
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
   const basvurular = useBasvurular()
   const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['basvuru', t('Başvurular') + (yeni ? ` (${yeni})` : '')], ['sponsor', t('Sponsorlar')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['basvuru', t('Başvurular') + (yeni ? ` (${yeni})` : '')], ['sponsor', t('Sponsorlar')], ['haber', t('Site haberleri')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // takım kaptanında yönetim Sezon ayarları'nda
   const birimde = (u: Uye) => kap === 'hepsi' || u.birim === kap || (kap === 'genel')
   return (
@@ -44,6 +44,7 @@ export default function Kaptan() {
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
         {sekme === 'basvuru' && <Basvurular b={basvurular} />}
         {sekme === 'sponsor' && <Sponsorlar />}
+        {sekme === 'haber' && <Haberler />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
