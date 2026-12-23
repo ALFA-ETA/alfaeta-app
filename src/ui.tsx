@@ -11,7 +11,7 @@ const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package
   x: L.X, plus: L.Plus, check: L.Check, bell: L.Bell, paperclip: L.Paperclip, send: L.Send, video: L.Video, 'video-off': L.VideoOff,
   mic: L.Mic, 'mic-off': L.MicOff, 'monitor-up': L.MonitorUp, 'phone-off': L.PhoneOff, hand: L.Hand, sliders: L.SlidersHorizontal,
   award: L.Award, star: L.Star, trophy: L.Trophy, medal: L.Medal, lock: L.Lock, eye: L.Eye, info: L.Info, copy: L.Copy, upload: L.Upload, tag: L.Tag, wifi: L.Wifi, 'wifi-off': L.WifiOff,
-  mail: L.Mail, 'map-pin': L.MapPin, 'arrow-right': L.ArrowRight, 'chevron-left': L.ChevronLeft, 'chevron-right': L.ChevronRight,
+  mail: L.Mail, handshake: L.Handshake, 'map-pin': L.MapPin, 'arrow-right': L.ArrowRight, 'chevron-left': L.ChevronLeft, 'chevron-right': L.ChevronRight,
   clock: L.Clock, shield: L.Shield, 'log-out': L.LogOut, moon: L.Moon, monitor: L.Monitor, image: L.Image, sheet: L.FileSpreadsheet,
   box: L.Box, file: L.File, folder: L.Folder, 'folder-open': L.FolderOpen, 'file-check': L.FileCheck, archive: L.Archive, grid: L.LayoutGrid, list: L.List, download: L.Download, alert: L.TriangleAlert,
   'user-plus': L.UserPlus, pencil: L.Pencil, 'square-pen': L.SquarePen, menu: L.Menu, 'arrow-up-right': L.ArrowUpRight, 'rotate': L.RotateCcw, 'rotate-cw': L.RotateCw, 'zoom-in': L.ZoomIn, 'zoom-out': L.ZoomOut, maximize: L.Maximize2, minimize: L.Minimize2, sparkles: L.Sparkles, globe: L.Globe, wrench: L.Wrench, 'git-branch': L.GitBranch, 'git-pull-request': L.GitPullRequest, 'external-link': L.ExternalLink,

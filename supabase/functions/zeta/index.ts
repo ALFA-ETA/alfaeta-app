@@ -16,6 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AdKodlayici } from './gizlilik.ts'
 import { satirSec } from './kurallar.ts'
+import { MAIL_TALIMATI, mailCoz, mailIstek, mailKisileri, mailMesaji } from './mail.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -415,13 +416,49 @@ async function aiCagir(
   return ilk
 }
 
+/** Seviyenin havuzundaki modelleri sırayla dener (kapalı, dolu ya da hatalıysa sonraki), olmazsa yedek sağlayıcıya düşer */
+async function modelleriDene(
+  seviye: ZetaSeviye,
+  mesajKur: (model: string) => { role: string; content: MesajIcerik }[],
+  opts: { dusunme: 'minimal' | 'low' | 'medium' | 'high'; maxTokens: number },
+  sure: () => number,
+  resimli = false,
+) {
+  const apiKey = Deno.env.get('ZETA_API_KEY')!
+  const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
+  const envModel = Deno.env.get('ZETA_MODEL')?.trim()
+  // Güncel liste: ai.google.dev/gemini-api/docs/models. Ücretsiz katmanda Pro modeli yok; "pro" seviyesi en güçlü ücretsiz Flash'tır.
+  const havuz = baseUrl.includes('generativelanguage.googleapis.com') ? [...new Set([...(seviye === 'hizli' && envModel ? [envModel] : []), ...SEVIYE_HAVUZU[seviye]])] : [envModel ?? 'gemini-3.5-flash-lite']
+  const acikModeller = havuz.filter((m) => (atlananModeller.get(m) ?? 0) < Date.now())
+  const modelListesi = acikModeller.length ? acikModeller : havuz
+  const denenir = (d: number) => d === 404 || d === 429 || d >= 500 || (resimli && d === 400)
+  let model = modelListesi[0]
+  let sonuc: Awaited<ReturnType<typeof aiCagir>> = { ok: false, status: 504 }
+  for (const m of modelListesi) {
+    if (sure() < 5000) break
+    model = m
+    sonuc = await aiCagir(baseUrl, apiKey, m, mesajKur(m), { ...opts, sureMs: sure() })
+    if (sonuc.ok || !denenir(sonuc.status)) break
+    if (sonuc.status === 404) atlananModeller.set(m, Date.now() + 6 * 3600_000)
+    if (sonuc.status === 429) atlananModeller.set(m, Date.now() + 60_000)
+  }
+  // Birincil sağlayıcı cevap veremezse yedeğe düş (yedek yalnız yazı okur)
+  const yedekKey = Deno.env.get('ZETA_YEDEK_API_KEY')?.trim()
+  if (!sonuc.ok && yedekKey && !resimli && denenir(sonuc.status) && sure() > 5000) {
+    const yedekUrl = Deno.env.get('ZETA_YEDEK_API_URL') ?? 'https://integrate.api.nvidia.com/v1'
+    model = Deno.env.get('ZETA_YEDEK_MODEL') ?? 'meta/llama-3.3-70b-instruct'
+    sonuc = await aiCagir(yedekUrl, yedekKey, model, mesajKur(model), { ...opts, maxTokens: Math.min(opts.maxTokens, 4000), sureMs: sure() })
+  }
+  return { sonuc, model, ilkModel: havuz[0] }
+}
+const cevapYok = (durum: number) => durum === 429 ? 'ZETA şu an çok yoğun. Birkaç dakika sonra tekrar dene, bu soru hakkından düşmedi.' : `ZETA şu an cevap veremiyor (${durum}). Bu soru hakkından düşmedi.`
+
 Deno.serve(async (req) => {
   const basla = Date.now()
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ hata: 'Yalnızca POST desteklenir' }, 405)
 
-  const apiKey = Deno.env.get('ZETA_API_KEY')
-  if (!apiKey) return json({ hata: 'ZETA_API_KEY tanımlı değil', yapilandirilmadi: true }, 503)
+  if (!Deno.env.get('ZETA_API_KEY')) return json({ hata: 'ZETA_API_KEY tanımlı değil', yapilandirilmadi: true }, 503)
 
   const authHeader = req.headers.get('Authorization')
   if (!authHeader) return json({ hata: 'Oturum gerekli' }, 401)
@@ -442,7 +479,8 @@ Deno.serve(async (req) => {
   }
 
   let body: {
-    islem?: 'sor' | 'pr_ac'
+    islem?: 'sor' | 'pr_ac' | 'sponsor_mail'
+    mail?: unknown
     soru?: string
     mod?: 'malzeme' | 'genel' | 'proje'
     seviye?: ZetaSeviye
@@ -490,8 +528,10 @@ Deno.serve(async (req) => {
     return json({ prUrl: pr.prUrl, prNo: pr.prNo, dal: pr.dal })
   }
 
+  const mail = body.islem === 'sponsor_mail' ? mailIstek(body.mail) : null
+  if (body.islem === 'sponsor_mail' && !mail) return json({ hata: 'Firma adı eksik.' }, 400)
   const soru = (body.soru ?? '').trim()
-  if (!soru) return json({ hata: 'Soru boş olamaz' }, 400)
+  if (!soru && !mail) return json({ hata: 'Soru boş olamaz' }, 400)
   if (soru.length > 1000) return json({ hata: 'Soru en fazla 1000 karakter olabilir' }, 400)
 
   const mod = body.mod === 'malzeme' ? 'malzeme' : 'genel'
@@ -558,6 +598,27 @@ Deno.serve(async (req) => {
     if (kotaDb) { const { error } = await sbSunucu.rpc('zeta_kota_iade', { p_uye: uid }); if (error) return kota.kalan }
     else { const m = sayac.get(uid); if (m) m.n = Math.max(0, m.n - 1) }
     return kota.kalan + 1
+  }
+
+  // Sponsor maili yardımı: takım kayıtları okunmaz, yalnız üyenin yazdığı ve firma bilgisi gider
+  if (mail) {
+    try {
+      const { data: kisiler } = await sb.from('uyeler').select('veri->>ad').limit(600)
+      const k = new AdKodlayici((kisiler ?? []).map((x) => String((x as { ad?: string }).ad ?? '')).concat(mailKisileri(mail)).filter((x) => /^[\p{L}.\s'-]{3,60}$/u.test(x)))
+      const icerik = k.gizle(mailMesaji(mail))
+      const { sonuc, model } = await modelleriDene('dengeli', () => [{ role: 'system', content: MAIL_TALIMATI }, { role: 'user', content: icerik }],
+        { dusunme: 'medium', maxTokens: 8000 }, () => Math.min(55_000, 140_000 - (Date.now() - basla)))
+      if (!sonuc.ok) return json({ hata: cevapYok(sonuc.status), kalan: await kotaIade(), limit: GUNLUK_LIMIT }, 502)
+      const govde = jsonNesnesi(sonuc.cevap, 0)?.govde
+      // Alıntı metinle birebir eşleşmeli: ekler düzeltilmeden geri çevrilir
+      let ham: unknown
+      try { ham = JSON.parse(govde ?? '', (_, v) => (typeof v === 'string' ? k.ac(v, false) : v)) } catch { ham = null }
+      if (!ham) return json({ hata: 'ZETA\'nın cevabı yarım kaldı. Tekrar dene, bu soru hakkından düşmedi.', kalan: await kotaIade(), limit: GUNLUK_LIMIT }, 502)
+      return json({ yardim: mailCoz(ham, mail), kalan: kota.kalan, limit: GUNLUK_LIMIT, model })
+    } catch (e) {
+      console.error('ZETA sponsor maili', e)
+      return json({ hata: 'ZETA şu an cevap veremiyor. Bu soru hakkından düşmedi.', kalan: await kotaIade(), limit: GUNLUK_LIMIT }, 502)
+    }
   }
 
   const ghToken = Deno.env.get('ZETA_GITHUB_TOKEN')?.trim() || ''
@@ -744,14 +805,7 @@ Deno.serve(async (req) => {
   const yanEkler = (body.ekler ?? []).slice(0, 3)
     .filter((e) => e?.ad && e?.icerik && !e?.resim)
     .map((e) => `=== EKLENEN DOSYA (GEÇİCİ): ${e.ad} ===\n${String(e.icerik).slice(0, 30_000)}`)
-  const baseUrl = Deno.env.get('ZETA_API_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/openai'
-  const envModel = Deno.env.get('ZETA_MODEL')?.trim()
-  const geminiMi = baseUrl.includes('generativelanguage.googleapis.com')
   const seviye: ZetaSeviye = body.seviye === 'pro' ? 'pro' : body.seviye === 'dengeli' ? 'dengeli' : 'hizli'
-  // Güncel liste: ai.google.dev/gemini-api/docs/models. Ücretsiz katmanda Pro modeli yok; "pro" seviyesi en güçlü ücretsiz Flash'tır.
-  const havuz = geminiMi ? [...new Set([...(seviye === 'hizli' && envModel ? [envModel] : []), ...SEVIYE_HAVUZU[seviye]])] : [envModel ?? 'gemini-3.5-flash-lite']
-  const acikModeller = havuz.filter((m) => (atlananModeller.get(m) ?? 0) < Date.now())
-  const modelListesi = acikModeller.length ? acikModeller : havuz
   const derinAnaliz = seviye !== 'hizli' || ekVar || /(detayl[ıi]|analiz|hesapla|tasarla|kar[şs][ıi]la[şs]t[ıi]r|rapor haz[ıi]rla|\bpr\s*(a[çc]|olu[şs]tur))/i.test(soru)
   // Düşünen modellerde düşünme de bu sınırdan harcar; dar tutulursa cevap boş ya da yarım gelir
   const cagirOpts = { dusunme: seviye === 'pro' ? 'high' as const : seviye === 'dengeli' ? 'medium' as const : derinAnaliz ? 'low' as const : 'minimal' as const, maxTokens: seviye === 'pro' ? 12_000 : derinAnaliz || prIstegi ? 8000 : 2500 }
@@ -777,30 +831,8 @@ Deno.serve(async (req) => {
   ]
 
   try {
-    const denenir = (d: number) => d === 404 || d === 429 || d >= 500 || (resimler.length > 0 && d === 400)
-    let kullanilanModel = modelListesi[0]
-    let sonuc: Awaited<ReturnType<typeof aiCagir>> = { ok: false, status: 504 }
-    // Model kapalı, dolu ya da hatalıysa havuzdaki sıradaki modeli dene
-    for (const m of modelListesi) {
-      if (sure() < 5000) break
-      kullanilanModel = m
-      sonuc = await aiCagir(baseUrl, apiKey, m, mesajKur(m), { ...cagirOpts, sureMs: sure() })
-      if (sonuc.ok || !denenir(sonuc.status)) break
-      if (sonuc.status === 404) atlananModeller.set(m, Date.now() + 6 * 3600_000)
-      if (sonuc.status === 429) atlananModeller.set(m, Date.now() + 60_000)
-    }
-    // Birincil sağlayıcı cevap veremezse yedeğe düş (yedek yalnız yazı okur)
-    const yedekKey = Deno.env.get('ZETA_YEDEK_API_KEY')?.trim()
-    if (!sonuc.ok && yedekKey && !resimler.length && denenir(sonuc.status) && sure() > 5000) {
-      const yedekUrl = Deno.env.get('ZETA_YEDEK_API_URL') ?? 'https://integrate.api.nvidia.com/v1'
-      kullanilanModel = Deno.env.get('ZETA_YEDEK_MODEL') ?? 'meta/llama-3.3-70b-instruct'
-      sonuc = await aiCagir(yedekUrl, yedekKey, kullanilanModel, mesajKur(kullanilanModel), { ...cagirOpts, maxTokens: Math.min(cagirOpts.maxTokens, 4000), sureMs: sure() })
-    }
-    if (!sonuc.ok) {
-      const kalan = await kotaIade()
-      const hata = sonuc.status === 429 ? 'ZETA şu an çok yoğun. Birkaç dakika sonra tekrar dene, bu soru hakkından düşmedi.' : `ZETA şu an cevap veremiyor (${sonuc.status}). Bu soru hakkından düşmedi.`
-      return json({ hata, kalan, limit: GUNLUK_LIMIT }, 502)
-    }
+    const { sonuc, model: kullanilanModel, ilkModel } = await modelleriDene(seviye, mesajKur, cagirOpts, sure, resimler.length > 0)
+    if (!sonuc.ok) return json({ hata: cevapYok(sonuc.status), kalan: await kotaIade(), limit: GUNLUK_LIMIT }, 502)
     const notlar: string[] = []
     if (sonuc.kesildi) notlar.push('*(Cevap uzunluk sınırında kesildi. "Devam et" yazabilirsin.)*')
 
@@ -834,7 +866,7 @@ Deno.serve(async (req) => {
       kalan: kota.kalan,
       limit: GUNLUK_LIMIT,
       model: kullanilanModel,
-      ...(seviye !== 'hizli' && kullanilanModel !== havuz[0] ? { yedekModel: true } : {}),
+      ...(seviye !== 'hizli' && kullanilanModel !== ilkModel ? { yedekModel: true } : {}),
       ...(kaynaklar.length ? { kaynaklar } : {}),
       ...(kayitlar.length ? { kayitlar } : {}),
       ...(prOneri ? { prOneri } : {}),

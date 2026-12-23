@@ -192,6 +192,8 @@ function verilerimiTopla(v: DemoVeri, u: Uye) {
     testVeArizalar: v.testler.filter((t) => t.sorumlu === id || t.yapanlar.includes(id)),
     yoklama: Object.entries(v.yoklama).filter(([, l]) => l.includes(id)).map(([e]) => ({ etkinlik: e, ...v.yoklamaDetay?.[e]?.[id] })),
     calismaYanitlari: (v.yanitlar ?? []).filter((y) => y.uye === id),
+    sponsorAdaylari: (v.sponsorAdaylari ?? []).filter((a) => [a.ekleyen, a.sorumlu, a.mail?.yazan].includes(id) || a.gonderimler?.some((g) => g.kisi === id)),
+    sponsorYanitlari: (v.sponsorYazilari ?? []).filter((y) => y.kisi === id && y.tur === 'giden'),
     islemKayitlari: v.kayitlar.filter((k) => k.kisi === id),
   }
 }

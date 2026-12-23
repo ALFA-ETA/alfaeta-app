@@ -155,6 +155,20 @@ export async function zetaSor(
   return { cevap, kaynak: 'yerel' }
 }
 
+export interface ZetaMailOneri { eski: string; yeni: string; neden: string; kontrol?: boolean }
+export interface ZetaMailYardim { yorum: string; sorular: string[]; konular: string[]; oneriler: ZetaMailOneri[] }
+/** Sponsor maili yardımı: ZETA metni okur, soru sorar ve küçük öneriler verir; metni üye yazar */
+export async function zetaMailYardim(mail: Record<string, unknown>, ben: Uye): Promise<{ yardim: ZetaMailYardim } | { hata: string }> {
+  if (!ONLINE || !sb) return { hata: 'ZETA demo sürümünde bağlı değil. Alttaki yazım uyarıları yine çalışır.' }
+  if (!zetaIzniVar(ben) && !(await izinSor?.())) return { hata: IZIN_YOK }
+  try {
+    const { data, error } = await sb.functions.invoke('zeta', { body: { islem: 'sponsor_mail', mail } })
+    const d = await hataGovdesi(data, error)
+    if (!error && d?.yardim) return { yardim: d.yardim as ZetaMailYardim }
+    return { hata: typeof d?.hata === 'string' ? d.hata : 'ZETA\'ya ulaşılamadı. Birazdan tekrar dene.' }
+  } catch { return { hata: 'ZETA\'ya ulaşılamadı. Birazdan tekrar dene.' } }
+}
+
 /** Paylaşılan yere (kanal, duyuru) yazılacak cevapta hata metni ya da çevrimdışı arama sonucu kullanılmaz; null = yazılabilir */
 export const zetaPaylasimHatasi = (r: ZetaSonuc): string | null =>
   r.hata ?? (ONLINE && r.kaynak === 'yerel' ? 'ZETA\'ya ulaşılamadı. Birazdan tekrar dene.' : null)
