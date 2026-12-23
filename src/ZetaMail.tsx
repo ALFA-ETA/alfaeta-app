@@ -15,7 +15,7 @@ export default function ZetaMail({ a, cevap, konu, metin, setKonu, setMetin }: {
   const sor = async () => {
     if (bakiyor) return
     setBakiyor(true); setHata('')
-    const r = await zetaMailYardim({ ...zetaMailBilgi(a, s.veri, cevap), konu, metin, mesaj }, s.ben!)
+    const r = await zetaMailYardim({ ...zetaMailBilgi(a, s.veri, cevap), konu, metin, mesaj, sorulan: y?.sorular.join(' ') ?? '' }, s.ben!)
     setBakiyor(false)
     if ('hata' in r) return setHata(r.hata)
     setY(r.yardim); setMesaj('')
@@ -48,7 +48,7 @@ export default function ZetaMail({ a, cevap, konu, metin, setKonu, setMetin }: {
         {y && !y.sorular.length && !y.konular.length && !y.oneriler.length && <p className="etk">Başka önerim yok.</p>}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void sor() }}>
-        <input className="alan" maxLength={500} value={mesaj} onChange={(e) => setMesaj(e.target.value)} placeholder="Soru sor ya da boş bırak" aria-label="ZETA'ya soru" />
+        <input className="alan" maxLength={500} value={mesaj} onChange={(e) => setMesaj(e.target.value)} placeholder={y?.sorular.length ? 'Buradan cevapla ya da maile yaz' : 'Soru sor ya da boş bırak'} aria-label="ZETA'ya soru" />
         <button type="submit" className="btn ince" disabled={bakiyor}><I n="send" s={13} /> {bakiyor ? 'Bakıyor…' : mesaj.trim() ? 'Sor' : 'Metnime bak'}</button>
       </form>
     </div>

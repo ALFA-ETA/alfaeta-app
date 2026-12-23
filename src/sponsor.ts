@@ -67,10 +67,16 @@ export function mailDenetle(a: SponsorAday, konu: string, metin: string): string
   if (/\[[^\]\n]*\]/.test(tum)) l.push('Köşeli parantezli yerleri doldur.')
   if (konu.length > 70) l.push('Konu uzun, telefonda yarıda kesilir. 70 karakteri geçmesin.')
   if (metin.trim() && !firmaAnahtari(metin).includes(firmaAnahtari(a.firma))) l.push('Metinde firmanın adı geçmiyor. Toplu mail gibi durur, spam\'e düşebilir.')
+  // Birimlerin gerçekte kullandığı şablon maildeki eksikler
+  if (/faaliyet alan|çalışmalarımızla örtüş/i.test(metin)) l.push('"Faaliyet alanınız örtüşüyor" her firmaya yazılabilir. Neden bu firma, onu yaz.')
+  if (metin.trim() && !a.istek) l.push('Firma kaydında talep edilen malzeme boş. Hangi parça, kaç adet ve araçta ne için, maile de yaz.')
+  const [govde, kapanis] = metin.trim().split(/\n\s*(?=(?:saygılar|iyi çalışmalar)[^\n]*(?:\n|$))/i)
+  if (kapanis) l.push('Kapanışı sil, imzayı uygulama ekliyor.')
+  if (govde.split(/\s+/).length > 40 && !govde.split(/(?<=[.!?])\s+/).slice(-2).join(' ').includes('?')) l.push('Mail cevabı kolay bir soruyla bitsin. Ör. "Uygunsa ihtiyaç listemizi gönderebilir miyim?"')
   if ((tum.match(/!/g) ?? []).length > 1) l.push('Birden çok ünlem işareti spam filtresini tetikleyebilir.')
   if ((tum.match(/(?<!\p{L})\p{Lu}{5,}(?!\p{L})/gu) ?? []).filter((k) => !['TEKNOFEST', 'YANKI', 'ETAFLY', 'TÜBİTAK'].includes(k) && !a.firma.includes(k)).length) l.push('Tamamı büyük harfli kelime kullanma, spam sayılabilir.')
   if ((metin.match(/https?:\/\/|www\./gi) ?? []).length > 1) l.push('İlk mailde en çok bir bağlantı olsun.')
-  if (/(?<!\p{L})(kampanya|fırsat|acil|tıkla|bedava|kaçırma|son şans)/iu.test(tum)) l.push('Reklam gibi duran kelime var (kampanya, fırsat, acil, tıkla gibi).')
+  if (/(?<!\p{L})(kampanya|(?<!iş ?birliği )fırsat|acil|tıkla|bedava|kaçırma|son şans)/iu.test(tum)) l.push('Reklam gibi duran kelime var (kampanya, fırsat, acil, tıkla gibi).')
   if (metin.trim().split(/\s+/).length > 220) l.push('Metin uzun. 220 kelimenin altı daha çok okunur.')
   return l
 }
@@ -78,12 +84,12 @@ export function mailDenetle(a: SponsorAday, konu: string, metin: string): string
 /** Yanıt aynı yazışmada gitsin diye yeni mail değil kutu açılır */
 export const OUTLOOK_KUTU = 'https://outlook.office.com/mail/'
 
-/** ZETA'ya giden bilgiler. Firmanın iletişim bilgileri, oradaki kişi ve üyenin adı gönderilmez. */
+/** ZETA'ya giden bilgiler. Başarılar bilerek yok: yarışma geçmişi kaynaklarda tutarsız, kaptan doğrulayınca eklenir. Firmanın iletişim bilgileri, oradaki kişi ve üyenin adı gönderilmez. */
 export const zetaMailBilgi = (a: SponsorAday, v: DemoVeri, cevap?: string) => {
   const t = v.takim ?? TAKIM_BILGI
   return {
     firma: a.firma, birim: birim(a.birim).ad, destek: a.destek ?? '', istek: a.istek ?? '', neden: a.neden ?? '', sunulan: SUNULAN,
-    takim: [`${t.ad}, ${t.alt}`, t.aciklama, t.araclar && `Araçlar: ${t.araclar}`, t.basarilar && `Başarılar: ${t.basarilar}`].filter(Boolean).join('\n'),
+    takim: [`${t.ad}, ${t.alt}`, t.aciklama, t.araclar && `Araçlar: ${t.araclar}`].filter(Boolean).join('\n'),
     ...(a.gonderimler?.length ? { oncekiMail: a.gonderimler.at(-1)!.metin } : {}),
     // Kişi adı sunucuda koda çevrilmek için gider, yapay zeka sağlayıcısına gitmez (functions/zeta/mail.ts)
     ...(cevap ? { cevap, yetkili: a.ilgili ?? '' } : {}),
