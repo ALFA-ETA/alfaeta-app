@@ -64,7 +64,7 @@ export function mailDenetle(a: SponsorAday, konu: string, metin: string): string
   return l
 }
 
-/** ZETA'ya giden bilgiler. Firmanın mail adresi ve üyenin adı gönderilmez. */
+/** ZETA'ya giden bilgiler. Firmanın iletişim bilgileri, oradaki kişi ve üyenin adı gönderilmez. */
 export const zetaMailBilgi = (a: SponsorAday, v: DemoVeri) => {
   const t = v.takim ?? TAKIM_BILGI
   return {

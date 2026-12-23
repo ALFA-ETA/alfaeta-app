@@ -55,8 +55,8 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: sekme('Siparişler'), baslik: 'Siparişler', metin: 'Bütün birimlerin istekleri: onay bekleyen, sipariş verilecek, yolda ve gelen. Malzeme gelince "Geldi"ye bas, stoğa eklenir.' },
   ] },
   sponsor: { ad: 'Sponsorlar', adimlar: [
-    { baslik: 'Sponsorlar', metin: 'Takımın ortak sponsor aday listesi. Herkes bütün firmaları görür, böylece aynı firmaya iki kişi yazmaz.' },
-    { hedef: dugme('Firma ekle'), baslik: 'Firma ekle', metin: 'Kendi birimin için bulduğun firmayı ekle: ne istediğini ve neden o firmayı seçtiğini yaz.' },
+    { baslik: 'Sponsorlar', metin: 'Her birimin kendi sponsor listesi var. Diğer birimlerin listesini de görürsün, böylece aynı firmaya iki kişi yazmaz.' },
+    { hedef: dugme('Firma ekle'), baslik: 'Firma ekle', metin: 'Kendi birimin için bulduğun firmayı ekle: ne istediğini, neden o firmayı seçtiğini ve iletişim bilgilerini yaz. Ekleyen olarak adın görünür.' },
     { hedef: { s: '.sp-tablo' }, baslik: 'Mail', metin: 'Maili sen yazarsın, ZETA soru sorar ve öneri verir. Onaylanan mail takımın okul adresinden gider. Bir hafta cevap gelmezse bir kez hatırlatma yazılır.' },
   ] },
   test: { ad: 'Test Günlüğü', adimlar: [

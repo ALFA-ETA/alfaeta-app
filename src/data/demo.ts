@@ -103,7 +103,8 @@ export const gorevAnahtar = (g: Pick<Gorev, 'id' | 'grup'>) => g.grup ?? g.id
 /** Sponsor adayı (0025). mail: hazırlanan metin (imzasız), gonderimler: okul hesabından gidenler (ilk mail + tek hatırlatma) */
 export interface SponsorAday {
   id: string; firma: string; birim: BirimId; sorumlu: string; durum: 'yazilacak' | 'yazildi' | 'gorusuluyor' | 'oldu' | 'olmadi'
-  eposta?: string; web?: string; istek?: string; neden?: string; not?: string; ekleyen: string; zaman: string
+  /** Firmadaki kişi ve iş iletişimi: ZETA'ya gönderilmez */
+  ilgili?: string; telefon?: string; eposta?: string; web?: string; istek?: string; neden?: string; not?: string; ekleyen: string; zaman: string
   mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
   gonderimler?: { kisi: string; tarih: string; konu: string; metin: string }[]
 }
@@ -657,7 +658,7 @@ export const sponsorOrnek = (): SponsorAday[] => [
   { id: 'sa1', firma: 'Örnek Kablo A.Ş.', birim: 'elektronik', sorumlu: 'enes', durum: 'yazilacak', eposta: 'info@ornekkablo.example', istek: '20 metre 16 mm² silikon kablo', neden: 'Yüksek akıma dayanan silikon kablo üretiyorlar', ekleyen: 'enes', zaman: zaman(-1, '17:10') },
   { id: 'sa2', firma: 'Deneme Metal', birim: 'mekanik', sorumlu: 'ibrahim', durum: 'yazilacak', eposta: 'bilgi@denememetal.example', istek: 'Şasi borularının lazer kesimi', ekleyen: 'ibrahim', zaman: zaman(-2, '15:00'), mail: { konu: 'GTÜ elektrikli araç takımı için lazer kesim desteği', metin: 'Merhaba,\n\nGebze Teknik Üniversitesi\'nin elektrikli araç takımı Alfa Eta\'da mekanik birimindeyim. Bu sezonki aracımızın şasi borularını kestirmek için Deneme Metal\'den destek istiyoruz.\n\nKarşılığında logonuza aracımızda ve web sitemizde yer verebiliriz.\n\nUygunsa çizimleri gönderebilir miyim?', durum: 'onayda', yazan: 'ibrahim' } },
   { id: 'sa3', firma: 'Numune Reçine', birim: 'kompozit', sorumlu: 'elif', durum: 'yazildi', eposta: 'info@numunerecine.example', istek: 'Epoksi reçine ve sertleştirici', ekleyen: 'elif', zaman: zaman(-12, '12:00'), gonderimler: [{ kisi: 'yusuf', tarih: gun(-9), konu: 'Elektrikli araç kabuğumuz için epoksi reçine desteği', metin: 'Merhaba,\n\nGTÜ Alfa Eta takımının kompozit birimindeyim. Numune Reçine\'nin epoksi sistemini araç kabuğumuzda kullanmak istiyoruz.\n\nKısa bir görüşme yapabilir miyiz?' }] },
-  { id: 'sa4', firma: 'Misal Yazılım', birim: 'elektronik', sorumlu: 'hatice', durum: 'gorusuluyor', eposta: 'iletisim@misalyazilim.example', istek: 'PCB tasarım programı lisansı', ekleyen: 'hatice', zaman: zaman(-20, '12:00'), not: 'Lisans sayısını sordular', gonderimler: [{ kisi: 'yusuf', tarih: gun(-15), konu: 'Öğrenci takımı için PCB tasarım lisansı', metin: 'Merhaba, …' }] },
+  { id: 'sa4', firma: 'Misal Yazılım', birim: 'elektronik', sorumlu: 'hatice', durum: 'gorusuluyor', ilgili: 'Örnek Kişi, satış', telefon: '0212 000 00 00', eposta: 'iletisim@misalyazilim.example', istek: 'PCB tasarım programı lisansı', ekleyen: 'hatice', zaman: zaman(-20, '12:00'), not: 'Lisans sayısını sordular', gonderimler: [{ kisi: 'yusuf', tarih: gun(-15), konu: 'Öğrenci takımı için PCB tasarım lisansı', metin: 'Merhaba, …' }] },
 ]
 
 const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', İ: 'i' }

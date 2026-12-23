@@ -1,5 +1,5 @@
 -- 0025: Sponsor adayları (23.12.2026, Enes istedi)
--- Ortak aday listesi: herkes görür, üye kendi biriminin firmasını ekler ve mailini hazırlar.
+-- Her birimin aday listesi: herkes hepsini görür, üye yalnız kendi biriminin firmasını ekler ve mailini hazırlar.
 -- Maili gönderildi diye işaretlemek kaptanın ya da 'sponsor' izni olan rolün işidir (kaptan rolü Sezon ayarları > Roller'den verir).
 -- Bu dosya uygulanana kadar Sponsorlar sayfası uygulamada görünmez. Tekrar çalıştırılabilir; 0018'den sonra uygulanır.
 
@@ -50,6 +50,10 @@ begin
   if not new.arsiv and (tg_op = 'INSERT' or old.arsiv or firma_anahtari(new.veri->>'firma') <> firma_anahtari(old.veri->>'firma')) and exists (
     select 1 from sponsor_adaylari x where x.id <> new.id and not x.arsiv and firma_anahtari(x.veri->>'firma') = firma_anahtari(new.veri->>'firma')) then
     raise exception 'Bu firma listede zaten var';
+  end if;
+  -- Ekleyen, firmayı gerçekten ekleyen kişidir; sonradan kimse değiştiremez
+  if new.veri->>'ekleyen' is distinct from (case when tg_op = 'INSERT' then auth.uid()::text else old.veri->>'ekleyen' end) then
+    raise exception 'Firmayı ekleyen kişi değiştirilemez';
   end if;
   if rol_izni('sponsor') then return new; end if;
   if coalesce(new.veri->'gonderimler', '[]'::jsonb) <> eski_g then
