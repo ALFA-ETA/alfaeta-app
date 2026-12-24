@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev } from '../data/demo'
-import { TTR_DURUM, ttrListesi } from '../data/ttr'
+import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev, type Test } from '../data/demo'
+import { TTR_DURUM, ttrHiz, ttrListesi, ttrTeslim } from '../data/ttr'
 import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
 import { BildirimDaveti } from '../bildirim'
 import { siparisAsama } from './MalzemeSiparis'
+import HizliAriza from '../hizliAriza'
+import { TestKayitFormu } from './TestGunlugu'
 import { useS } from '../store'
 import { Av, ekleriYukle, EkKart, I, Pencere, Secici, Rozet, TarihSecici, useTarih, Ust, yerYazi } from '../ui'
 import { OzelGunSerit } from '../ozelGun'
@@ -19,6 +21,8 @@ export default function Bugun() {
   useEffect(() => { if (s.konum.sekme === 'bildirim') setBildirimAcik(true) }, [s.konum.sekme])
   const bildirimKapat = () => { setBildirimAcik(false); if (s.konum.sekme === 'bildirim') s.git({ sayfa: 'bugun' }) }
   const [hepsi, setHepsi] = useState(false)
+  const [arizaAcik, setArizaAcik] = useState(false)
+  const [tamamla, setTamamla] = useState<Test | null>(null)
   const [raporAcik, setRaporAcik] = useState(false)
   const benim = veri.gorevler.filter((g) => g.atanan === ben!.id)
   // Kontrole gönderilen işte sıra kaptandadır, üyeden bir şey beklenmez
@@ -48,10 +52,15 @@ export default function Bugun() {
       const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
       return e && u && e.tarih >= b ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
     }),
-    ...veri.etkinlikler.filter((e) => bt.toplanti && e.hatirlat?.simdi !== false && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!)).slice(0, 1).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
+    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı: haftalık toplantı diğerlerini gizlemesin
+    ...siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!))).slice(0, 2).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
+  // Rapor bu hızla yetişmeyecekse kaptanlara haftada bir düşer
+  if (s.kaptan && ttrHiz(ttrListesi(veri), ttrTeslim(veri)).sonuc === 'yetismez') {
+    tumBildirim.push({ id: `ttr-hiz-${b.slice(0, 7)}-${Math.ceil(Number(b.slice(8, 10)) / 7)}`, ik: 'alert', u: undefined, baslik: 'TTR bu hızla yetişmez', alt: `Son teslim ${tr.kisa(ttrTeslim(veri))}`, zaman: `${b}T00:00`, git: () => s.git({ sayfa: 'ttr' }) })
+  }
   const sonRaporum = veri.raporlar.filter((r) => r.uye === ben!.id).sort((a, c) => c.tarih.localeCompare(a.tarih))[0]
   const raporBekliyor = !sonRaporum || sonRaporum.tarih < gun(-6)
   if (raporBekliyor) {
@@ -74,6 +83,7 @@ export default function Bugun() {
     ...benimTtr.map((x): Is => ({ id: `ttr-${x.id}`, tarih: x.durum === 'duzeltme' ? b : x.son, baslik: x.ad, rozet: <Rozet c={x.durum === 'duzeltme' ? '#E5A11B' : sonDeg(x.son)}>{x.durum === 'duzeltme' ? TTR_DURUM.duzeltme[0] : tr.kisa(x.son)}</Rozet>, alt: `TTR · son gün ${tr.kisa(x.son)}`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'ttr', sekme: x.id })}>Aç</button> })),
     ...onaylar.map((g): Is => ({ id: `onay-${g.id}`, tarih: b, baslik: g.baslik, rozet: <Rozet c="#3E7BE0">Onayını bekliyor</Rozet>, alt: `${s.uye(g.atanan)?.ad ?? 'Üye'} kontrole gönderdi`, eylem: <div className="bk-ikili"><button type="button" className="btn ince" onClick={() => gorevAc(g)}>Aç</button><button type="button" className="btn ince" onClick={() => asamaYap(s, g, 'bitti')}>Onayla</button></div> })),
     ...(s.kaptan ? veri.malzemeler ?? [] : []).filter((m) => ben!.rol === 'kaptan' && m.birim === ben!.birim && siparisAsama(m) === 'onay').map((m): Is => ({ id: `mal-${m.id}`, tarih: m.talep!.gerek ?? gun(7), baslik: m.ad, rozet: <Rozet c="#E5A11B">Sipariş onayı</Rozet>, alt: `${s.uye(m.talep!.kisi)?.ad ?? 'Üye'} istedi`, eylem: <button type="button" className="btn ince" onClick={() => s.git({ sayfa: 'malzeme', sekme: 'siparis' })}>Aç</button> })),
+    ...veri.testler.filter((x) => x.eksik && x.sonuc !== 'cozuldu' && x.yapanlar.includes(ben!.id)).map((x): Is => ({ id: `ariza-${x.id}`, tarih: b, baslik: x.baslik, rozet: <Rozet c="#6B7280">Ayrıntı eksik</Rozet>, alt: `Arıza kaydı · ${tr.kisa(x.tarih)}`, eylem: <button type="button" className="btn ince" onClick={() => setTamamla(x)}>Tamamla</button> })),
     ...yanitlanacak.map((e): Is => ({ id: `yanit-${e.id}`, tarih: e.tarih, baslik: e.baslik, rozet: <Rozet c="#6B7280">Yanıt bekliyor</Rozet>, alt: `${tr.uzun(e.tarih)} ${e.saat}${yerYazi(e) ? ` · ${yerYazi(e)}` : ''}`, eylem: <YanitDugmeleri e={e} /> })),
   ].sort((x, y) => x.tarih.localeCompare(y.tarih))
   const gorunen = hepsi ? isler : isler.slice(0, 6)
@@ -81,7 +91,8 @@ export default function Bugun() {
   return (
     <>
       <Ust baslik={t('Bugün')} alt={tr.uzun(b)}>
-        <div className="sag" style={{ position: 'relative' }}>
+        <div className="sag" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button type="button" className="btn ince ha-ac" onClick={() => setArizaAcik(true)}><I n="camera" s={15} /> Arıza bildir</button>
           <button className={`ikon-btn ${bildirimAcik ? 'secili' : ''}`} onClick={() => bildirimAcik ? bildirimKapat() : setBildirimAcik(true)} data-ipucu={bildirimAcik ? undefined : t('Bildirimler')}>
             <I n="bell" s={19} />{bildirimler.length > 0 && <span className="zil-sayi">{bildirimler.length}</span>}
           </button>
@@ -104,6 +115,8 @@ export default function Bugun() {
           )}
         </div>
       </Ust>
+      {arizaAcik && <HizliAriza kapat={() => setArizaAcik(false)} />}
+      {tamamla && <TestKayitFormu ilk={tamamla} duzenle={tamamla} kapat={() => setTamamla(null)} sec={() => {}} />}
       <div className="icerik">
         <OzelGunSerit />
         <BildirimDaveti />
@@ -219,7 +232,7 @@ function RaporTakvimPencere({
 
   return (
     <Pencere kapat={kapat} genislik={600}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <div className="rt-ust" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 17 }}>Tarih ve çalışma seç</h2>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, marginRight: 28 }}>
           <button type="button" className="ikon-btn" aria-label="Önceki ay" onClick={() => setAy(new Date(yil, ayNo - 1, 1))}><I n="chevron-left" s={16} /></button>
@@ -407,7 +420,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
       )}
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
       {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
-      <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
+      <div className="rapor-alt" style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
         <button className="btn ince" onClick={() => dosyaRef.current?.click()} title={t('Dosya ekle')}><I n="plus" s={15} /> {yukleniyor ? 'Yükleniyor…' : t('Dosya ekle')}</button>
         <input ref={dosyaRef} type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setYukleniyor(true); const l = await ekleriYukle(f, `rapor/${ben!.id}`, s.tost); setYukleniyor(false); setEkler((x) => [...x, ...l]) }} />
         <span className="etk">Fotoğraflar küçültülerek saklanır</span>

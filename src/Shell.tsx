@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { birim, gorevBittiMi, mezunMu, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
+import { AydinlatmaPenceresi, aydinlatmaGerek, ZetaIzinPenceresi } from './gizlilik'
 import KanalAyar from './pages/KanalAyar'
 import { useS, type SayfaId } from './store'
 import { Av, DepoImg, DURUM, I, Pencere } from './ui'
@@ -119,12 +120,14 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {!ONLINE && katman?.startsWith('votol') && <Votol />}
-      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && (!s.turGoruldu.includes(ben.id)
+      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && !aydinlatmaGerek(ben) && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
+      {aydinlatmaGerek(ben) && !katman && <AydinlatmaPenceresi />}
+      <ZetaIzinPenceresi />
       <BaglantiUyarisi />
       <BildirimDinle />
-      <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
+      <RozetKutlama bekle={!!katman || aydinlatmaGerek(ben) || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
       <Tostlar />
     </>
   )
@@ -142,7 +145,7 @@ function Icerik() {
     case 'pit': return <PitDuvari />
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
-    case 'ttr': return <TTR />
+    case 'ttr': return <TTR key={konum.sekme} />
     case 'hazirlik': return <TeknikHazirlik />
     case 'test': return <TestGunlugu key={konum.sekme} />
     case 'malzeme': return <MalzemeSayfasi />
@@ -312,7 +315,7 @@ function TakimKarti() {
   return (
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 95 }} onClick={() => katmanAc(null)} />
-      <div ref={ref} className="acilir" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
+      <div ref={ref} className="acilir takim-kart" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
         <DepoImg src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
         <div style={{ padding: '14px 20px 18px' }}>
           <div style={{ fontWeight: 750, fontSize: 18 }}>{b.ad}</div>
@@ -358,7 +361,7 @@ function AraPenceresi() {
   }, [q, s, mezun])
   const aktifSec = Math.min(sec, Math.max(0, sonuc.length - 1))
   return (
-    <Pencere kapat={() => s.katmanAc(null)} genislik={560} style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
+    <Pencere kapat={() => s.katmanAc(null)} genislik={560} sinif="ara-pencere" style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
       <input
         autoFocus
         className="alan"

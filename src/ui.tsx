@@ -4,7 +4,7 @@ import * as L from 'lucide-react'
 import { birim, ETKINLIK_RENK, sezonYili, TOPLANTI_RENK, type BirimId, type Ek, type Uye } from './data/demo'
 import { useS } from './store'
 
-const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck,
+const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package: L.Package, minus: L.Minus, 'shopping-cart': L.ShoppingCart, truck: L.Truck, repeat: L.Repeat,
   flag: L.Flag, zap: L.Zap, cog: L.Cog, layers: L.Layers, camera: L.Camera, 'scroll-text': L.ScrollText, megaphone: L.Megaphone,
   'message-square': L.MessageSquare, sun: L.Sun, 'list-checks': L.ListChecks, 'file-text': L.FileText, flask: L.FlaskConical,
   calendar: L.Calendar, 'party-popper': L.PartyPopper, users: L.Users, user: L.User, images: L.Images, search: L.Search, settings: L.Settings, 'chevron-down': L.ChevronDown,
@@ -17,7 +17,7 @@ const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package
   'user-plus': L.UserPlus, pencil: L.Pencil, 'square-pen': L.SquarePen, menu: L.Menu, 'arrow-up-right': L.ArrowUpRight, 'rotate': L.RotateCcw, 'rotate-cw': L.RotateCw, 'zoom-in': L.ZoomIn, 'zoom-out': L.ZoomOut, maximize: L.Maximize2, minimize: L.Minimize2, sparkles: L.Sparkles, globe: L.Globe, wrench: L.Wrench, 'git-branch': L.GitBranch, 'git-pull-request': L.GitPullRequest, 'external-link': L.ExternalLink,
   'circle-check': L.CircleCheck, 'calendar-plus': L.CalendarPlus, key: L.KeyRound, keyboard: L.Keyboard, crown: L.Crown, volume: L.Volume2, smile: L.Smile,
   car: L.Car, filter: L.Filter, 'chevron-up': L.ChevronUp, pin: L.Pin, help: L.CircleHelp, palette: L.Palette, languages: L.Languages,
-  power: L.Power, 'bell-off': L.BellOff, grip: L.GripVertical, 'smile-plus': L.SmilePlus, reply: L.Reply, 'more': L.Ellipsis, 'bar-chart': L.ChartBar, 'clock-send': L.CalendarClock, 'eye-off': L.EyeOff, trash: L.Trash2, 'battery': L.BatteryCharging, 'mail-check': L.MailCheck, laptop: L.Laptop, 'user-x': L.UserX, link: L.Link, 'check-check': L.CheckCheck, 'pin-off': L.PinOff, play: L.Play, square: L.Square, smartphone: L.Smartphone, cake: L.Cake, activity: L.Activity, headphones: L.Headphones, 'graduation-cap': L.GraduationCap, 'panel-left': L.PanelLeft, 'panel-left-open': L.PanelLeftOpen,
+  power: L.Power, 'bell-off': L.BellOff, grip: L.GripVertical, 'smile-plus': L.SmilePlus, reply: L.Reply, 'more': L.Ellipsis, 'bar-chart': L.ChartBar, 'clock-send': L.CalendarClock, 'eye-off': L.EyeOff, trash: L.Trash2, 'battery': L.BatteryCharging, 'mail-check': L.MailCheck, laptop: L.Laptop, 'user-x': L.UserX, link: L.Link, 'check-check': L.CheckCheck, 'pin-off': L.PinOff, play: L.Play, square: L.Square, smartphone: L.Smartphone, cake: L.Cake, activity: L.Activity, headphones: L.Headphones, 'graduation-cap': L.GraduationCap, 'panel-left': L.PanelLeft, 'thumbs-up': L.ThumbsUp, 'thumbs-down': L.ThumbsDown, 'panel-left-open': L.PanelLeftOpen,
 }
 
 export function I({ n, s = 16, c, w = 2, style }: { n: string; s?: number; c?: string; w?: number; style?: CSSProperties }) {
@@ -99,14 +99,14 @@ export function KidemRozet({ u }: { u: Uye }) {
   return <Rozet c={c}><I n={ik} s={11} /> {n >= 4 ? '4+' : n}. sezon</Rozet>
 }
 
-export function Pencere({ kapat, genislik = 560, children, style }: { kapat: () => void; genislik?: number; children: ReactNode; style?: CSSProperties }) {
+export function Pencere({ kapat, genislik = 560, children, style, sinif = '' }: { kapat: () => void; genislik?: number; children: ReactNode; style?: CSSProperties; sinif?: string }) {
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat() }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
   }, [kapat])
   return (
     <div className="ortu" onMouseDown={(e) => { if (e.target === e.currentTarget) kapat() }}>
-      <div className="pencere" style={{ width: genislik, ...style }}>
+      <div className={`pencere ${sinif}`} style={{ width: genislik, ...style }}>
         <button className="ikon-btn kapat" onClick={kapat} aria-label="Kapat"><I n="x" s={18} /></button>
         {children}
       </div>
@@ -229,16 +229,19 @@ export function Secici<T extends string | number>({ deger, degis, secenekler, ar
       const bosAlta = window.innerHeight - r.bottom - 12
       const bosUste = r.top - 12
       const yukari = bosAlta < 220 && bosUste > bosAlta
-      const maxYukseklik = Math.max(120, Math.min(300, (yukari ? bosUste : bosAlta) - 8))
-      const yatay = sagaYasla ? { right: Math.max(8, window.innerWidth - r.right), left: 'auto' } : { left: Math.max(8, Math.min(r.left, window.innerWidth - Math.min(360, Math.max(r.width, 120)) - 8)) }
+      const maxYukseklik = Math.max(96, Math.min(300, (yukari ? bosUste : bosAlta) - (ara ? 62 : 14)))
+      // Liste düğmeden geniş olabilir; gerçek genişliğine göre ekranın içinde tutulur
+      const gen = Math.min(window.innerWidth - 16, 360, Math.max(r.width, 120, kutu.current?.querySelector<HTMLElement>('.secici-liste')?.offsetWidth ?? 0))
+      const yatay = sagaYasla ? { right: Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - gen - 8)), left: 'auto' } : { left: Math.max(8, Math.min(r.left, window.innerWidth - gen - 8)) }
       setListaKonum({ position: 'fixed', ...yatay, top: yukari ? undefined : r.bottom + 6, bottom: yukari ? window.innerHeight - r.top + 6 : undefined, minWidth: r.width, maxWidth: 'min(360px, calc(100vw - 16px))', zIndex: 500, ['--secici-max-yukseklik' as string]: `${maxYukseklik}px` })
     }
     yerles()
+    const kare = requestAnimationFrame(yerles)   // liste artık asıl genişliğinde
     window.addEventListener('resize', yerles)
     window.addEventListener('scroll', yerles, true)
     setImlec(Math.max(0, sonuc.findIndex((x) => x.id === deger)))
     const f = (e: MouseEvent) => { if (!kutu.current?.contains(e.target as Node)) setAcik(false) }
-    document.addEventListener('mousedown', f); return () => { document.removeEventListener('mousedown', f); window.removeEventListener('resize', yerles); window.removeEventListener('scroll', yerles, true) }
+    document.addEventListener('mousedown', f); return () => { cancelAnimationFrame(kare); document.removeEventListener('mousedown', f); window.removeEventListener('resize', yerles); window.removeEventListener('scroll', yerles, true) }
   }, [acik]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const container = liste.current
@@ -315,7 +318,7 @@ export function SagMenu({ x, y, kapat, children, genislik = 230 }: { x: number; 
   const [konum, setKonum] = useState({ x, y })
   useEffect(() => {
     const h = ref.current?.offsetHeight ?? 0
-    setKonum({ x: Math.min(x, innerWidth - genislik - 8), y: Math.max(8, Math.min(y, innerHeight - h - 8)) })
+    setKonum({ x: Math.max(8, Math.min(x, innerWidth - genislik - 8)), y: Math.max(8, Math.min(y, innerHeight - h - 8)) })
     const f = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) kapat() }
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat() }
     const t = setTimeout(() => { document.addEventListener('mousedown', f); document.addEventListener('contextmenu', f) })

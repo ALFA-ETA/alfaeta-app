@@ -4,6 +4,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
+import { EtkinlikSil } from '../tekrar'
 import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
 import { resimYukle } from '../depo'
 import { rolAdi } from '../Shell'
@@ -119,7 +120,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
           </label>
         ))}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
+      <div className="pencere-alt" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <span className="etk" style={{ flex: 1, fontSize: 12 }}>{secili.length} çalışma seçildi · dosya İndirilenler klasörüne kaydedilir</span>
         <button className="btn ince" onClick={kapat}>Vazgeç</button>
         <button className="btn" disabled={!secili.length || hazir} onClick={() => void olustur()}><I n="download" s={14} /> Excel dosyası oluştur</button>
@@ -733,12 +734,6 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
   const b = bugunStr()
   const takvimYetki = izinVar(s.ben, 'takvim')
   const yetkili = (e: Etkinlik) => takvimYetki && (s.ana || e.duzenleyen === s.ben!.id || e.birim === s.ben!.birim)
-  const sil = (e: Etkinlik) => {
-    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id), ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => y.etkinlik !== e.id) } : {}) }))
-    s.kaydet('takvim', `Takvimden sildi: ${e.baslik}`, `${e.tarih} ${e.saat}`)
-    s.tost('Takvim kaydı silindi')
-    setSilOnay(null)
-  }
   const l = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(21) && (kap === 'hepsi' || e.birim === kap || e.katilimci === kap || e.katilimci === 'genel' || e.katilimci === 'kaptanlar' || (!e.toplanti && e.birim === 'genel'))))
   return (
     <div className="izgara" style={{ gridTemplateColumns: '1fr 300px' }}>
@@ -766,16 +761,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
       {duzenle && <EtkinlikEkle duzenle={duzenle} kapat={() => setDuzenle(null)} />}
-      {silOnay && (
-        <Pencere kapat={() => setSilOnay(null)} genislik={400}>
-          <h2>Kaydı sil</h2>
-          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{silOnay.baslik}</b> ({tr.kisa(silOnay.tarih)} {silOnay.saat}) kaydını takvimden kaldırmak istediğine emin misin?</p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
-            <button className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
-          </div>
-        </Pencere>
-      )}
+      {silOnay && <EtkinlikSil e={silOnay} kapat={() => setSilOnay(null)} />}
     </div>
   )
 }
@@ -801,6 +787,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const [iptal, setIptal] = useState<Davet | null>(null)
   const [kart, setKart] = useState<Uye | null>(null)
   const [cikar, setCikar] = useState<Uye | null>(null)
+  const [silinen, setSilinen] = useState<Uye | null>(null)
   const tum = veri.uyeler.filter(birimde)
   const aktifler = tum.filter((u) => !u.ayrildi)
   const ayrilanlar = tum.filter((u) => !!u.ayrildi)
@@ -810,7 +797,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
     const buSezon = u.ayrildi === z.id   // bu sezon içinde çıkarıldıysa çıkarılırken yazılan "ayrıldı" izleri de kalkar
     s.guncelle((v) => ({
       ...v,
-      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, donduruldu: false, ...(buSezon ? { gecmis: x.gecmis?.filter((g) => g.sezon !== z.ad) } : {}) } : x)),
+      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, silinecek: undefined, donduruldu: false, ...(buSezon ? { gecmis: x.gecmis?.filter((g) => g.sezon !== z.ad) } : {}) } : x)),
       ...(buSezon ? { sezonlar: v.sezonlar.map((sz) => (sz.id === z.id && sz.kadro ? { ...sz, kadro: sz.kadro.map((k) => (k.uye === u.id ? { ...k, durum: undefined, not: undefined } : k)) } : sz)) } : {}),
     }))
     s.kaydet('uye', `${u.ad} üyesini takıma geri aldı`)
@@ -851,12 +838,17 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
                     <Rozet c="#E07B39">{u.ayrilisDurum && u.ayrilisDurum !== 'tam' ? KADRO_DURUM[u.ayrilisDurum] : 'Ayrıldı'}</Rozet>
                   </div>
                   <div className="etk" style={{ fontSize: 12 }}>
-                    {[u.birim !== 'genel' ? birim(u.birim).kisa : '', u.ayrildi ? `${u.ayrildi.replace('-', '–')} sezonu` : '', u.ayrilisNot ?? ''].filter(Boolean).join(' · ')}
+                    {[u.birim !== 'genel' ? birim(u.birim).kisa : '', u.ayrildi ? `${u.ayrildi.replace('-', '–')} sezonu` : '', u.ayrilisNot ?? '', u.silinecek ? `Verileri ${tr.uzun(u.silinecek)} tarihinde silinecek` : ''].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 {cikarabilir(u) && (
                   <button type="button" className="btn ince kucuk" onClick={(e) => { e.stopPropagation(); geriAl(u) }}>
                     <I n="rotate" s={12} /> Geri al
+                  </button>
+                )}
+                {cikarabilir(u) && !u.silinecek && (
+                  <button type="button" className="btn ince kucuk" onClick={(e) => { e.stopPropagation(); setSilinen(u) }}>
+                    <I n="trash" s={12} /> Verilerini sil
                   </button>
                 )}
               </div>
@@ -896,8 +888,34 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
         </Pencere>
       )}
       {cikar && <UyeyiCikar u={cikar} kapat={() => setCikar(null)} />}
+      {silinen && <VeriSil u={silinen} kapat={() => setSilinen(null)} />}
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
     </div>
+  )
+}
+
+/** Ayrılan kişi giriş yapamadığı için silme isteğini kaptan başlatır. Silmeyi 14 gün sonra sunucu yapar (0018). */
+function VeriSil({ u, kapat }: { u: Uye; kapat: () => void }) {
+  const s = useS()
+  const tr = useTarih()
+  const sil = () => {
+    const tarih = gun(14)
+    s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: tarih } : x)) }))
+    s.kaydet('uye', `${u.ad} üyesinin verilerini silme listesine aldı`, `${tr.uzun(tarih)} tarihinde kalıcı olarak silinecek`)
+    s.tost(`Veriler ${tr.uzun(tarih)} tarihinde silinecek`)
+    kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={460}>
+      <h2>{u.ad} · verilerini sil</h2>
+      <div className="etk" style={{ margin: '4px 0 16px', lineHeight: 1.5 }}>
+        Kişi verilerinin silinmesini istediğinde kullan. Profili, mesajları, raporları, taahhütnamesi ve yüklediği dosyalar 14 gün sonra kalıcı olarak silinir, sezon arşivinde adı yerine “Eski üye” yazar. O güne kadar “Geri al” ile vazgeçebilirsin.
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <button type="button" className="btn ince" onClick={kapat}>Vazgeç</button>
+        <button type="button" className="btn kirmizi" onClick={sil}><I n="trash" s={14} /> 14 gün sonra sil</button>
+      </div>
+    </Pencere>
   )
 }
 
@@ -962,6 +980,7 @@ function UyeyiCikar({ u, kapat }: { u: Uye; kapat: () => void }) {
       <div className="form-satir">
         <label>Kısa not <span className="etk">(isteğe bağlı)</span></label>
         <input className="alan" value={not} placeholder="Ör. Mart 2026'da ayrıldı" onChange={(e) => setNot(e.target.value)} />
+        <div className="etk" style={{ fontSize: 12, marginTop: 4 }}>Sezon arşivinde takım üyeleri de görebilir. Sağlık, aile gibi özel bir neden yazma.</div>
       </div>
       <div className="satir" style={{ margin: '4px 0 14px' }}>
         <div style={{ flex: 1 }}>
