@@ -2541,3 +2541,6 @@ input.alan.eksik { border-color: #E5A11B; background: color-mix(in srgb, #F2A20C
   .sm-sonuc { max-height: none; }
   textarea.alan.sm-metin { min-height: 200px; }
 }
+
+/* Web sitesi sekmesinde bölüm düğmeleri çok: taşmak yerine alt satıra iner */
+.sarar .sekme { flex-wrap: wrap; }

@@ -1,14 +1,16 @@
 // Kaptan Paneli > Web sitesi: sitenin bütün ayarları tek yerde (sitedeki /admin panelinin yerine).
 import { useState, type ReactNode } from 'react'
 import { VARSAYILAN_ARACLAR, VARSAYILAN_SLAYTLAR, type SiteArac, type SiteSlayt } from '../data/siteIcerik'
+import type { SiteKayit } from '../data/siteSayfalar'
 import { useS } from '../store'
 import { disAc, I, Sekme } from '../ui'
 import { TakimDuzenle } from './Kaptan'
+import { SiteSayfasi } from './SiteSayfalari'
 import { Basvurular, Haberler, SiteSponsorlari, siteGorselYukle, type useBasvurular } from './SitePaneli'
 
-type Bolum = 'basvuru' | 'sponsor' | 'haber' | 'ana' | 'arac' | 'takim'
+type Bolum = 'basvuru' | 'sponsor' | 'haber' | 'ana' | 'arac' | 'takim' | SiteKayit
 // Üye kartları (PR #167) gelince buraya bir bölüm olarak eklenir
-const BOLUMLER: [Bolum, string][] = [['basvuru', 'Başvurular'], ['sponsor', 'Sponsorlar'], ['haber', 'Haberler'], ['ana', 'Ana ekran'], ['arac', 'Araçlar'], ['takim', 'Takım bilgileri']]
+const BOLUMLER: [Bolum, string][] = [['basvuru', 'Başvurular'], ['sponsor', 'Sponsorlar'], ['haber', 'Haberler'], ['ana', 'Ana ekran'], ['arac', 'Araçlar'], ['takim', 'Takım bilgileri'], ['site_iletisim', 'İletişim'], ['site_sponsor_sayfasi', 'Sponsor sayfası'], ['site_birimler', 'Birimler'], ['site_gecmis', 'Geçmiş'], ['site_sorular', 'Sorular']]
 
 export function WebSitesi({ basvurular }: { basvurular: ReturnType<typeof useBasvurular> }) {
   const s = useS()
@@ -27,13 +29,14 @@ export function WebSitesi({ basvurular }: { basvurular: ReturnType<typeof useBas
         <input className="alan" style={{ flex: 1, minWidth: 220, width: 'auto' }} placeholder="Site adresi (bir kez yazılır)" value={adres ?? kayitli} onChange={(e) => setAdres(e.target.value)} onBlur={adresYaz} />
         <button className="btn ince" disabled={!kayitli} onClick={() => disAc(kayitli)}><I n="link" s={14} /> Sitede gör</button>
       </div>
-      <div style={{ overflowX: 'auto' }}><Sekme secenek={BOLUMLER} deger={bolum} degis={setBolum} /></div>
+      <div className="sarar"><Sekme secenek={BOLUMLER} deger={bolum} degis={setBolum} /></div>
       {bolum === 'basvuru' && <Basvurular b={basvurular} />}
       {bolum === 'sponsor' && <SiteSponsorlari />}
       {bolum === 'haber' && <Haberler />}
       {bolum === 'ana' && <AnaEkran />}
       {bolum === 'arac' && <Araclar />}
       {bolum === 'takim' && <TakimDuzenle />}
+      {bolum.startsWith('site_') && <SiteSayfasi key={bolum} kayit={bolum as SiteKayit} />}
     </div>
   )
 }
@@ -53,7 +56,7 @@ function useTaslak<T extends { id: string }>(kayitli: T[]) {
   }
 }
 
-function Foto({ yol, klasor, degis }: { yol?: string; klasor: 'hero' | 'araclar'; degis: (u: string) => void }) {
+export function Foto({ yol, klasor, degis }: { yol?: string; klasor: 'hero' | 'araclar' | 'birimler'; degis: (u: string) => void }) {
   const s = useS()
   // "/..." yolları sitenin kendi dosyalarıdır; site adresi yazılıysa oradan gösterilir
   const src = yol?.startsWith('/') ? (s.veri.site_adres ? s.veri.site_adres + yol : '') : yol
@@ -65,7 +68,7 @@ function Foto({ yol, klasor, degis }: { yol?: string; klasor: 'hero' | 'araclar'
   )
 }
 
-function KaydetSatiri({ degisti, vazgec, kaydet, children }: { degisti: boolean; vazgec: () => void; kaydet: () => void; children?: ReactNode }) {
+export function KaydetSatiri({ degisti, vazgec, kaydet, children }: { degisti: boolean; vazgec: () => void; kaydet: () => void; children?: ReactNode }) {
   return (
     <div style={{ display: 'flex', gap: 8, position: 'sticky', bottom: -26, padding: '10px 0 26px', marginBottom: -26, background: 'var(--panel)' }}>
       {children}
