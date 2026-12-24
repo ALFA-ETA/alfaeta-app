@@ -14,14 +14,14 @@ const baslikli: Alan[] = [{ k: 'baslik', ad: 'Başlık' }, { k: 'aciklama', ad: 
 
 interface Sema { not: string; alanlar: Alan[]; liste?: boolean; sabit?: boolean }
 export const SEMALAR: Record<SiteKayit, Sema> = {
-  site_iletisim: { not: 'İletişim sayfasında ve sayfa altında görünür.', alanlar: [{ k: 'eposta', ad: 'E-posta' }, { k: 'adres', ad: 'Adres', tur: 'uzun' }, { k: 'haritaUrl', ad: 'Harita bağlantısı' }, { k: 'instagram', ad: 'Instagram' }, { k: 'youtube', ad: 'YouTube' }, { k: 'linkedin', ad: 'LinkedIn' }, { k: 'tiktok', ad: 'TikTok' }] },
+  site_iletisim: { not: 'İletişim sayfasında ve sayfa altında görünür. E-posta boş bırakılırsa sitede gizlenir, yalnız KVKK sayfasında kalır.', alanlar: [{ k: 'eposta', ad: 'E-posta' }, { k: 'adres', ad: 'Adres', tur: 'uzun' }, { k: 'haritaUrl', ad: 'Harita bağlantısı' }, { k: 'instagram', ad: 'Instagram' }, { k: 'youtube', ad: 'YouTube' }, { k: 'linkedin', ad: 'LinkedIn' }, { k: 'tiktok', ad: 'TikTok' }] },
   site_sponsor_sayfasi: { not: 'Sponsor sayfalarındaki yazılar. Paket yoksa paket bölümü sitede görünmez.', alanlar: [
     { k: 'turler', ad: 'Destek türleri', tur: 'liste', alt: baslikli },
     { k: 'nereye', ad: 'Destek nereye gidiyor', tur: 'liste', alt: baslikli },
     { k: 'sunulanlar', ad: 'Sponsora sunulanlar', tur: 'liste', alt: baslikli },
     { k: 'paketler', ad: 'Sponsorluk paketleri', tur: 'liste', alt: [{ k: 'ad', ad: 'Paket adı' }, { k: 'icerik', ad: 'İçindekiler (her satıra bir madde)', tur: 'satirlar' }] },
   ] },
-  site_birimler: { not: 'Birim sayfaları. Yeni birim sitenin koduna eklenir.', liste: true, sabit: true, alanlar: [{ k: 'ad', ad: 'Birim adı' }, { k: 'ozet', ad: 'Girişteki tek cümle', tur: 'uzun' }, { k: 'aciklama', ad: 'Kısa açıklama', tur: 'uzun' }, { k: 'detayAciklama', ad: 'Uzun açıklama', tur: 'uzun' }, { k: 'alanlar', ad: 'Çalışma alanları (her satıra bir alan)', tur: 'satirlar' }, { k: 'kart', ad: 'Küçük fotoğraf', tur: 'foto' }, { k: 'banner', ad: 'Geniş fotoğraf', tur: 'foto' }, { k: 'altSistemler', ad: 'Ne yapıyoruz', tur: 'liste', alt: baslikli }] },
+  site_birimler: { not: 'Birim sayfaları. Yeni birim sitenin koduna eklenir. Birim adı ya da küçük fotoğraf boş bırakılırsa hazır olan kalır.', liste: true, sabit: true, alanlar: [{ k: 'ad', ad: 'Birim adı' }, { k: 'ozet', ad: 'Girişteki tek cümle', tur: 'uzun' }, { k: 'aciklama', ad: 'Kısa açıklama', tur: 'uzun' }, { k: 'detayAciklama', ad: 'Uzun açıklama', tur: 'uzun' }, { k: 'alanlar', ad: 'Çalışma alanları (her satıra bir alan)', tur: 'satirlar' }, { k: 'kart', ad: 'Küçük fotoğraf', tur: 'foto' }, { k: 'banner', ad: 'Geniş fotoğraf', tur: 'foto' }, { k: 'altSistemler', ad: 'Ne yapıyoruz', tur: 'liste', alt: baslikli }] },
   site_gecmis: { not: 'Takımın yıl yıl geçmişi, en yenisi üstte. Yalnız kesinleşmiş sonuçları yazın.', liste: true, alanlar: [{ k: 'yil', ad: 'Yıl' }, { k: 'arac', ad: 'Araç (isteğe bağlı)' }, { k: 'olay', ad: 'Ne oldu', tur: 'uzun' }] },
   site_sorular: { not: 'Başvuru sayfasındaki soru ve cevaplar. Liste boşken bölüm görünmez.', liste: true, alanlar: [{ k: 'soru', ad: 'Soru' }, { k: 'cevap', ad: 'Cevap', tur: 'uzun' }] },
 }
@@ -78,6 +78,8 @@ export function SiteSayfasi({ kayit }: { kayit: SiteKayit }) {
   const degis = (y: unknown) => setTaslak((t) => ({ ilk: t?.ilk ?? canli, deger: y }))
   const kaydet = () => {
     if (JSON.stringify(taslak!.ilk) !== JSON.stringify(canli)) return s.tost('Bu bölüm sen düzenlerken değişti. Vazgeç deyip yeniden yap.')
+    const turler = ((deger as Nesne).turler as Nesne[] | undefined)?.map((x) => String(x.baslik).trim().toLocaleLowerCase('tr')).filter(Boolean) ?? []
+    if (new Set(turler).size < turler.length) return s.tost('Aynı başlıklı iki destek türü olamaz')
     // Boş satırlar ve baş/son boşlukları gitmesin
     const temiz = JSON.parse(JSON.stringify(deger, (_, v) => (typeof v === 'string' ? v.trim() : Array.isArray(v) ? v.filter((x) => typeof x !== 'string' || x.trim()) : v)))
     s.guncelle((v) => ({ ...v, [kayit]: temiz }))
@@ -87,7 +89,7 @@ export function SiteSayfasi({ kayit }: { kayit: SiteKayit }) {
   }
   return (
     <div style={{ maxWidth: 760, display: 'grid', gap: 10 }}>
-      <div className="s">{sema.not}</div>
+      <div className="s">{sema.not} Değiştirdiğiniz yazı sitenin İngilizce sayfasında da Türkçe görünür.</div>
       {sema.liste
         ? <Liste alanlar={sema.alanlar} sabit={sema.sabit} deger={deger as Nesne[]} degis={degis} />
         : <div className="blok"><Kayit alanlar={sema.alanlar} deger={deger as Nesne} degis={degis} /></div>}
