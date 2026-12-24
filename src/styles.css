@@ -2328,3 +2328,6 @@ button.pit-satir, button.pit-ad { text-align: left; }
 .bildirim-davet > div:nth-child(2) { flex: 1; min-width: 0; }
 .bildirim-davet-dugme { display: flex; gap: 8px; }
 @media (max-width: 640px) { .bildirim-davet { flex-wrap: wrap; } .bildirim-davet > div:nth-child(2) { flex-basis: 70%; } .bildirim-davet-dugme { width: 100%; } .bildirim-davet-dugme .btn { flex: 1; min-height: 44px; } }
+
+/* Web sitesi sekmesinde bölüm düğmeleri çok: taşmak yerine alt satıra iner */
+.sarar .sekme { flex-wrap: wrap; }
