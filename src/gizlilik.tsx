@@ -11,7 +11,7 @@ import { ZETA_IZIN_SURUM, zetaIzinBagla, zetaIzniVar } from './zeta'
 import { mezunMu, zaman, type DemoVeri, type Uye } from './data/demo'
 
 export const AYDINLATMA_SURUM = 1
-const ILETISIM = 'gtualfaeta@gmail.com'
+const ILETISIM = 'gtualfaeta@gtu.edu.tr'
 
 const METIN: { baslik: string; maddeler: string[] }[] = [
   { baslik: 'Verilerinden kim sorumlu?', maddeler: [
