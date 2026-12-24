@@ -623,7 +623,7 @@ export function SezonSayfasi() {
                     <div key={b}>
                       <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
                       <div style={{ textAlign: 'center', marginBottom: 8 }}>
-                        <Rozet c={bBilgi.renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={bBilgi.ikon} s={12} /> {bBilgi.kisa} · {l.length}</Rozet>
+                        <Rozet c={bBilgi.renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={bBilgi.ikon} s={12} /> {b === 'elektronik' ? bBilgi.ad : bBilgi.kisa} · {l.length}</Rozet>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${bBilgi.renk} 6%, var(--panel2))` }}>
                         {l.map((k) => {

@@ -298,7 +298,7 @@ export type KanalIzinler = Record<string, Record<string, 'evet' | 'hayir'>>
 
 export const BIRIMLER: Birim[] = [
   { id: 'genel', ad: 'Genel', kisa: 'Genel', renk: '#E0313B', ikon: 'flag' },
-  { id: 'elektronik', ad: 'Elektronik ve Gömülü Yazılım', kisa: 'Elektronik', renk: '#2E9E5B', ikon: 'zap' },
+  { id: 'elektronik', ad: 'Elektronik & Gömülü Yazılım', kisa: 'Elektronik', renk: '#2E9E5B', ikon: 'zap' },
   { id: 'mekanik', ad: 'Mekanik', kisa: 'Mekanik', renk: '#3E7BE0', ikon: 'cog' },
   { id: 'kompozit', ad: 'Kompozit', kisa: 'Kompozit', renk: '#E0782E', ikon: 'layers' },
   { id: 'sosyal', ad: 'Sosyal Medya ve Sponsorluk', kisa: 'Sosyal Medya', renk: '#B54AC4', ikon: 'camera' },

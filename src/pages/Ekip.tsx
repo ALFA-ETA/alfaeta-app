@@ -48,7 +48,7 @@ export default function Ekip() {
             return (
               <div key={b}>
                 <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
-                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {aktifUyeler.filter((u) => u.birim === b).length}</Rozet></div>
+                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {b === 'elektronik' ? birim(b).ad : birim(b).kisa} · {aktifUyeler.filter((u) => u.birim === b).length}</Rozet></div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${birim(b).renk} 6%, var(--panel2))` }}>
                   {l.map(kart)}
                   {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10 }}>Sonuç yok</div>}

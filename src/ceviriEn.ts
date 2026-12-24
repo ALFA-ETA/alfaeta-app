@@ -1205,6 +1205,7 @@ export const EN_EK: Record<string, string> = {
   "Elektronik Kaptanı": "Electronics Captain",
   "Elektronik Mühendisliği": "Electronics Engineering",
   "Elektronik ve Gömülü Yazılım": "Electronics and Embedded Software",
+  "Elektronik & Gömülü Yazılım": "Electronics & Embedded Software",
   "Elektronik · BMS": "Electronics · BMS",
   "Elektronik, Mekanik ve Kompozit listeleri arasında geç. Turuncu sayı o birimde alınacak malzeme sayısı.": "Switch between the unit lists. The orange number is how many materials that unit needs to buy.",
   "Elyaf": "Fiber",
