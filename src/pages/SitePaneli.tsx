@@ -112,7 +112,7 @@ function SiteSponsorlari() {
   }
   return (
     <div style={{ maxWidth: 760, display: 'grid', gap: 10 }}>
-      <div className="s">Web sitesindeki sponsorlar sayfasında ve sponsor şeridinde görünür.</div>
+      <div><h3 style={{ margin: 0 }}>Web sitesinde görünen sponsorlar</h3><div className="s">Sitenin sponsorlar sayfasındaki ve sponsor şeridindeki liste buradan değişir.</div></div>
       {liste.map((x, i) => (
         <div key={x.id} className="blok" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <label title="Logo yükle" style={{ width: 96, height: 64, borderRadius: 10, border: '1px solid var(--cizgi)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', overflow: 'hidden', flexShrink: 0 }}>

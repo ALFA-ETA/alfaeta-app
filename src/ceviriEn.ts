@@ -1679,6 +1679,8 @@ export const EN_EK: Record<string, string> = {
   "Birimin ilk mailine kendiliğinden eklenir, hatırlatmada yeniden gitmez. PDF, en çok 5 MB.": "Attached to the unit's first email automatically, not sent again with the follow-up. PDF, 5 MB at most.",
   "Sunum yok, mail eksiz gider": "No presentation, email goes without attachment",
   "PDF yükle": "Upload PDF",
+  "Web sitesinde görünen sponsorlar": "Sponsors shown on the website",
+  "Sitenin sponsorlar sayfasındaki ve sponsor şeridindeki liste buradan değişir.": "Edit the list on the website's sponsors page and sponsor strip here.",
   "Portfolyo bağlantısı (isteğe bağlı)": "Portfolio link (optional)",
   "Maile kendiliğinden eklenir": "Attached automatically",
   "Outlook'ta elle eklenir": "Attach by hand in Outlook",
