@@ -77,7 +77,7 @@ const SEVIYELER = [{ id: 'platin', ad: 'Platin' }, { id: 'altin', ad: 'Altın' }
 const dataUrl = (f: File) => new Promise<string>((ok, hata) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => hata(r.error); r.readAsDataURL(f) })
 
 /** Görsel sitede açılabilsin diye herkese açık 'site-medya' kovasına yüklenir (demo: veri adresi) */
-async function siteGorselYukle(f: File, klasor: 'sponsorlar' | 'haberler'): Promise<string> {
+export async function siteGorselYukle(f: File, klasor: 'sponsorlar' | 'haberler' | 'hero' | 'araclar'): Promise<string> {
   if (!sb) return dataUrl(f)
   const yol = `${klasor}/${Date.now()}-${f.name.replace(/[^a-zA-Z0-9.]+/g, '-')}`
   const { error } = await sb.storage.from('site-medya').upload(yol, f, { contentType: f.type })
@@ -85,7 +85,7 @@ async function siteGorselYukle(f: File, klasor: 'sponsorlar' | 'haberler'): Prom
   return sb.storage.from('site-medya').getPublicUrl(yol).data.publicUrl
 }
 
-export function Sponsorlar() {
+export function SiteSponsorlari() {
   const s = useS()
   const kayitli = s.veri.site_sponsorlar?.length ? s.veri.site_sponsorlar : VARSAYILAN_SPONSORLAR
   // taslak yoksa canlı liste görünür; ilk değişiklikte hangi listeden başlandığı saklanır
