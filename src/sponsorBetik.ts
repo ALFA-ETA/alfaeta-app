@@ -40,6 +40,12 @@ function gitti(id, m) {
   dizi.addLabel(GmailApp.getUserLabelByName(ETIKET) || GmailApp.createLabel(ETIKET))
 }
 
+function ekAl(e) {
+  var c = UrlFetchApp.fetch(ADRES + '/storage/v1/object/sign/dosyalar/' + e.ref.replace(/^sb:/, '') + '?token=' + e.imza, { muteHttpExceptions: true })
+  if (c.getResponseCode() !== 200) throw new Error('Tanıtım dosyası alınamadı, maili yeniden onayla')
+  return c.getBlob().setName(e.ad)
+}
+
 function gonder() {
   var is = cagir('al', { kota: MailApp.getRemainingDailyQuota() })
   // Yarıda kalanlar: gönderilenlerde varsa gitmiştir, yoksa gitmemiştir. İkisinde de kendiliğinden yeniden gönderilmez.
@@ -55,7 +61,7 @@ function gonder() {
         var gelen = GmailApp.getThreadById(t.dizi).getMessages().filter(function (x) { return !bizden(x) })
         if (!gelen.length) throw new Error('Yanıtlanacak mail Gmail\\'de bulunamadı')
         m = gelen[gelen.length - 1].createDraftReply(t.metin, { name: AD }).send()
-      } else m = GmailApp.createDraft(t.kime, t.konu, t.metin, { name: AD }).send()
+      } else m = GmailApp.createDraft(t.kime, t.konu, t.metin, t.ek ? { name: AD, attachments: [ekAl(t.ek)] } : { name: AD }).send()
     } catch (e) { return cagir('hata', { id: t.id, hata: String(e.message || e) }) }
     gitti(t.id, m)
   })

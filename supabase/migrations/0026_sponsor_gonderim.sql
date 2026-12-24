@@ -34,7 +34,7 @@ end $$;
 
 -- Sıraya giren metin, firmanın kaydında onaylanan metnin aynısı olmalı. Mail gidince kayıttaki metin kalkar; eski ekrandan ikinci onay da burada durur.
 create or replace function sponsor_gonderim_koru() returns trigger language plpgsql security definer set search_path = public as $$
-declare a sponsor_adaylari;
+declare a sponsor_adaylari; sunum text;
 begin
   if auth.uid() is null then return new; end if;
   if tg_op = 'UPDATE' then
@@ -50,6 +50,14 @@ begin
   if coalesce(new.veri->>'metin', '') !~ '\S' or length(new.veri->>'metin') > 4000 or length(coalesce(new.veri->>'imza', '')) > 500 or length(coalesce(new.veri->>'konu', '')) > 200
     or (new.veri->>'konu') ~ '[\r\n]' then raise exception 'Mail metni ya da konusu geçersiz'; end if;
   if concat(new.veri->>'konu', E'\n', new.veri->>'metin') ~ '\[[^]\n]*\]' then raise exception 'Mailde doldurulmamış yer var'; end if;
+  -- İlk mailde birimin o anki tanıtım dosyası gider; kaptanın gördüğünden başka ya da eksik dosyayla mail çıkmaz
+  if new.veri->>'tur' = 'mail' and jsonb_array_length(coalesce(a.veri->'gonderimler', '[]'::jsonb)) = 0 then
+    select x.veri->(a.veri->>'birim')->'ek'->>'ref' into sunum from tekil x where x.id = 'sponsorTanitim' and not x.arsiv;
+  end if;
+  if new.veri->'ek'->>'ref' is distinct from sunum then
+    raise exception 'Tanıtım dosyası değişmiş, sayfayı yenile'; end if;
+  if new.veri ? 'ek' and (coalesce(new.veri->'ek'->>'imza', '') !~ '^[A-Za-z0-9._-]+$' or coalesce(new.veri->'ek'->>'ref', '') !~ '^sb:sponsor/[a-z0-9/._-]+$' or coalesce(new.veri->'ek'->>'ad', '') !~ '\S') then
+    raise exception 'Tanıtım dosyası eklenemedi, tekrar dene'; end if;
   if new.veri->>'tur' = 'mail' then
     if coalesce(new.veri->>'kime', '') !~* '^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$' or new.veri->>'kime' is distinct from a.veri->>'eposta' then raise exception 'Firmanın mail adresini kontrol et'; end if;
     if coalesce(new.veri->>'konu', '') !~ '\S' or a.veri->'mail'->>'konu' is distinct from new.veri->>'konu' or a.veri->'mail'->>'metin' is distinct from new.veri->>'metin' then
@@ -120,7 +128,7 @@ begin
             (select x.dizi from sponsor_gonderimleri x where x.aday = g.aday and x.dizi is not null and x.durum = 'gonderildi' order by x.alindi desc limit 1));
         end if;
         update sponsor_gonderimleri set veri = veri || '{"durum":"gonderiliyor"}', alindi = now(), dizi = g.dizi where id = g.id;
-        yeni := yeni || jsonb_build_object('id', g.id, 'kime', g.veri->>'kime', 'konu', g.veri->>'konu', 'metin', concat_ws(E'\n\n', g.veri->>'metin', nullif(g.veri->>'imza', '')), 'dizi', g.dizi);
+        yeni := yeni || jsonb_build_object('id', g.id, 'kime', g.veri->>'kime', 'konu', g.veri->>'konu', 'metin', concat_ws(E'\n\n', g.veri->>'metin', nullif(g.veri->>'imza', '')), 'dizi', g.dizi, 'ek', g.veri->'ek');
       end loop;
     end if;
     return jsonb_build_object('takili', takili, 'yeni', yeni);
@@ -131,7 +139,7 @@ begin
     update sponsor_gonderimleri set veri = (veri - 'hata') || '{"durum":"gonderildi"}', dizi = coalesce(p_veri->>'dizi', dizi), mesaj = p_veri->>'mesaj' where id = g.id;
     if g.veri->>'tur' = 'mail' then
       update sponsor_adaylari set veri = (veri - 'mail') || jsonb_build_object('temas', bugun, 'durum', case when veri->>'durum' = 'yazilacak' then 'yazildi' else veri->>'durum' end,
-        'gonderimler', coalesce(veri->'gonderimler', '[]'::jsonb) || jsonb_build_object('id', g.id, 'kisi', g.veri->>'kisi', 'tarih', bugun, 'konu', g.veri->>'konu', 'metin', g.veri->>'metin')) where id = g.aday;
+        'gonderimler', coalesce(veri->'gonderimler', '[]'::jsonb) || jsonb_strip_nulls(jsonb_build_object('id', g.id, 'kisi', g.veri->>'kisi', 'tarih', bugun, 'konu', g.veri->>'konu', 'metin', g.veri->>'metin', 'ek', g.veri->'ek'->>'ad'))) where id = g.aday;
     else
       update sponsor_yazilari set veri = (veri - 'iade') || jsonb_build_object('durum', 'gonderildi', 'zaman', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) where id = g.veri->>'yazi';
       update sponsor_adaylari set veri = veri || jsonb_build_object('temas', bugun) where id = g.aday;

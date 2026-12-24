@@ -2513,6 +2513,10 @@ textarea.alan.sm-metin { min-height: 260px; }
 .bosluklu > textarea.alan { position: relative; display: block; background: transparent; }
 .bosluklu mark { color: transparent; background: color-mix(in srgb, #F2A20C 48%, transparent); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 input.alan.eksik { border-color: #E5A11B; background: color-mix(in srgb, #F2A20C 14%, var(--panel2)); } input.alan.eksik::placeholder { color: var(--yazi); opacity: .7; }
+.st-satir { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--cizgi); } .st-satir > b { padding-top: 5px; font-size: 13.5px; }
+.st-satir > div { display: grid; gap: 8px; min-width: 0; } .st-is { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .st-is .alan { flex: 1; min-width: 160px; } .st-is .ek { max-width: 100%; overflow-wrap: anywhere; }
+.st-bosluk { margin-left: auto; }
+@media (max-width: 560px) { .st-bosluk { flex-basis: 100%; height: 0; margin-top: -8px; } .st-satir { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 .sm-imza { white-space: pre-line; color: var(--soluk); font-size: 13px; line-height: 1.5; }
 .sm-yazisma { display: grid; gap: 10px; max-height: 260px; overflow-y: auto; margin-bottom: 14px; }
 .sm-yazisma > div { background: var(--panel2); border-radius: 10px; padding: 9px 12px; margin-right: 8%; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; } .sm-yazisma > .biz { margin: 0 0 0 8%; }

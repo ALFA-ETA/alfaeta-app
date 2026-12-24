@@ -67,7 +67,7 @@ const olmayan = new Set<string>()
 class TabloYok extends Error {}
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
-const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'sponsorKaliplari', 'sponsorGonderim'] as const
+const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'sponsorKaliplari', 'sponsorGonderim', 'sponsorTanitim'] as const
 
 /** Sunucuda var olduğunu bildiğimiz kayıtlar: bunlar UPDATE ile, yeniler INSERT ile yazılır (RLS ekleme kuralı başkasının kaydına tepki vermeyi engellemesin) */
 const bilinen = new Set<string>()

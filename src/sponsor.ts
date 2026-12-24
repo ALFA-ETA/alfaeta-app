@@ -27,6 +27,8 @@ export const SPONSOR_DURUM: Record<SponsorAsama, [string, string]> = {
   hatirlat: ['Hatırlatma zamanı', '#E0782E'], gorusuluyor: ['Görüşülüyor', '#8B5CF6'], oldu: ['Sponsor oldu', '#2E9E5B'], olmadi: ['Olmadı', '#6B7280'],
 }
 export const sonGonderim = (a: SponsorAday) => a.gonderimler?.at(-1)
+/** İlk maile eklenen birim sunumu; hatırlatmada yeniden gönderilmez */
+export const tanitimEki = (a: SponsorAday, v: DemoVeri) => (a.gonderimler?.length ? undefined : v.sponsorTanitim?.[a.birim]?.ek)
 /** Firmayla yazışma, eskiden yeniye. Yetkisi olmayana sunucu bu kayıtları göndermez; demo sürümünde aynı kural burada uygulanır */
 export const sponsorYazilari = (v: DemoVeri, a: SponsorAday, u: Uye): SponsorYazi[] =>
   sponsorOnayci(u) || a.sorumlu === u.id ? (v.sponsorYazilari ?? []).filter((y) => y.aday === a.id).sort((x, y) => x.zaman.localeCompare(y.zaman)) : []
@@ -70,9 +72,12 @@ export const outlookAdresi = (kime: string, konu: string, metin: string) =>
   `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(kime)}&subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}`
 
 /** Yazarken anında gösterilen uyarılar: cihazda çalışır, ZETA hakkı harcamaz */
-export function mailDenetle(a: SponsorAday, konu: string, metin: string): string[] {
+export function mailDenetle(a: SponsorAday, konu: string, metin: string, ekVar = false): string[] {
   const l: string[] = [], tum = `${konu}\n${metin}`
   if (/\[[^\]\n]*\]/.test(tum)) l.push('Köşeli parantezli yerleri doldur.')
+  const ekSozu = /(?<!\p{L})(ekte(ki)?|ekli|ekimizde)(?!\p{L})/iu.test(metin)
+  if (ekVar && metin.trim() && !ekSozu) l.push('Maile sunum eklenecek ama metinde geçmiyor. Ör. "Çalışmalarımızı ekteki sunumumuzda görebilirsiniz."')
+  if (!ekVar && ekSozu) l.push('Metin ekten söz ediyor ama bu mailde ek yok.')
   if (konu.length > 70) l.push('Konu uzun, telefonda yarıda kesilir. 70 karakteri geçmesin.')
   if (metin.trim() && !firmaAnahtari(metin).includes(firmaAnahtari(a.firma))) l.push('Metinde firmanın adı geçmiyor. Toplu mail gibi durur, spam\'e düşebilir.')
   // Birimlerin gerçekte kullandığı şablon maildeki eksikler

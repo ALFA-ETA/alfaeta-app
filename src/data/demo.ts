@@ -108,15 +108,19 @@ export interface SponsorAday {
   /** Firmanın verebileceği destek; istek ise bizim talep ettiğimiz. temas: son iletişime geçme günü (mail gönderilince kendiliğinden dolar) */
   destek?: string; temas?: string; web?: string; istek?: string; /** İsteneni araçta nerede kullanacağımız ve neden bu firma: mail kalıbını doldurur */ kullanim?: string; neden?: string; not?: string; ekleyen: string; zaman: string
   mail?: { konu: string; metin: string; durum: 'taslak' | 'onayda'; yazan: string; iade?: { kisi: string; metin: string; zaman: string } }
-  gonderimler?: { /** Uygulamadan gittiyse sıradaki kaydı (0026) */ id?: string; kisi: string; tarih: string; konu: string; metin: string }[]
+  gonderimler?: { /** Uygulamadan gittiyse sıradaki kaydı (0026) */ id?: string; kisi: string; tarih: string; konu: string; metin: string; /** Uygulamadan eklenen dosyanın adı */ ek?: string }[]
 }
 /** Kaptanın onaylayıp sıraya koyduğu mail. durum'u sunucu ilerletir (0026); geri: mail geri döndü ya da firma cevap yazdığı için durdu */
 export interface SponsorGonderim {
   id: string; aday: string; tur: 'mail' | 'yanit'; yazi?: string; kime: string; konu: string; metin: string; imza: string; kisi: string; zaman: string
   durum: 'bekliyor' | 'gonderiliyor' | 'gonderildi' | 'hata' | 'geri'; hata?: string
+  /** Birimin tanıtım dosyası; imza: betiğin dosyayı indirebildiği yedi günlük izin */
+  ek?: { ad: string; ref: string; imza: string }
 }
 /** Sponsor maili kalıbı; {firma} gibi yerler mail açılınca dolar (src/sponsorKalip.ts) */
 export interface MailKalip { konu: string; metin: string }
+/** Birimin ilk maile eklenen sunumu ve portfolyo sayfası */
+export interface SponsorTanitim { ek?: Ek; portfolyo?: string }
 /** Firmanın cevabı ve bizim yanıtımız. Ayrı tablodadır: yalnız kaptanlar ve firmayla iletişime geçen üye okur (0025) */
 export interface SponsorYazi {
   id: string; aday: string; tur: 'gelen' | 'giden'; metin: string; kisi: string; zaman: string
@@ -576,6 +580,7 @@ export interface DemoVeri {
   sponsorGonderim?: { yol: 'uygulama' | 'outlook' }
   /** Kaptanların değiştirdiği kalıplar; olmayanlar koddaki hâliyle kullanılır */
   sponsorKaliplari?: Record<string, MailKalip>
+  sponsorTanitim?: Partial<Record<BirimId, SponsorTanitim>>
 }
 
 export function demoVeri(): DemoVeri {

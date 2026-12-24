@@ -36,6 +36,7 @@ export function KalipPencere({ kapat }: { kapat: () => void }) {
       <div className="form-satir"><label htmlFor="sk-metin">Metin</label><textarea id="sk-metin" ref={alan} className="alan sm-metin" maxLength={3000} value={k.metin} onChange={(e) => set({ metin: e.target.value })} /></div>
       <div className="sk-alanlar"><span className="etk">Üye doldurur</span>{Object.values(ALAN_ADI).map(([x]) => <button key={x} type="button" className="btn ince kucuk" onClick={() => koy(x)}>{x}</button>)}</div>
       <div className="sk-alanlar"><span className="etk">Kendiliğinden dolar</span>{OTOMATIK.map((x) => <button key={x} type="button" className="btn ince kucuk" onClick={() => koy(x)}>{x}</button>)}</div>
+      {id.startsWith('ilk-') && <p className="etk" style={{ margin: '10px 0 0', fontSize: 12.5 }}>{'{ek}'} ve {'{portfolyo}'} geçen satır, birimin sunumu ya da bağlantısı yoksa yazılmaz. <button type="button" style={{ textDecoration: 'underline' }} onClick={() => { kapat(); s.git({ sayfa: 'kaptan', sekme: 'sponsor' }) }}>Sunumları yönet</button></p>}
       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
         <button type="button" className="btn ince" onClick={() => set({ konu: KALIPLAR[id].konu, metin: KALIPLAR[id].metin })}><I n="rotate" s={13} /> Varsayılana dön</button>
         <span style={{ marginLeft: 'auto' }} />

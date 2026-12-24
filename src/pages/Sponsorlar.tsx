@@ -2,8 +2,9 @@
 // Uygulama maili kendisi göndermez: onaylayan kişi Outlook'ta takım hesabından gönderir, sonra burada işaretler.
 import { useState } from 'react'
 import { birim, bugunStr, mezunMu, type BirimId, type SponsorAday } from '../data/demo'
+import { dosyaIzni } from '../depo'
 import { yeniId } from '../hesap'
-import { acikGonderim, acikYanit, firmaAnahtari, mailDenetle, mailGecerli, mailImza, mailYazilir, outlookAdresi, sonGonderim, SPONSOR_DURUM, sponsorAsama, sponsorDuzenler, sponsorOnayci, sponsorYazilari, TAKIM_MAILI, uygulamadanGider } from '../sponsor'
+import { acikGonderim, acikYanit, firmaAnahtari, mailDenetle, mailGecerli, mailImza, mailYazilir, outlookAdresi, sonGonderim, SPONSOR_DURUM, tanitimEki, sponsorAsama, sponsorDuzenler, sponsorOnayci, sponsorYazilari, TAKIM_MAILI, uygulamadanGider } from '../sponsor'
 import { BOSLUK, BoslukluMetin } from '../BoslukluMetin'
 import { alanParcasi, ilkKalip, kalipAl, kalipAlanlari, kalipDoldur, nedenSorunu, type KalipAlan } from '../sponsorKalip'
 import { KalipPencere } from '../SponsorKalipPencere'
@@ -11,7 +12,7 @@ import { AktarPencere } from '../SponsorAktarPencere'
 import { GonderimPencere } from '../SponsorGonderimPencere'
 import { CevapPencere, YanitPencere } from '../SponsorYanit'
 import { useS } from '../store'
-import { birimSecenek, disAc, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust } from '../ui'
+import { birimSecenek, disAc, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, useTarih, Ust } from '../ui'
 import ZetaMail from '../ZetaMail'
 
 // Sosyal medya ekibi sponsor aramaz (Enes, 23.12): listesi yoktur, diğer listeleri yalnız okur
@@ -84,7 +85,7 @@ function FirmaPencere({ a, birimi, ac, kapat }: { a?: SponsorAday; birimi: Birim
           <div className="form-satir"><label htmlFor="sp-not">Not</label><textarea id="sp-not" className="alan" maxLength={1000} value={f.not} onChange={(e) => set({ not: e.target.value })} placeholder="Ör. telefonla görüştük, ocakta tekrar yazacağız" /></div>
         </fieldset>
         {!!a?.gonderimler?.length && <div className="form-satir"><label>Gönderilen mailler</label>{a.gonderimler.map((g, i) => (
-          <details key={i} className="sm-giden"><summary>{tr.kisa(g.tarih)} · <span translate="no">{g.konu}</span></summary><p className="secilebilir" translate="no">{g.metin}</p><span className="etk">{s.uye(g.kisi)?.ad ?? 'Eski üye'} gönderdi</span></details>
+          <details key={i} className="sm-giden"><summary>{tr.kisa(g.tarih)} · <span translate="no">{g.konu}</span></summary><p className="secilebilir" translate="no">{g.metin}</p>{g.ek && <p className="etk">Ek: <span translate="no">{g.ek}</span></p>}<span className="etk">{s.uye(g.kisi)?.ad ?? 'Eski üye'} gönderdi</span></details>
         ))}</div>}
         {a && <div className="etk" style={{ fontSize: 13, marginBottom: 12 }}>Ekleyen: <span translate="no">{s.uye(a.ekleyen)?.ad ?? 'Eski üye'}</span> · {tr.kisa(a.zaman.slice(0, 10))}</div>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -119,7 +120,9 @@ function MailPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }) {
   const [acildi, setAcildi] = useState(false)
   const [iade, setIade] = useState<string>()
   const onayda = a.mail?.durum === 'onayda'
-  const uyarilar = mailDenetle({ ...a, istek: alan.istek }, konu, metin)
+  const ek = tanitimEki(a, s.veri)
+  const [suruyor, setSuruyor] = useState(false)
+  const uyarilar = mailDenetle({ ...a, istek: alan.istek }, konu, metin, !!ek)
   // Metne elle dokunulmadıysa alanlar kalıbı yeniden doldurur; dokunulduysa yalnız o parça, alana girerken bulunan yerinde değişir
   const [yer, setYer] = useState({ konu: -1, metin: -1 })
   const alanGir = (k: KalipAlan) => {
@@ -151,13 +154,17 @@ function MailPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }) {
   }
   const otomatik = uygulamadanGider(s.veri), takilan = acikGonderim(s.veri, a)
   // Onaylanan metin önce firmanın kaydına, sonra sıraya yazılır; sunucu ikisinin aynı olduğunu denetler
-  const siraya = () => {
+  const siraya = async () => {
     if (eksik()) return s.tost(eksik())
+    setSuruyor(true)
+    const izin = ek?.ref ? await dosyaIzni(ek.ref).catch(() => null) : null
+    setSuruyor(false)
+    if (ek && !izin) return s.tost('Sunum maile eklenemedi, tekrar dene')
     const k = konu.trim(), m = metin.trim(), zaman = new Date().toISOString()
     s.guncelle((v) => ({
       ...v,
       sponsorAdaylari: v.sponsorAdaylari!.map((x) => (x.id === a.id ? { ...x, ...alanKaydi(), mail: { konu: k, metin: m, durum: 'onayda', yazan: x.mail?.yazan ?? ben.id } } : x)),
-      sponsorGonderimleri: [...v.sponsorGonderimleri!.filter((g) => !(g.aday === a.id && g.durum === 'hata')), { id: yeniId('sg'), aday: a.id, tur: 'mail', kime: a.eposta!, konu: k, metin: m, imza, kisi: ben.id, zaman, durum: 'bekliyor' }],
+      sponsorGonderimleri: [...v.sponsorGonderimleri!.filter((g) => !(g.aday === a.id && g.durum === 'hata')), { id: yeniId('sg'), aday: a.id, tur: 'mail', kime: a.eposta!, konu: k, metin: m, imza, kisi: ben.id, zaman, durum: 'bekliyor', ...(ek && izin ? { ek: { ad: ek.ad, ref: ek.ref!, imza: izin } } : {}) }],
     }))
     s.kaydet('uye', hatirlatma ? 'Sponsor hatırlatma mailini onayladı' : 'Sponsor mailini onayladı', a.firma); s.tost('Onaylandı, birkaç dakika içinde gider'); kapat()
   }
@@ -185,19 +192,21 @@ function MailPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }) {
           <div className="form-satir"><label htmlFor="sm-konu">Konu</label><input id="sm-konu" className={`alan${BOSLUK.test(konu) ? ' eksik' : ''}`} maxLength={200} value={konu} onChange={(e) => setKonu(e.target.value)} /></div>
           <div className="form-satir"><label htmlFor="sm-metin">Mail</label><BoslukluMetin id="sm-metin" deger={metin} degis={setMetin} placeholder={hatirlatma ? 'Önceki maili hatırlat, isteği tek cümleyle yinele.' : 'Kim olduğun, neden bu firma, ne istediğin, karşılığında ne sunduğumuz, sonda tek bir soru.'} /></div>
           <div className="sm-imza" translate="no">{imza}</div>
+          {ek ? <div className="st-is" style={{ marginTop: 10 }}><EkKart e={ek} /><span className="etk">{otomatik ? 'Maile kendiliğinden eklenir' : "Outlook'ta elle eklenir"}</span></div>
+            : !hatirlatma && <div className="etk" style={{ fontSize: 12.5, marginTop: 8 }}>Bu birimin sunumu yok, mail eksiz gider.{onayci && ' Kaptan Paneli > Sponsorlar\'dan ekleyebilirsin.'}</div>}
           {(metin !== dolu.metin || konu !== dolu.konu) && <button type="button" className="btn ince kucuk" style={{ marginTop: 10 }} onClick={() => { setKonu(dolu.konu); setMetin(dolu.metin) }}><I n="rotate" s={13} /> Kalıba dön</button>}
           {uyarilar.length > 0 && <ul className="sm-uyari">{uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
         </div>
         <ZetaMail a={a} konu={konu} metin={metin} setKonu={setKonu} setMetin={setMetin} />
       </div>
-      {acildi && <div className="not-kutu" style={{ marginTop: 12 }}><I n="mail" s={15} /><span>Outlook açıldı. Gönderenin {TAKIM_MAILI} olduğunu kontrol et ve gönder, sonra buradan "Gönderdim"e bas. Metin boş geldiyse <button type="button" style={{ textDecoration: 'underline' }} onClick={() => navigator.clipboard.writeText(tam).then(() => s.tost('Mail metni kopyalandı'), () => s.tost('Kopyalanamadı'))}>metni kopyala</button>.</span></div>}
+      {acildi && <div className="not-kutu" style={{ marginTop: 12 }}><I n="mail" s={15} /><span>Outlook açıldı. Gönderenin {TAKIM_MAILI} olduğunu kontrol et{ek && <>, <b translate="no">{ek.ad}</b> dosyasını indirip ekle</>} ve gönder, sonra buradan "Gönderdim"e bas. Metin boş geldiyse <button type="button" style={{ textDecoration: 'underline' }} onClick={() => navigator.clipboard.writeText(tam).then(() => s.tost('Mail metni kopyalandı'), () => s.tost('Kopyalanamadı'))}>metni kopyala</button>.</span></div>}
       {iade !== undefined && <div className="form-satir" style={{ marginTop: 12 }}><label htmlFor="sm-iade">Neyi düzeltsin?</label><input id="sm-iade" className="alan" autoFocus maxLength={300} value={iade} onChange={(e) => setIade(e.target.value)} /></div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
         {onayci && onayda && (iade === undefined ? <button type="button" className="btn ince" onClick={() => setIade('')}>Geri gönder</button> : <button type="button" className="btn ince" onClick={geri}>Notla geri gönder</button>)}
         <span style={{ marginLeft: 'auto' }} />
         {!onayda && <button type="button" className="btn ince" onClick={() => sakla('taslak')}>Taslağı kaydet</button>}
         {!onayci ? <button type="button" className="btn" onClick={() => sakla('onayda')}>Onaya gönder</button>
-          : otomatik ? <button type="button" className="btn" onClick={siraya}>Onayla ve gönder</button>
+          : otomatik ? <button type="button" className="btn" disabled={suruyor} onClick={() => void siraya()}>Onayla ve gönder</button>
           : <><button type="button" className={acildi ? 'btn ince' : 'btn'} onClick={ac}>{onayda ? "Onayla ve Outlook'ta aç" : "Outlook'ta aç"}</button>{acildi && <button type="button" className="btn" onClick={gonderdim}>Gönderdim</button>}</>}
       </div>
     </Pencere>

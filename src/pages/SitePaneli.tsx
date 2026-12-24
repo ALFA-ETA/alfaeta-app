@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { TAKIM_BILGI } from '../data/demo'
 import { VARSAYILAN_SPONSORLAR, type SiteSponsor } from '../data/sponsorlar'
 import { sb } from '../online'
+import { BirimSunumlari } from '../SponsorTanitim'
 import { useS } from '../store'
 import { disAc, I, Secici, Sekme } from '../ui'
 
@@ -85,7 +86,9 @@ async function logoYukle(f: File): Promise<string> {
   return sb.storage.from('site-medya').getPublicUrl(yol).data.publicUrl
 }
 
-export function Sponsorlar() {
+export const Sponsorlar = () => <><BirimSunumlari /><SiteSponsorlari /></>
+
+function SiteSponsorlari() {
   const s = useS()
   const kayitli = s.veri.site_sponsorlar?.length ? s.veri.site_sponsorlar : VARSAYILAN_SPONSORLAR
   // taslak yoksa canlı liste görünür; ilk değişiklikte hangi listeden başlandığı saklanır

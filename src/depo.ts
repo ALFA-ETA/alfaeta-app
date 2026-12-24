@@ -95,6 +95,13 @@ export async function dosyaUrl(ref: string): Promise<string | null> {
   return istek
 }
 
+/** Sponsor Gmail'indeki betiğin tek bir dosyayı yedi gün indirebileceği izin (src/sponsorBetik.ts) */
+export async function dosyaIzni(ref: string): Promise<string | null> {
+  if (!sb) return 'demo'
+  const { data } = await sb.storage.from(KOVA).createSignedUrl(ref.slice(3), 7 * 86400)
+  return data ? new URL(data.signedUrl).searchParams.get('token') : null
+}
+
 /** Önbellekte hazır adres varsa hemen döndürür (resim titremesin diye) */
 export const depoOnbellek = (ref: string): string | null => { const v = adresler.get(ref); return v && v.bitis > Date.now() ? v.url : null }
 export const depoRef = (r?: string | null) => !!r && (r.startsWith('sb:') || r.startsWith('idb:'))
