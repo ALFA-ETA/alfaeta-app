@@ -1,12 +1,17 @@
 // Dosya deposu (11.12.2026, online öncesi şart): dosyanın kendisi saklanır, kayıtta sadece referansı durur.
 //  - Demo: tarayıcının IndexedDB'si → "idb:<id>" (sadece o cihazda)
 //  - Online: Supabase Storage, özel "dosyalar" kovası → "sb:<yol>" (takım üyeleri imzalı, süreli adresle açar)
+//  - Online, büyük dosyalar: Azure Blob → "az:<yol>" (VITE_AZURE=1 iken; adresi az-imza işlevi verir, kurallar 0027'de)
 // Eski kayıtlarda data: ya da http adresi olabilir, olduğu gibi kullanılır.
 import { ONLINE, sb } from './online'
 
 const DB = 'alfaeta-ses', DEPO = 'kayitlar' // sesli mesajlar için açılan veritabanı, tüm dosyalar için kullanılır
 const KOVA = 'dosyalar'
 export const DOSYA_SINIR = 50 * 1024 * 1024 // Supabase ücretsiz planda dosya başı 50 MB
+export const AZ_ACIK = ONLINE && import.meta.env.VITE_AZURE === '1'
+const AZ_SINIR = 500 * 1024 * 1024 // 0027'deki sınırla aynı; indirirken dosyanın tamamı belleğe alınır
+/** Arşiv, rapor ve TTR dosyaları hep Azure'a; sohbet ve test ekleri 5 MB'tan büyükse. Kalanlar Supabase'de. */
+const azureMi = (klasor: string, boyut: number) => AZ_ACIK && boyut > 0 && (/^(arsiv|rapor|ttr)\//.test(klasor) || (/^(kanal|test)(\/|$)/.test(klasor) && boyut > 5 * 1024 * 1024))
 
 function ac(): Promise<IDBDatabase> {
   return new Promise((ok, hata) => {
@@ -19,12 +24,31 @@ const yeniAnahtar = () => `${Date.now().toString(36)}${Math.floor(Math.random() 
 /** Depoda güvenli dosya adı: Türkçe harfler sadeleşir, boşluk tire olur */
 const guvenliAd = (ad: string) => ad.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-80) || 'dosya'
 
+/** Klasör adında Türkçe harf ve özel karakter kalmaz (çalışma alanı adları: "Şasi/Rollcage Sistemi"); iki depo da kabul etmez */
+const guvenliKlasor = (k: string) => k.replace(/^\/+|\/+$/g, '').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w ./-]+/g, '-')
+
+async function azImza(islem: 'oku' | 'yukle', yol: string, boyut?: number): Promise<string> {
+  const { data, error } = await sb!.functions.invoke('az-imza', { body: { islem, yol, boyut } })
+  if (error) {
+    const g = await (error as { context?: Response }).context?.json?.().catch(() => null) as { hata?: string } | null
+    throw new Error(g?.hata ?? error.message)
+  }
+  return data.url
+}
+
 /** Dosyayı saklar ve referansını döndürür. klasor: ör. "arsiv/2026-27/elektronik", "rapor", "ses" */
 export async function dosyaYukle(blob: Blob, ad: string, klasor: string): Promise<string> {
-  if (blob.size > DOSYA_SINIR) throw new Error(`Dosya ${Math.round(DOSYA_SINIR / 1048576)} MB sınırını aşıyor`)
+  const azure = azureMi(klasor, blob.size), sinir = azure ? AZ_SINIR : DOSYA_SINIR
+  if (blob.size > sinir) throw new Error(`Dosya ${Math.round(sinir / 1048576)} MB sınırını aşıyor`)
   const id = yeniAnahtar()
   if (ONLINE && sb) {
-    const yol = `${klasor.replace(/^\/+|\/+$/g, '')}/${id}-${guvenliAd(ad)}`
+    const yol = `${guvenliKlasor(klasor)}/${id}-${guvenliAd(ad)}`
+    if (azure) {
+      const url = await azImza('yukle', yol, blob.size)
+      const r = await fetch(url, { method: 'PUT', body: blob, headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': blob.type || 'application/octet-stream' } })
+      if (!r.ok) throw new Error(`Dosya yüklenemedi: Azure ${r.status}`)
+      return `az:${yol}`
+    }
     const { error } = await sb.storage.from(KOVA).upload(yol, blob, { contentType: blob.type || undefined, upsert: false })
     if (error) throw new Error(`Dosya yüklenemedi: ${error.message}`)
     return `sb:${yol}`
@@ -73,7 +97,7 @@ export async function depoOnHazirla(refs: (string | undefined | null)[]): Promis
 
 /** Gösterilebilir/oynatılabilir adres. sb: için 24 saatlik imzalı adres üretilir, eşzamanlı istekler tekilleştirilir. */
 export async function dosyaUrl(ref: string): Promise<string | null> {
-  if (!ref.startsWith('idb:') && !ref.startsWith('sb:')) return ref
+  if (!depoRef(ref)) return ref
   const v = adresler.get(ref); if (v && v.bitis > Date.now()) return v.url
   const suruyor = bekleyen.get(ref); if (suruyor) return suruyor
   const istek = (async (): Promise<string | null> => {
@@ -83,6 +107,11 @@ export async function dosyaUrl(ref: string): Promise<string | null> {
         const url = URL.createObjectURL(b); adresler.set(ref, { url, bitis: Infinity }); return url
       }
       if (!sb) return null
+      if (ref.startsWith('az:')) {
+        const url = await azImza('oku', ref.slice(3)).catch(() => null)
+        if (url) adresler.set(ref, { url, bitis: Date.now() + ONBELLEK_MS })
+        return url
+      }
       const { data, error } = await sb.storage.from(KOVA).createSignedUrl(ref.slice(3), IMZA_SURE_SN)
       if (error || !data) return null
       adresler.set(ref, { url: data.signedUrl, bitis: Date.now() + ONBELLEK_MS })
@@ -97,7 +126,7 @@ export async function dosyaUrl(ref: string): Promise<string | null> {
 
 /** Önbellekte hazır adres varsa hemen döndürür (resim titremesin diye) */
 export const depoOnbellek = (ref: string): string | null => { const v = adresler.get(ref); return v && v.bitis > Date.now() ? v.url : null }
-export const depoRef = (r?: string | null) => !!r && (r.startsWith('sb:') || r.startsWith('idb:'))
+export const depoRef = (r?: string | null) => !!r && /^(sb|az|idb):/.test(r)
 
 /** Küçültülmüş resim (data: adresi) online'da depoya yüklenir ve referansı döner; demoda olduğu gibi kayıtta kalır.
  *  Profil fotoğrafı, emoji, galeri ve kapak böylece her satırda base64 taşımaz (realtime ve ilk yükleme hafifler). */
@@ -112,7 +141,16 @@ export async function resimYukle(dataUrl: string, ad: string, klasor: string): P
 export async function dosyaOku(ref: string): Promise<Blob | null> {
   if (ref.startsWith('idb:')) return (await yerelOku(ref.slice(4))) ?? null
   if (ref.startsWith('sb:')) { if (!sb) return null; const { data } = await sb.storage.from(KOVA).download(ref.slice(3)); return data ?? null }
-  try { return await (await fetch(ref)).blob() } catch { return null }
+  try {
+    const url = await dosyaUrl(ref); if (!url) return null
+    const r = await fetch(url); return r.ok || !ref.startsWith('az:') ? await r.blob() : null
+  } catch { return null }
+}
+
+/** Azure'daki toplam kullanım (bayt); Azure kapalıysa null */
+export async function depoDurum(): Promise<{ kullanilan: number; kota: number } | null> {
+  if (!AZ_ACIK || !sb) return null
+  return (await sb.rpc('az_durum')).data ?? null
 }
 
 /** Dosyayı bilgisayara kaydeder (uygulamada İndirilenler, tarayıcıda indirme). Bulunamazsa false. */

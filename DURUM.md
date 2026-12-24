@@ -7,6 +7,10 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
+- 24.12.2026 (Azure dosya deposu, Enes istedi, Claude yazdı; KAPALI, v0.7.0'a girmez):
+  - `src/depo.ts` büyük dosyaları `az:<yol>` referansıyla Azure Blob'a yollar; adresi `az-imza` işlevi imzalar, yetki ve kota `0027_azure_depo.sql` içinde. `VITE_AZURE=0` iken hiçbir şey değişmez.
+  - Hesap silinince kişinin Azure'daki dosyalarını da `dosya-temizle` siler.
+  - İmza Azure SDK'sıyla karşılaştırıldı, veritabanı kuralları yerel Postgres'te denendi. Gerçek Azure hesabıyla denenmedi, hiçbir sunucu adımı canlıda değil. Açma adımları: `supabase/KURULUM.md` bölüm 6.
 - 22.12.2026 (iki adımlı giriş, Enes istedi, Claude yazdı; sürüm numarası değişmedi, Enes 23.12'de v0.7.0'a aldı):
   - Ayarlar > Hesabım > İki adımlı giriş (`src/ikiAdim.tsx`), varsayılan kapalı. Açıkken şifreden sonra maile kod gider. Açmak ve kapatmak da kod ister.
   - Kuralı veritabanı uygular (`0024_iki_adimli_giris.sql`): açıksa yalnız mail koduyla kurulan oturum veriye ulaşır. YENİ TABLO ekleyen migration'a `iki_adim_siniri` politikasını da ekle.

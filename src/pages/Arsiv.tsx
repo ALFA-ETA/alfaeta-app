@@ -5,7 +5,7 @@ import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri
 
 const PdfGoruntuleyici = lazy(() => import('../PdfGoruntuleyici'))
 import { yeniId } from '../hesap'
-import { dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
+import { depoDurum, dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
 import { useS } from '../store'
 import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Pencere, Secici, Sekme, Ust, useTarih } from '../ui'
 import GorselGoruntuleyici from '../GorselGoruntuleyici'
@@ -105,11 +105,15 @@ export default function Arsiv() {
   }
   const [yukleniyor, setYukleniyor] = useState(0)
   // Kayıtlardaki boyut yazılarından toplam kullanım (MB). Ücretsiz Supabase Storage kotası 1 GB.
-  const kullanilan = veri.dosyalar.reduce((t, d) => {
+  const kayitliMB = veri.dosyalar.reduce((t, d) => {
     const m = /([\d.,]+)\s*(KB|MB|GB)/i.exec(d.boyut ?? ''); if (!m) return t
     const n = parseFloat(m[1].replace(',', '.')); const b = m[2].toUpperCase()
     return t + (b === 'GB' ? n * 1000 : b === 'KB' ? n / 1000 : n)
   }, 0)
+  // Azure açıksa gerçek kullanım ve kota oradan gelir
+  const [azure, setAzure] = useState<{ kullanilan: number; kota: number } | null>(null)
+  useEffect(() => { void depoDurum().then(setAzure) }, [veri.dosyalar.length])
+  const kullanilan = azure ? azure.kullanilan / 1e6 : kayitliMB, kotaMB = azure ? azure.kota / 1e6 : KOTA_MB
   const yukle = async (f: FileList | null) => {
     if (!yol.sezon || !yol.birim) return
     const dosyalar = [...(f ?? [])]; if (!dosyalar.length) return
@@ -239,8 +243,8 @@ export default function Arsiv() {
             </div>
             <div className="blok">
               <div className="etk" style={{ fontWeight: 600 }}>DEPOLAMA</div>
-              <div className="cubuk" style={{ margin: '8px 0 6px' }}><i style={{ width: `${Math.min(100, Math.max(1, (kullanilan / KOTA_MB) * 100))}%`, background: kullanilan > KOTA_MB * 0.85 ? '#E0313B' : undefined }} /></div>
-              <div className="etk">{kullanilan >= 1000 ? `${(kullanilan / 1000).toFixed(1).replace('.', ',')} GB` : `${Math.round(kullanilan)} MB`} / 1 GB kullanıldı.{kaptan ? ' Kaptanlar dosyaları sürükleyerek veya Taşı düğmesiyle klasörler arasında taşıyabilir.' : ' Rapor ekleri yazanın birimine ve çalışma alanına kendiliğinden düşer.'}</div>
+              <div className="cubuk" style={{ margin: '8px 0 6px' }}><i style={{ width: `${Math.min(100, Math.max(1, (kullanilan / kotaMB) * 100))}%`, background: kullanilan > kotaMB * 0.85 ? '#E0313B' : undefined }} /></div>
+              <div className="etk">{kullanilan >= 1000 ? `${(kullanilan / 1000).toFixed(1).replace('.', ',')} GB` : `${Math.round(kullanilan)} MB`} / {kotaMB / 1000} GB kullanıldı.{kaptan ? ' Kaptanlar dosyaları sürükleyerek veya Taşı düğmesiyle klasörler arasında taşıyabilir.' : ' Rapor ekleri yazanın birimine ve çalışma alanına kendiliğinden düşer.'}</div>
             </div>
           </div>
           <div>
