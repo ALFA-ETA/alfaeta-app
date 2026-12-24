@@ -95,7 +95,7 @@ function FirmaPencere({ a, birimi, ac, kapat }: { a?: SponsorAday; birimi: Birim
           }}>{cikar ? 'Emin misin? Çıkar' : 'Listeden çıkar'}</button>}
           {a && onayci && !!a.gonderimler?.length && <button type="button" className="btn ince" onClick={() => ac('cevap')}>Cevap geldi</button>}
           {a && sponsorYazilari(s.veri, a, ben).length > 0 && <button type="button" className="btn ince" onClick={() => ac('yanit')}>Yazışma</button>}
-          {a?.durum === 'oldu' && s.kaptan && <button type="button" className="btn ince" onClick={() => { kapat(); s.git({ sayfa: 'kaptan', sekme: 'sponsor' }) }}>Siteye ekle</button>}
+          {a?.durum === 'oldu' && s.kaptan && <button type="button" className="btn ince" onClick={() => { kapat(); s.git({ sayfa: 'kaptan', sekme: 'site', kayit: 'sponsor' }) }}>Siteye ekle</button>}
           <span style={{ marginLeft: 'auto' }} />
           <button type="button" className="btn ince" onClick={kapat}>{duzenler ? 'Vazgeç' : 'Kapat'}</button>
           {duzenler && <button type="submit" className="btn">Kaydet</button>}
@@ -193,7 +193,7 @@ function MailPencere({ a, kapat }: { a: SponsorAday; kapat: () => void }) {
           <div className="form-satir"><label htmlFor="sm-metin">Mail</label><BoslukluMetin id="sm-metin" deger={metin} degis={setMetin} placeholder={hatirlatma ? 'Önceki maili hatırlat, isteği tek cümleyle yinele.' : 'Kim olduğun, neden bu firma, ne istediğin, karşılığında ne sunduğumuz, sonda tek bir soru.'} /></div>
           <div className="sm-imza" translate="no">{imza}</div>
           {ek ? <div className="st-is" style={{ marginTop: 10 }}><EkKart e={ek} /><span className="etk">{otomatik ? 'Maile kendiliğinden eklenir' : "Outlook'ta elle eklenir"}</span></div>
-            : !hatirlatma && <div className="etk" style={{ fontSize: 12.5, marginTop: 8 }}>Bu birimin sunumu yok, mail eksiz gider.{onayci && ' Kaptan Paneli > Sponsorlar\'dan ekleyebilirsin.'}</div>}
+            : !hatirlatma && <div className="etk" style={{ fontSize: 12.5, marginTop: 8 }}>Bu birimin sunumu yok, mail eksiz gider.{onayci && ' Kaptan Paneli > Sponsor mailleri\'nden ekleyebilirsin.'}</div>}
           {(metin !== dolu.metin || konu !== dolu.konu) && <button type="button" className="btn ince kucuk" style={{ marginTop: 10 }} onClick={() => { setKonu(dolu.konu); setMetin(dolu.metin) }}><I n="rotate" s={13} /> Kalıba dön</button>}
           {uyarilar.length > 0 && <ul className="sm-uyari">{uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
         </div>

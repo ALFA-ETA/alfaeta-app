@@ -1,4 +1,4 @@
-// Birimlerin ilk sponsor mailine eklenen sunumu ve portfolyo bağlantısı (Kaptan Paneli > Sponsorlar). Yetki veritabanında tekil_koru() ile de denetlenir.
+// Birimlerin ilk sponsor mailine eklenen sunumu ve portfolyo bağlantısı (Kaptan Paneli > Sponsor mailleri). Yetki veritabanında tekil_koru() ile de denetlenir.
 import { useState } from 'react'
 import { birim, type BirimId, type SponsorTanitim } from './data/demo'
 import { dosyaYukle } from './depo'

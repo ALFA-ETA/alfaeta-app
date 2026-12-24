@@ -1,10 +1,9 @@
 // Kaptan Paneli'nin web sitesiyle ortak sekmeleri (alfaeta-web /admin ile aynı veri).
 // Başvurular kişisel veri içerir: yalnız kaptan okur (RLS), cihaza ya da takım verisine yazılmaz.
 import { useCallback, useEffect, useState } from 'react'
-import { TAKIM_BILGI } from '../data/demo'
+import { aktifSezon, bugunStr, TAKIM_BILGI, type SiteHaber } from '../data/demo'
 import { VARSAYILAN_SPONSORLAR, type SiteSponsor } from '../data/sponsorlar'
 import { sb } from '../online'
-import { BirimSunumlari } from '../SponsorTanitim'
 import { useS } from '../store'
 import { disAc, I, Secici, Sekme } from '../ui'
 
@@ -77,18 +76,16 @@ const SEVIYELER = [{ id: 'platin', ad: 'Platin' }, { id: 'altin', ad: 'Altın' }
 
 const dataUrl = (f: File) => new Promise<string>((ok, hata) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => hata(r.error); r.readAsDataURL(f) })
 
-/** Logo sitede açılabilsin diye herkese açık 'site-medya' kovasına yüklenir (demo: veri adresi) */
-async function logoYukle(f: File): Promise<string> {
+/** Görsel sitede açılabilsin diye herkese açık 'site-medya' kovasına yüklenir (demo: veri adresi) */
+export async function siteGorselYukle(f: File, klasor: 'sponsorlar' | 'haberler' | 'hero' | 'araclar'): Promise<string> {
   if (!sb) return dataUrl(f)
-  const yol = `sponsorlar/${Date.now()}-${f.name.replace(/[^a-zA-Z0-9.]+/g, '-')}`
+  const yol = `${klasor}/${Date.now()}-${f.name.replace(/[^a-zA-Z0-9.]+/g, '-')}`
   const { error } = await sb.storage.from('site-medya').upload(yol, f, { contentType: f.type })
-  if (error) throw new Error('Logo yüklenemedi')
+  if (error) throw new Error('Görsel yüklenemedi')
   return sb.storage.from('site-medya').getPublicUrl(yol).data.publicUrl
 }
 
-export const Sponsorlar = () => <><BirimSunumlari /><SiteSponsorlari /></>
-
-function SiteSponsorlari() {
+export function SiteSponsorlari() {
   const s = useS()
   const kayitli = s.veri.site_sponsorlar?.length ? s.veri.site_sponsorlar : VARSAYILAN_SPONSORLAR
   // taslak yoksa canlı liste görünür; ilk değişiklikte hangi listeden başlandığı saklanır
@@ -118,7 +115,7 @@ function SiteSponsorlari() {
           <label title="Logo yükle" style={{ width: 96, height: 64, borderRadius: 10, border: '1px solid var(--cizgi)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', overflow: 'hidden', flexShrink: 0 }}>
             {/* "/sponsorlar/..." yolları sitenin kendi dosyalarıdır, uygulamada açılmaz */}
             {x.logo && !x.logo.startsWith('/') ? <img src={x.logo} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <I n="image" s={18} c="#8a8f98" />}
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) logoYukle(f).then((logo) => alan(x.id, { logo })).catch((er) => s.tost(String(er.message ?? er))) }} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) siteGorselYukle(f, 'sponsorlar').then((logo) => alan(x.id, { logo })).catch((er) => s.tost(String(er.message ?? er))) }} />
           </label>
           <div style={{ flex: 1, minWidth: 220, display: 'grid', gap: 8 }}>
             <input className="alan" placeholder="Firma adı" value={x.ad} onChange={(e) => alan(x.id, { ad: e.target.value })} />
@@ -139,6 +136,61 @@ function SiteSponsorlari() {
         <button className="btn ince" disabled={!taslak} onClick={() => setTaslak(undefined)}>Vazgeç</button>
         <button className="btn" disabled={!taslak} onClick={kaydet}><I n="check" s={14} /> Kaydet</button>
       </div>
+    </div>
+  )
+}
+
+// ---------- Haberler ve yarış sayacı ----------
+export function Haberler() {
+  const s = useS()
+  const liste = s.veri.site_haberler ?? []
+  const bos = (): SiteHaber => ({ id: '', tarih: bugunStr(), baslik: '', metin: '' })
+  const [f, setF] = useState(bos)
+  const [sil, setSil] = useState('')
+  // Sayaç ayrı tutulmaz: aktif sezonun yarış teslimi (site_verisi yalnız kaydedilmiş olanı okur)
+  const yaris = aktifSezon(s.veri).teslimler?.find((x) => x.yaris)
+  const yaz = (y: SiteHaber[], not: string) => {
+    s.guncelle((v) => ({ ...v, site_haberler: [...y].sort((a, b) => b.tarih.localeCompare(a.tarih)) }))
+    s.kaydet('uye', not)
+    s.tost(not)
+  }
+  const yayinla = () => {
+    const link = f.baglanti?.trim()
+    const h: SiteHaber = { ...f, id: f.id || `h-${Date.now()}`, baslik: f.baslik.trim(), metin: f.metin.trim(), baglanti: link ? (/^https?:\/\//i.test(link) ? link : `https://${link}`) : undefined }
+    if (!h.baslik || !h.metin) return s.tost('Başlık ve metin gerekli')
+    yaz([h, ...liste.filter((x) => x.id !== h.id)], f.id ? 'Site haberi güncellendi' : 'Siteye haber eklendi')
+    setF(bos())
+  }
+  return (
+    <div style={{ maxWidth: 760, display: 'grid', gap: 12 }}>
+      <div className="blok" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1 }}><b>Yarış geri sayımı</b><div className="s">{yaris ? `Sitede sayılan tarih: ${new Date(yaris.tarih).toLocaleDateString('tr-TR', { dateStyle: 'long' })}` : 'Yarış tarihi henüz kaydedilmedi, sitede sayaç görünmez.'}</div></div>
+        <button className="btn ince kucuk" onClick={() => s.katmanAc('sezon-ayar:arac')}><I n="pencil" s={13} /> Tarihi düzenle</button>
+      </div>
+      <div className="blok" style={{ display: 'grid', gap: 8 }}>
+        <h3 style={{ margin: 0 }}>{f.id ? 'Haberi düzenle' : 'Siteye haber ekle'} <span className="a">Herkese açık sitede görünür</span></h3>
+        <input className="alan" placeholder="Başlık" value={f.baslik} onChange={(e) => setF({ ...f, baslik: e.target.value })} />
+        <textarea className="alan" style={{ minHeight: 80 }} placeholder="Metin" value={f.metin} onChange={(e) => setF({ ...f, metin: e.target.value })} />
+        <input className="alan" placeholder="Bağlantı (isteğe bağlı)" value={f.baglanti ?? ''} onChange={(e) => setF({ ...f, baglanti: e.target.value })} />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {f.gorsel && <img src={f.gorsel} alt="" style={{ height: 40, borderRadius: 6 }} />}
+          <label className="btn ince kucuk tiklanabilir"><I n="image" s={13} /> {f.gorsel ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const d = e.target.files?.[0]; e.target.value = ''; if (d) siteGorselYukle(d, 'haberler').then((gorsel) => setF((x) => ({ ...x, gorsel }))).catch((er) => s.tost(String(er.message ?? er))) }} /></label>
+          <span style={{ marginLeft: 'auto' }} />
+          {f.id && <button className="btn ince" onClick={() => setF(bos())}>Vazgeç</button>}
+          <button className="btn" onClick={yayinla}><I n="check" s={14} /> {f.id ? 'Kaydet' : 'Yayınla'}</button>
+        </div>
+      </div>
+      {!liste.length && <div className="blok s">Sitede henüz haber yok. Takım duyuruları siteye kendiliğinden gitmez.</div>}
+      {liste.map((h) => (
+        <div key={h.id} className="blok">
+          <h3>{h.baslik} <span className="a">{new Date(h.tarih).toLocaleDateString('tr-TR', { dateStyle: 'medium' })}</span></h3>
+          <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 0 }}>{h.metin}</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn ince kucuk" onClick={() => setF(h)}><I n="pencil" s={13} /> Düzenle</button>
+            <button className={sil === h.id ? 'btn kirmizi kucuk' : 'btn ince kucuk'} onClick={() => { if (sil !== h.id) return setSil(h.id); yaz(liste.filter((x) => x.id !== h.id), 'Haber siteden kaldırıldı'); setSil(''); if (f.id === h.id) setF(bos()) }}><I n="trash" s={13} /> {sil === h.id ? 'Emin misin?' : 'Siteden kaldır'}</button>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
