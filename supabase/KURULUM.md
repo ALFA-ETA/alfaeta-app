@@ -46,6 +46,17 @@ select ilk_kaptan_daveti('ad.soyad@gtu.edu.tr', 'Ad Soyad');
 
 Bu ikisini Claude'a gönder (ikisi de uygulamanın içinde duran açık bilgilerdir). **service_role / secret** anahtarını ve veritabanı şifresini ASLA gönderme.
 
+## 6. Azure deposu (büyük dosyalar)
+Arşiv, rapor ve TTR dosyaları ile 5 MB üstü sohbet ve test ekleri Azure Blob'da durur, geri kalanı Supabase'de. Dosya başı sınır 500 MB, toplam 350 GB (`0027_azure_depo.sql`).
+1. Azure for Students aboneliğinde bir Storage account aç (Standard, LRS, Hot), içinde **private** `dosyalar` container'ı oluştur. "Allow Blob anonymous access" kapalı kalsın.
+2. Storage account > Resource sharing (CORS) > Blob service:
+   - Origins: `tauri://localhost,http://tauri.localhost,https://alfaeta-app.gtualfaeta.workers.dev,http://localhost:5173`
+   - Methods: GET, HEAD, PUT, OPTIONS. Allowed headers: `content-type,x-ms-blob-type`. Exposed headers: `x-ms-error-code`. Max age: 3600
+3. Cost Management > Budgets: %50 ve %80 uyarısı.
+4. Supabase > Edge Functions > Secrets: `AZ_HESAP` (storage account adı) ve `AZ_ANAHTAR` (Access keys > key1). Anahtar başka hiçbir yere yazılmaz.
+5. Sırayla: `0027_azure_depo.sql`, `dosya-temizle` (verify_jwt kapalı), `az-imza` (verify_jwt açık).
+6. Aynı PR'da: `.env.production` içinde `VITE_AZURE=1`, `src/gizlilik.tsx` metnine Microsoft Azure ve sunucu bölgesi (Türkçe ve İngilizce), `AYDINLATMA_SURUM` bir artar. Eski sürüm `az:` dosyalarını açamaz: web ve masaüstü birlikte yayınlanır.
+
 ## Güvenlik notları
 - Her tabloda satır düzeyi güvenlik (RLS) açık. Kimse görmemesi gereken veriyi okuyamaz, uygulama değiştirilse bile.
 - Silme yok: uygulamada silinen her şey `arsiv = true` olarak saklanır.
