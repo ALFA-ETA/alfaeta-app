@@ -108,7 +108,7 @@ export const gorevAsama = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev):
   gorevBittiMi(v, g) ? 'bitti' : g.asama ?? 'bekliyor'
 export const gorevBitisTarihi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): string | undefined =>
   g.bitis ?? (g.grup ? v.gorevler.find((x) => x.grup === g.grup && x.bitis)?.bitis : undefined) ?? gorevTesti(v, g)?.tarih
-export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Resim ve videoların küçük görseli (depo referansı) */ kucuk?: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
@@ -155,7 +155,7 @@ export interface Test {
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
-export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; /** Üye hesabı silinse bile arşivde kişi adı ve klasörü korunsun */ yukleyenAd?: string; tarih: string; /** Yüklenme saati (SS:DD) */ saat?: string; rapor?: string; sezon?: string; alan?: string; /** Arşiv durum etiketi (ör. Güncel, Eski tasarım, Referans) */ etiket?: string; /** Metin/kod/CSV/PDF dosyalarından çıkarılan kısa içerik özeti (ZETA araması için) */ ozet?: string }
+export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; kucuk?: string; yukleyen: string; /** Üye hesabı silinse bile arşivde kişi adı ve klasörü korunsun */ yukleyenAd?: string; tarih: string; /** Yüklenme saati (SS:DD) */ saat?: string; rapor?: string; sezon?: string; alan?: string; /** Arşiv durum etiketi (ör. Güncel, Eski tasarım, Referans) */ etiket?: string; /** Metin/kod/CSV/PDF dosyalarından çıkarılan kısa içerik özeti (ZETA araması için) */ ozet?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export type KadroDurum = 'tam' | 'yari' | 'ayrildi'
 export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari: 'Yarı dönemde ayrıldı', ayrildi: 'Sezon içinde ayrıldı' }

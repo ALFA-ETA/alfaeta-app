@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode, lazy, Suspense } from 'react'
+import { heicCevir, kucukResim, videoMu } from './medya'
 import { depoOnbellek, depoRef, depoSifirla, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
 import { birim, ETKINLIK_RENK, sezonYili, TOPLANTI_RENK, type BirimId, type Ek, type Uye } from './data/demo'
@@ -134,16 +135,47 @@ export function Ust({ baslik, alt, children, ikon }: { baslik: string; alt?: Rea
 }
 
 export const DOSYA_IKON: Record<Ek['tur'], [string, string]> = { pdf: ['file-text', '#D93838'], gorsel: ['image', '#3E7BE0'], tablo: ['sheet', '#2E9E5B'], cad: ['box', '#E0782E'], belge: ['file', '#6B7280'] }
+const DosyaOnizleme = lazy(() => import('./DosyaOnizleme'))
+
+/** Videonun ayrı bir türü yok (eski kayıtlar 'belge'): simgesi ada bakılarak seçilir */
+export const dosyaIkonu = (e: { ad: string; tur: Ek['tur'] }): [string, string] => (videoMu(e.ad) ? ['video', '#8E6BD6'] : DOSYA_IKON[e.tur])
+export const onizlenir = (e: { ad: string; tur: Ek['tur'] }) => e.tur === 'pdf' || e.tur === 'gorsel' || videoMu(e.ad)
+
+/** Kartın içini dolduran küçük görsel; yoksa (PDF, belge, eski video) null */
+export function KucukGorsel({ e }: { e: Ek }) {
+  const src = e.kucuk ?? (e.tur === 'gorsel' && !/\.(heic|heif)$/i.test(e.ad) ? e.ref : undefined)
+  if (!src) return null
+  return (
+    <>
+      <DepoImg src={src} alt="" loading="lazy" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      {videoMu(e.ad) && <span className="video-isareti"><I n="play" s={14} c="#fff" /></span>}
+    </>
+  )
+}
+
+/** Mesaj, rapor ve test ekleri: resim, PDF ve video önizlenir, diğerleri indirilir */
 export function EkKart({ e }: { e: Ek }) {
   const s = useS()
-  const [ik, c] = DOSYA_IKON[e.tur]
+  const [acik, setAcik] = useState(false)
+  const [ik, c] = dosyaIkonu(e)
   if (!e.ref) return <span className="ek"><I n={ik} s={14} c={c} />{e.ad}<span className="etk">{e.boyut}</span></span>
+  const onizle = onizlenir(e)
   const ac = async () => {
+    if (onizle) return setAcik(true)
     const { dosyaIndirRef } = await import('./depo')
     const r = await dosyaIndirRef(e.ref, e.ad)
     s.tost(r === 'yok' ? `${e.ad} bulunamadı` : r === 'tamam' ? `${e.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
   }
-  return <button type="button" className="ek tikla" onClick={() => void ac()} title="İndir"><I n={ik} s={14} c={c} />{e.ad}<span className="etk">{e.boyut}</span></button>
+  const gorselVar = !!e.kucuk || e.tur === 'gorsel'
+  return (
+    <>
+      <button type="button" className="ek tikla" onClick={(ev) => { ev.stopPropagation(); void ac() }} title={onizle ? 'Önizle' : 'İndir'}>
+        {gorselVar ? <span className="ek-kucuk"><I n={ik} s={14} c={c} /><KucukGorsel e={e} /></span> : <I n={ik} s={14} c={c} />}
+        {e.ad}<span className="etk">{e.boyut}</span>
+      </button>
+      {acik && <Suspense fallback={null}><DosyaOnizleme d={e} kapat={() => setAcik(false)} /></Suspense>}
+    </>
+  )
 }
 
 /** Büyük fotoğrafları uzun kenarı 1920 px olacak şekilde küçültür (JPEG %85); diğer dosyalar olduğu gibi kalır. */
@@ -159,15 +191,24 @@ async function kucult(f: File): Promise<Blob> {
     return b && b.size < f.size ? b : f
   } catch { return f }
 }
+/** Küçük görseli yükler; olmazsa dosya yine de eklenir */
+export async function kucukYukle(b: Blob, ad: string, klasor: string): Promise<string | undefined> {
+  const k = await kucukResim(b, ad)
+  if (!k) return undefined
+  const { dosyaYukle } = await import('./depo')
+  return dosyaYukle(k, 'kucuk.jpg', klasor).catch(() => undefined)
+}
 /** Seçilen dosyaları depoya yükler (fotoğraflar küçültülerek) ve ek listesi döndürür. Yüklenemeyen dosya için hata() çağrılır. */
 export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: string) => void): Promise<Ek[]> {
   const { dosyaYukle } = await import('./depo')
   const l: Ek[] = []
   for (const f of dosyalar) {
     try {
-      const b = await kucult(f)
-      const ad = b !== f && !/\.jpe?g$/i.test(f.name) ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name
-      l.push({ ad, tur: dosyaTuru(ad), boyut: boyutYaz(b.size), ref: await dosyaYukle(b, ad, klasor) })
+      const x = await heicCevir(f)
+      const b = await kucult(x)
+      const ad = b !== x && !/\.jpe?g$/i.test(x.name) ? x.name.replace(/\.[^.]+$/, '') + '.jpg' : x.name
+      const ref = await dosyaYukle(b, ad, klasor)
+      l.push({ ad, tur: dosyaTuru(ad), boyut: boyutYaz(b.size), ref, kucuk: await kucukYukle(b, ad, klasor) })
     } catch (e) { hata(`${f.name}: ${e instanceof Error ? e.message : String(e)}`) }
   }
   return l
@@ -175,7 +216,7 @@ export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: st
 export function dosyaTuru(ad: string): Ek['tur'] {
   const u = ad.toLowerCase().split('.').pop() ?? ''
   if (u === 'pdf') return 'pdf'
-  if (['png', 'jpg', 'jpeg', 'heic', 'gif', 'webp'].includes(u)) return 'gorsel'
+  if (['png', 'jpg', 'jpeg', 'heic', 'heif', 'gif', 'webp'].includes(u)) return 'gorsel'
   if (['xlsx', 'xls', 'csv', 'ods'].includes(u)) return 'tablo'
   if (['sldprt', 'sldasm', 'step', 'stp', 'f3d', 'kicad_pcb', 'kicad_sch', 'dwg', 'stl'].includes(u)) return 'cad'
   return 'belge'

@@ -7,6 +7,7 @@ import GorselGoruntuleyici from '../GorselGoruntuleyici'
 import { resimYukle } from '../depo'
 import { UyeKarti } from './Ekip'
 
+import { heicCevir } from '../medya'
 function kucult(f: File): Promise<string> {
   return new Promise((ok) => {
     const r = new FileReader()
@@ -28,7 +29,7 @@ async function fotolariYukle(dosyalar: File[], sezon: string, s: ReturnType<type
   const tarih = new Date().toISOString()
   const sonuc = await Promise.allSettled(dosyalar.map(async (x): Promise<GaleriFoto> => {
     const ad = x.name.replace(/\.[^.]+$/, '')
-    return { id: yeniId('g'), sezon, aciklama: ad, renk: '#444', resim: await resimYukle(await kucult(x), ad, 'galeri'), tarih, yukleyen: s.ben?.id }
+    return { id: yeniId('g'), sezon, aciklama: ad, renk: '#444', resim: await resimYukle(await kucult(await heicCevir(x)), ad, 'galeri'), tarih, yukleyen: s.ben?.id }
   }))
   const hatali = dosyalar.filter((_, i) => sonuc[i].status === 'rejected')
   if (hatali.length) s.tost(`Yüklenemedi: ${hatali.slice(0, 3).map((x) => x.name).join(', ')}${hatali.length > 3 ? ` (+${hatali.length - 3})` : ''}`)
