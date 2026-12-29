@@ -14,6 +14,7 @@ import { UyeKarti } from './Ekip'
 import { SezonFormu } from './Sezonlar'
 import { Emojiler } from './SezonAyar'
 import { aktifSezonRozetleri } from '../rozet'
+import { HaftalikOzet, NottanGorev } from '../KaptanAraclar'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
 import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
@@ -47,6 +48,10 @@ export default function Kaptan() {
       </Ust>
       <div style={{ padding: '10px 26px 0', borderBottom: '1px solid var(--cizgi)', paddingBottom: 10, overflowX: 'auto' }}><Sekme secenek={secenek} deger={sekme} degis={setSekme} /></div>
       <div className="icerik">
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>
+          {sekme === 'gorevler' && <NottanGorev />}
+          {(ana || ben!.rol === 'kaptan') && <HaftalikOzet kap={kap} />}
+        </div>
         {sekme === 'yoklama' && <Yoklama kap={kap} />}
         {sekme === 'gorevler' && <Gorevler birimde={birimde} />}
         {sekme === 'raporlar' && <Raporlar birimde={birimde} />}
