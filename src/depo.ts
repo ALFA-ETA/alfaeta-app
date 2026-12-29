@@ -2,11 +2,13 @@
 //  - Demo: tarayıcının IndexedDB'si → "idb:<id>" (sadece o cihazda)
 //  - Online: Supabase Storage, özel "dosyalar" kovası → "sb:<yol>" (takım üyeleri imzalı, süreli adresle açar)
 // Eski kayıtlarda data: ya da http adresi olabilir, olduğu gibi kullanılır.
+import { videoMu } from './medya'
 import { ONLINE, sb } from './online'
 
 const DB = 'alfaeta-ses', DEPO = 'kayitlar' // sesli mesajlar için açılan veritabanı, tüm dosyalar için kullanılır
 const KOVA = 'dosyalar'
 export const DOSYA_SINIR = 50 * 1024 * 1024 // Supabase ücretsiz planda dosya başı 50 MB
+export const VIDEO_SINIR = 25 * 1024 * 1024 // ücretsiz depo toplam 1 GB: videolar onu hızla doldurur
 
 function ac(): Promise<IDBDatabase> {
   return new Promise((ok, hata) => {
@@ -22,10 +24,11 @@ const guvenliAd = (ad: string) => ad.toLocaleLowerCase('tr').replace(/ı/g, 'i')
 /** Dosyayı saklar ve referansını döndürür. klasor: ör. "arsiv/2026-27/elektronik", "rapor", "ses" */
 export async function dosyaYukle(blob: Blob, ad: string, klasor: string): Promise<string> {
   if (blob.size > DOSYA_SINIR) throw new Error(`Dosya ${Math.round(DOSYA_SINIR / 1048576)} MB sınırını aşıyor`)
+  if (videoMu(ad) && blob.size > VIDEO_SINIR) throw new Error(`Video ${VIDEO_SINIR / 1048576} MB sınırını aşıyor. Kısaltıp ya da düşük kalitede tekrar dene.`)
   const id = yeniAnahtar()
   if (ONLINE && sb) {
     const yol = `${klasor.replace(/^\/+|\/+$/g, '')}/${id}-${guvenliAd(ad)}`
-    const { error } = await sb.storage.from(KOVA).upload(yol, blob, { contentType: blob.type || undefined, upsert: false })
+    const { error } = await sb.storage.from(KOVA).upload(yol, blob, { contentType: blob.type || undefined, upsert: false, cacheControl: '31536000' })
     if (error) throw new Error(`Dosya yüklenemedi: ${error.message}`)
     return `sb:${yol}`
   }

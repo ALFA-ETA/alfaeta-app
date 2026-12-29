@@ -54,7 +54,7 @@ export default function HizliAriza({ kapat, kaydedildi }: { kapat: () => void; k
     if (suruyor || !cumle.trim() || !birim) return
     setSuruyor(true); setYuklenemedi(false)
     const l = [...fotolar]
-    for (let i = 0; i < l.length; i++) if (!l[i].ek) l[i] = { ...l[i], ek: (await ekleriYukle([l[i].dosya], 'test', () => {}))[0] }
+    for (let i = 0; i < l.length; i++) if (!l[i].ek) l[i] = { ...l[i], ek: (await ekleriYukle([l[i].dosya], 'test', () => {}, s.ben!.id))[0] }
     setSuruyor(false); setFotolar(l)
     if (l.some((f) => !f.ek)) setYuklenemedi(true)
     else kaydiYaz(l.map((f) => f.ek!))

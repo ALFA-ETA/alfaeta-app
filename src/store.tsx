@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, sponsorOrnek, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
+import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, sponsorOrnek, sezonBasYil, type BirimId, type DemoVeri, type KayitTur, type Uye, type UyeGorunum } from './data/demo'
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBagli, canliBirak, canliDinle, farkGonder, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
+import { canliBagli, canliBirak, canliDinle, farkGonder, ikiAdimDurum, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazCikis, cihazKaydet } from './cihaz'
 import { depoOnHazirla } from './depo'
-import { kendiRozetOzeti } from './rozet'
+import { kendiRozetOzeti, rozetOzeti } from './rozet'
 import { kanalTercihEsitle, kanalTercihOku } from './kanalTercih'
 import { sesAcik, sesEsitle } from './ses'
 import type { KisayolId } from './kisayol'
@@ -307,6 +307,9 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const uid = data.session?.user.id ?? null
     if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
     try {
+      // İki adımlı giriş açılmış ama bu oturumda kod girilmemiş: sunucu veriyi vermez, baştan kodla girilir
+      const iki = await ikiAdimDurum()
+      if (iki?.acik && !iki.kodlu) { await sb.auth.signOut({ scope: 'local' }); return }   // SIGNED_OUT burayı yeniden çalıştırır
       await bekleyenleriGonder(uid)   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
       // Hesabını kendisi devre dışı bıraktıysa tekrar girişte açılır (sunucu işi; sezon sonunda ayrılanlar açamaz)
       const { data: acildi } = await sb.rpc('hesabimi_ac')
@@ -616,15 +619,19 @@ export function Saglayici({ children }: { children: ReactNode }) {
   }, [hazirOnline, veri.uyeler])
   useEffect(() => {
     if (!hazirOnline || !oturum) return
-    const kendim = veri.uyeler.find((u) => u.id === oturum)
-    if (!kendim) return
-    const yeni = kendiRozetOzeti(veri, kendim)
-    const mevcut = kendim.rozetOzet ?? {}
-    const degisti = Object.entries(yeni).some(([k, v]) => (mevcut[k] ?? 0) < v)
-    if (!degisti) return
-    const birlesik = { ...mevcut }
-    for (const [k, v] of Object.entries(yeni)) birlesik[k] = Math.max(birlesik[k] ?? 0, v)
-    degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, rozetOzet: birlesik } : u)) }))
+    // Kısa bekleme: sezon kapanırken tablolar parça parça gelir, eski sezonun sayıları yeni sezona yazılmasın
+    const zaman = setTimeout(() => {
+      const kendim = veri.uyeler.find((u) => u.id === oturum)
+      if (!kendim) return
+      const yeni = kendiRozetOzeti(veri, kendim)
+      const mevcut = rozetOzeti(veri, kendim)
+      const degisti = Object.entries(yeni).some(([k, v]) => (mevcut[k] ?? 0) < v)
+      if (!degisti) return
+      const birlesik: Record<string, number> = { ...mevcut, sezon: sezonBasYil(aktifSezon(veri).id) }
+      for (const [k, v] of Object.entries(yeni)) birlesik[k] = Math.max(birlesik[k] ?? 0, v)
+      degistir((v) => ({ ...v, uyeler: v.uyeler.map((u) => (u.id === oturum ? { ...u, rozetOzet: birlesik } : u)) }))
+    }, 5000)
+    return () => clearTimeout(zaman)
   }, [hazirOnline, oturum, veri, degistir])
   useEffect(() => { if (hazirOnline) varlikGuncelle(bosta || benSecim === 'idle', benSecim !== 'off') }, [hazirOnline, bosta, benSecim])
   // Cihazlar arası geçişte (PC ↔ telefon/tablet) son odaklanılan cihazın aktif görünmesi için zaman damgasını yenile

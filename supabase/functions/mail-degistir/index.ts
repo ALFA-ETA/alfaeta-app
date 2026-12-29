@@ -27,6 +27,12 @@ Deno.serve(async (req) => {
   const ben = benim.user
   if (!ben?.email) return json({ hata: 'Oturumun geçersiz. Çıkış yapıp yeniden gir.' }, 401)
 
+  // İki adımlı giriş açıksa çağıran oturum da mail koduyla kurulmuş olmalı (kural veritabanında, 0024)
+  const cagiran = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { ...ayar, global: { headers: { Authorization: `Bearer ${jeton}` } } })
+  const { data: tamam, error: tamamHata } = await cagiran.rpc('iki_adim_tamam')
+  if (tamamHata) { console.error('iki_adim_tamam', tamamHata.message); return json({ hata: 'Oturumun denetlenemedi, tekrar dene.' }, 500) }
+  if (tamam !== true) return json({ hata: 'Çıkış yapıp maile gelen kodla yeniden gir.' }, 403)
+
   const { data: uye, error: uyeHata } = await yonetici.from('uyeler').select('id').eq('id', ben.id).eq('arsiv', false).maybeSingle()
   if (uyeHata) { console.error('uyeler', uyeHata.message); return json({ hata: 'Üyelik okunamadı, tekrar dene.' }, 500) }
   if (!uye) return json({ hata: 'Bu hesabın takım üyeliği yok.' }, 403)

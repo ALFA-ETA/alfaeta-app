@@ -8,9 +8,10 @@ import { I } from './ui'
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
 interface PdfGoruntuleyiciProps {
-  blob: Blob
-  tamEkran: boolean
-  tamEkranDegis: () => void
+  /** Dosyanın kendisi ya da adresi (adres verilirse sayfalar inerken gösterilir) */
+  kaynak: Blob | string
+  tamEkran?: boolean
+  tamEkranDegis?: () => void
 }
 
 /** iPhone ve iPad'de bir tuval yaklaşık 16 milyon pikseli geçerse boş kalır */
@@ -98,7 +99,7 @@ function PdfSayfa({
   )
 }
 
-export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfGoruntuleyiciProps) {
+export default function PdfGoruntuleyici({ kaynak, tamEkran, tamEkranDegis }: PdfGoruntuleyiciProps) {
   const alanRef = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null)
   const [hata, setHata] = useState(false)
@@ -120,9 +121,9 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
     setSayfaGirdi('1')
     ;(async () => {
       try {
-        const buf = await blob.arrayBuffer()
+        const giris = typeof kaynak === 'string' ? { url: kaynak } : { data: new Uint8Array(await kaynak.arrayBuffer()) }
         if (iptal) return
-        task = pdfjsLib.getDocument({ data: new Uint8Array(buf) })
+        task = pdfjsLib.getDocument(giris)
         const d = await task.promise
         if (iptal) return
         const p1 = await d.getPage(1)
@@ -139,7 +140,7 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
       iptal = true
       if (task) void task.destroy()
     }
-  }, [blob])
+  }, [kaynak])
 
   // Genişliğe sığdır modu açıkken veya tam ekran / pencere boyutu değişince ölçeği otomatik ayarla
   useEffect(() => {
@@ -330,10 +331,10 @@ export default function PdfGoruntuleyici({ blob, tamEkran, tamEkranDegis }: PdfG
         <button type="button" className="pdf-btn" title="Uzaklaştır" onClick={() => yakinlastir(-0.2)}>
           <I n="zoom-out" s={16} />
         </button>
-        <i className="pdf-ayrac tam-ekran-btn" />
+        {tamEkranDegis && <><i className="pdf-ayrac tam-ekran-btn" />
         <button type="button" className="pdf-btn tam-ekran-btn" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={tamEkranDegis}>
           <I n={tamEkran ? 'minimize' : 'maximize'} s={15} />
-        </button>
+        </button></>}
       </aside>
     </div>
   )

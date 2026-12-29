@@ -1,5 +1,5 @@
 // Sitede kayıt yokken görünen hazır yazılar (alfaeta-web src/data/ içindeki Türkçe metinler).
-export type SiteKayit = 'site_iletisim' | 'site_sponsor_sayfasi' | 'site_sorular' | 'site_gecmis' | 'site_birimler'
+export type SiteKayit = 'site_iletisim' | 'site_sponsor_sayfasi' | 'site_sorular' | 'site_gecmis' | 'site_birimler' | 'site_galeri' | 'site_yarisma'
 
 export const VARSAYILAN_SAYFALAR: Record<SiteKayit, unknown> = {
   "site_iletisim": {
@@ -210,5 +210,107 @@ export const VARSAYILAN_SAYFALAR: Record<SiteKayit, unknown> = {
         }
       ]
     }
-  ]
+  ],
+  "site_galeri": [
+    {
+      "id": "yanki-sag",
+      "resim": "/arac/yanki-sag-2026.webp",
+      "aciklama": "YANKI, 2026 yarış haftasında",
+      "arac": "YANKI",
+      "konu": "yaris"
+    },
+    {
+      "id": "yanki-on",
+      "resim": "/arac/yanki-on-2026.webp",
+      "aciklama": "YANKI önden, 2026 yarış haftası",
+      "arac": "YANKI",
+      "konu": "yaris"
+    },
+    {
+      "id": "iskelet",
+      "resim": "/galeri/iskelet.webp",
+      "aciklama": "YANKI'nin ahşap iskeleti, Temmuz 2026",
+      "arac": "YANKI",
+      "konu": "atolye"
+    },
+    {
+      "id": "taykut",
+      "resim": "/arac/taykut-2025.webp",
+      "aciklama": "TAYKUT, 2025 yarışında",
+      "arac": "TAYKUT",
+      "konu": "yaris"
+    },
+    {
+      "id": "kalip-gece",
+      "resim": "/birimler/kompozit-kalip-gece-2026.webp",
+      "aciklama": "YANKI'nin kalıbı, Temmuz 2026",
+      "arac": "YANKI",
+      "konu": "atolye"
+    },
+    {
+      "id": "recine-eldiven",
+      "resim": "/galeri/recine-eldiven.webp",
+      "aciklama": "Elyafa reçine sürerken, Aralık 2026",
+      "arac": "",
+      "konu": "atolye"
+    },
+    {
+      "id": "yanki-cekim",
+      "resim": "/birimler/sosyal-cekim-2026.webp",
+      "aciklama": "YANKI'yi çekerken, 2026 yarış haftası",
+      "arac": "YANKI",
+      "konu": "yaris"
+    },
+    {
+      "id": "kabuk",
+      "resim": "/birimler/kompozit-kabuk-2026.webp",
+      "aciklama": "YANKI'nin boyanan kabuğu, Ağustos 2026",
+      "arac": "YANKI",
+      "konu": "atolye"
+    },
+    {
+      "id": "kalip-atolye",
+      "resim": "/galeri/kalip-atolye.webp",
+      "aciklama": "Kalıbın ilk elyaf katmanı, Aralık 2026",
+      "arac": "",
+      "konu": "atolye"
+    },
+    {
+      "id": "yanki-arka",
+      "resim": "/galeri/yanki-arka-logolar.webp",
+      "aciklama": "YANKI'nin arkasında destekçilerimizin logoları, 2026",
+      "arac": "YANKI",
+      "konu": "yaris"
+    },
+    {
+      "id": "elyaf",
+      "resim": "/birimler/kompozit-elyaf-2026.webp",
+      "aciklama": "Elyafı kalıba sererken, Aralık 2026",
+      "arac": "",
+      "konu": "atolye"
+    }
+  ],
+  "site_yarisma": {
+    "baslik": "Elektromobil yarışı nedir?",
+    "metin": "TÜBİTAK'ın TEKNOFEST kapsamında düzenlediği Uluslararası Elektrikli Araç Yarışları'nda öğrenci takımları kendi yaptıkları araçlarla yarışır. Elektromobil, yalnızca bataryayla giden araçların kategorisidir. 2026'da takımlar dört aşamadan geçti.",
+    "gorsel": "/arac/yanki-yaris-2026.webp",
+    "asamalar": [
+      {
+        "baslik": "Gelişim videosu",
+        "aciklama": "Takım, çalışmalarının hangi noktada olduğunu videoyla gösterir."
+      },
+      {
+        "baslik": "Teknik Tasarım Raporu",
+        "aciklama": "Takım, aracın tasarımını ayrıntılı bir raporla anlatır."
+      },
+      {
+        "baslik": "Sürüş ve fren testi",
+        "aciklama": "Aracın güvenle gidip durabildiği test videolarıyla gösterilir."
+      },
+      {
+        "baslik": "Final",
+        "aciklama": "Finalistler TÜBİTAK'ın Gebze yerleşkesindeki pistte üç tur atar. Süre sınırı içinde en hızlı bitiren öne geçer."
+      }
+    ]
+  }
 }
