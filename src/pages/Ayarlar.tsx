@@ -377,7 +377,7 @@ function Bildirim() {
   const b = ayar.bildirim
   const l: [Exclude<keyof typeof b, 'mesaj'>, string, string][] = [
     ['duyuru', 'Duyurular', 'Kaptanlar yeni duyuru yazınca'], ['gorev', 'Görevler', 'Yeni görev, geri gönderilen ve onay bekleyen işler, son günden bir gün önce ve haftalık rapor'],
-    ['toplanti', 'Toplantılar', 'Planlanınca, 15 dakika önce ve başlarken'], ['etiket', 'Etiketler', 'Kanalda senden bahsedilince. Kanala özel seçim kanalın zil düğmesinde'], ['ses', 'Bildirim sesi', 'Bildirim gelince kısa bir ses çalar'],
+    ['toplanti', 'Çalışmalar ve toplantılar', 'Genel ve kendi birimindekiler: eklenince ve saati değişince. Toplantıda 15 dakika önce ve başlarken de'], ['etiket', 'Etiketler', 'Kanalda senden bahsedilince. Kanala özel seçim kanalın zil düğmesinde'], ['ses', 'Bildirim sesi', 'Bildirim gelince kısa bir ses çalar'],
   ]
   return (
     <>

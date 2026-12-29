@@ -215,6 +215,7 @@ select.secim { appearance: none; padding-right: 26px; background-image: linear-g
 .takvim-hucre > span { align-self: flex-start; }
 .takvim-hucre:hover { background: var(--panel2); }
 .olay { font-size: 11px; padding: 2px 5px; border-radius: 5px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--c) 14%, var(--panel)); color: color-mix(in srgb, var(--c) 52%, var(--yazi)); font-weight: 550; display: flex; align-items: center; gap: 3px; }
+.olay.diger { background: none; border-radius: 0; font-weight: 450; box-shadow: inset 2px 0 var(--c); }
 .dosya-kart { border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; background: var(--panel); }
 .dosya-kart:hover { border-color: color-mix(in srgb, var(--ton) 40%, var(--cizgi)); }
 .galeri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }

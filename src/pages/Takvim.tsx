@@ -1,8 +1,8 @@
 import { izinVar } from '../roller'
 import { useState } from 'react'
 import { birim, BIRIMLER, bugunStr, gunStr, strTarih, ETKINLIK_RENK, TOPLANTI_RENK, aktifSezonGuncelle, type BirimId, type Etkinlik, type SinavHaftasi } from '../data/demo'
-import { etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
-import { YanitDugmeleri, YanitOzeti, yanitVerilir } from '../yanit'
+import { etkinlikBenim, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
+import { beklenenler, YanitDugmeleri, YanitOzeti, yanitVerilir } from '../yanit'
 import { useS } from '../store'
 import { EtkinlikSil, gunEkle as ekle, gunFarki, KapsamSecimi, seriKayitlari, seriSonu, SINAV_RENK, sinavGunu, sinavlariAl, tekrarTarihleri, type Kapsam } from '../tekrar'
 import { Anahtar, Av, birimSecenek, disAc, I, Pencere, Rozet, SaatSecici, Secici, Sekme, servis, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
@@ -25,7 +25,10 @@ export default function Takvim() {
   const [ekleAcik, setEkleAcik] = useState(false)
   const [sinavAcik, setSinavAcik] = useState<SinavHaftasi>()
   const sinavlar = sinavlariAl(veri)
-  const gorunen = veri.etkinlikler.filter((e) => etkinlikGorur(e, ben!))
+  // Çalışmaları bütün takım görür (Enes 29.12.2026); toplantıyı yalnız katılımcıları ve kaptanlar
+  const gorunen = veri.etkinlikler.filter((e) => !e.toplanti || etkinlikGorur(e, ben!))
+  // Birimi olmayan takım kaptanında bütün birimler eşit durur
+  const digerBirim = (e: Etkinlik) => ben!.birim !== 'genel' && !etkinlikBenim(e, ben!)
   const gunun = (g: string) => siraliEtkinlik(gorunen.filter((e) => e.tarih === g))
   const od = strTarih(odak)
   const ayBas = gunStr(new Date(od.getFullYear(), od.getMonth(), 1))
@@ -61,7 +64,7 @@ export default function Takvim() {
       </Ust>
       <div className="icerik">
         <div className="etiket-satir" style={{ marginBottom: 12 }}>
-          {BIRIMLER.filter((x) => x.id !== 'sosyal').map((x) => <Rozet key={x.id} c={x.renk}><i style={{ width: 7, height: 7, borderRadius: 9, background: x.renk }} />{x.kisa}</Rozet>)}
+          {BIRIMLER.map((x) => <Rozet key={x.id} c={x.renk}><i style={{ width: 7, height: 7, borderRadius: 9, background: x.renk }} />{x.kisa}</Rozet>)}
           <Rozet c={TOPLANTI_RENK}><I n="users" s={11} /> Canlı Toplantı</Rozet>
           <Rozet c={ETKINLIK_RENK}><I n="party-popper" s={11} /> Etkinlik</Rozet>
           {sinavlar.length > 0 && <Rozet c={SINAV_RENK}><I n="graduation-cap" s={11} /> Sınav haftası</Rozet>}
@@ -75,13 +78,13 @@ export default function Takvim() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
                   {hucreler.map((g) => {
-                    const l = gunun(g); const disari = g.slice(0, 7) !== ayBas.slice(0, 7)
+                    const l = gunun(g).sort((x, y) => +digerBirim(x) - +digerBirim(y)); const disari = g.slice(0, 7) !== ayBas.slice(0, 7)
                     const sinav = sinavGunu(sinavlar, g)
                     return (
                       <button key={g} className="takvim-hucre" onClick={() => { setSecGun(g); setSecEtk(undefined) }} style={{ opacity: disari ? 0.45 : 1, background: g === secGun ? 'color-mix(in srgb, var(--ton) 7%, var(--panel))' : sinav ? SINAV_ZEMIN : undefined }}>
                         <span style={{ fontSize: 12, fontWeight: 600, ...(g === b ? { background: 'var(--ton)', color: '#fff', borderRadius: 99, padding: '0 6px' } : {}) }}>{tr.gunNo(g)}</span>
                         {sinav && (g === sinav.bas || strTarih(g).getDay() === 1) && <div className="olay" style={{ ['--c' as string]: SINAV_RENK }} title={sinav.ad}><span translate="no">{sinav.ad}</span></div>}
-                        {l.slice(0, 3).map((e) => <div key={e.id} className="olay" style={{ ['--c' as string]: renk(e) }} onClick={(x) => { x.stopPropagation(); sec(e) }}>{e.link && <I n="video" s={10} />} {e.baslik}</div>)}
+                        {l.slice(0, 3).map((e) => <div key={e.id} className={`olay ${digerBirim(e) ? 'diger' : ''}`} style={{ ['--c' as string]: renk(e) }} onClick={(x) => { x.stopPropagation(); sec(e) }}>{e.link && <I n="video" s={10} />} {e.baslik}</div>)}
                         {l.length > 3 && <div className="etk" style={{ fontSize: 11 }}>+{l.length - 3}</div>}
                       </button>
                     )
@@ -97,8 +100,8 @@ export default function Takvim() {
                     <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: g === b ? 'var(--ton)' : undefined }}>{tr.gunNo(g)}</div>
                     {sinavGunu(sinavlar, g) && <div className="etk" style={{ fontSize: 12, margin: '-4px 0 8px' }} translate="no">{sinavGunu(sinavlar, g)!.ad}</div>}
                     {gunun(g).map((e) => (
-                      <button key={e.id} onClick={(x) => { x.stopPropagation(); sec(e) }} style={{ display: 'block', width: '100%', textAlign: 'left', borderLeft: `3px solid ${renk(e)}`, background: `color-mix(in srgb, ${renk(e)} 10%, var(--panel))`, borderRadius: 6, padding: '5px 7px', marginBottom: 6, fontSize: 12 }}>
-                        <b style={{ display: 'block' }}>{e.baslik}</b><span className="etk">{e.saat}–{e.bitis}</span>
+                      <button key={e.id} onClick={(x) => { x.stopPropagation(); sec(e) }} style={{ display: 'block', width: '100%', textAlign: 'left', borderLeft: `3px solid ${renk(e)}`, background: digerBirim(e) ? 'none' : `color-mix(in srgb, ${renk(e)} 10%, var(--panel))`, borderRadius: 6, padding: '5px 7px', marginBottom: 6, fontSize: 12 }}>
+                        <b style={{ display: 'block', ...(digerBirim(e) ? { fontWeight: 500 } : {}) }}>{e.baslik}</b><span className="etk">{e.saat}–{e.bitis}</span>
                       </button>
                     ))}
                   </div>
@@ -144,7 +147,7 @@ export default function Takvim() {
                 ))}
               </div>
             )}
-            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Toplantılar sana bildirim olarak da gelir.</div>}
+            {!kaptan && <div className="blok etk" style={{ fontSize: 12.5 }}><I n="lock" s={12} /> Çalışma ve toplantıları sadece kaptanlar ekler. Genel ve kendi birimindekiler sana bildirim olarak da gelir.</div>}
           </div>
         </div>
       </div>
@@ -184,7 +187,7 @@ function EtkinlikDetay({ e, kapat }: { e: Etkinlik; kapat: () => void }) {
         {e.gundem && <div style={{ marginTop: 10, background: 'var(--dolgu)', borderRadius: 9, padding: '8px 10px', fontSize: 13 }}><b>Gündem: </b>{e.gundem}</div>}
         {e.link && !gecti && <button className="btn" style={{ width: '100%', marginTop: 12, background: TOPLANTI_RENK }} onClick={() => disAc(e.link!)}><I n="video" s={15} /> Toplantıya katıl{servis(e.link) !== 'Online toplantı' && ` · ${servis(e.link)}`}</button>}
         {e.link && !gecti && <div className="etk" style={{ marginTop: 6, textAlign: 'center' }}>Bağlantı tarayıcında açılır</div>}
-        {gecti && !e.toplanti && !e.etkinlik && yok && <div style={{ marginTop: 12 }}>{yok.includes(ben!.id) ? <Rozet c="#2E9E5B"><I n="check" s={11} /> Katıldın</Rozet> : <Rozet c="#D93838">Katılmadın</Rozet>} <span className="etk">{yok.length} kişi geldi</span></div>}
+        {gecti && !e.toplanti && !e.etkinlik && yok && <div style={{ marginTop: 12 }}>{yok.includes(ben!.id) ? <Rozet c="#2E9E5B"><I n="check" s={11} /> Katıldın</Rozet> : beklenenler(veri, e).some((u) => u.id === ben!.id) && <Rozet c="#D93838">Katılmadın</Rozet>} <span className="etk">{yok.length} kişi geldi</span></div>}
         {yanitVerilir(veri, e, ben!) && <div className="cizgi-ust" style={{ marginTop: 12, paddingTop: 12 }}><div style={{ fontWeight: 600, marginBottom: 8 }}>Bu çalışmaya geliyor musun?</div><YanitDugmeleri e={e} /></div>}
         {!gecti && !e.toplanti && !e.etkinlik && s.kaptan && veri.yanitlar && <div className="cizgi-ust" style={{ marginTop: 12, paddingTop: 12 }}><YanitOzeti e={e} /></div>}
         {yetkili && (
@@ -280,7 +283,7 @@ export function EtkinlikEkle({ kapat, tarih, tur: ilkTur = 'calisma', duzenle, s
   return (
     <Pencere kapat={kapat} genislik={520}>
       <h2>{tur === 'sinav' ? (sinav ? 'Sınav haftasını düzenle' : 'Sınav haftası ekle') : duzenle ? `${tur === 'toplanti' ? 'Canlı toplantıyı' : tur === 'etkinlik' ? 'Etkinliği' : 'Çalışmayı'} düzenle` : (tur === 'toplanti' ? 'Online toplantı planla' : tur === 'etkinlik' ? 'Etkinlik ekle' : 'Çalışma ekle')}</h2>
-      {!duzenle && !sinav && <div className="etk" style={{ marginBottom: 14 }}>{tur === 'toplanti' ? 'Takvime eklenir ve katılımcılara bildirim gider.' : tur === 'sinav' ? 'Bütün takımın takviminde görünür.' : 'Katılımcıların takviminde görünür.'}</div>}
+      {!duzenle && !sinav && <div className="etk" style={{ marginBottom: 14 }}>{tur === 'toplanti' ? 'Takvime eklenir ve katılımcılara bildirim gider.' : tur === 'sinav' ? 'Bütün takımın takviminde görünür.' : tur === 'calisma' ? 'Takvimde herkes görür, bildirim yalnız seçtiğin birime gider.' : 'Takvimde herkes görür.'}</div>}
       {!sinav && <div className="form-satir"><Sekme<Tur> secenek={[['calisma', 'Çalışma'], ['toplanti', 'Canlı Toplantı'], ['etkinlik', 'Etkinlik'], ...(ana && !duzenle ? [['sinav', 'Sınav haftası'] as [Tur, string]] : [])]} deger={tur} degis={setTur} /></div>}
       {tur === 'sinav' ? (
         <>
