@@ -29,7 +29,7 @@ export const yeniId = (on: string) => `${on}${Date.now().toString(36)}${Math.flo
 
 export function davetKodu() {
   const h = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const p = () => Array.from({ length: 4 }, () => h[Math.floor(Math.random() * h.length)]).join('')
+  const p = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => h[x % h.length]).join('')
   return `AE-${p()}-${p()}`
 }
 

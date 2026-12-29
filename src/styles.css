@@ -843,7 +843,7 @@ button.ttr-kanit-ac:hover b { text-decoration: underline; }
 .ay-teslim { display: flex; align-items: center; gap: 8px; }
 .ay-teslim > input.alan { flex: 1; margin: 0; }
 .ay-renk { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; position: relative; cursor: pointer; }
-.ay-renk select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ay-renk input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .ay-yaris { display: flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--cizgi); color: var(--soluk); background: none; cursor: pointer; }
 .ay-yaris.secili { color: #fff; background: #2E9E5B; border-color: #2E9E5B; }
 .ttr-son { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }

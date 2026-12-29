@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroDurum, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
+import { izinVar } from '../roller'
 import { useS } from '../store'
 import { Anahtar, Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
 import GorselGoruntuleyici from '../GorselGoruntuleyici'
@@ -308,6 +309,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const s = useS()
   const [buyukId, setBuyukId] = useState<string | null>(null)
   const [duzenle, setDuzenle] = useState(false)
+  const [silOnay, setSilOnay] = useState(false)
   const [aciklama, setAciklama] = useState('')
   const [tarihVal, setTarihVal] = useState('')
   const [sezonVal, setSezonVal] = useState('')
@@ -315,7 +317,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const src = (g: GaleriFoto) => (/^(data:|sb:|idb:|https?:|\/)/.test(g.resim ?? '') ? g.resim : `/${g.resim}`)
   const buyukYukleyen = buyuk?.yukleyen ? s.uye(buyuk.yukleyen) : undefined
   const buyukTarih = fotoTarih(buyuk?.tarih)
-  const duzenleyebilir = !!buyuk && !!s.ben && (buyuk.yukleyen === s.ben.id || s.kaptan)
+  const duzenleyebilir = !!buyuk && !!s.ben && (buyuk.yukleyen === s.ben.id || izinVar(s.ben, 'galeri'))
 
   const ac = (g: GaleriFoto) => {
     setBuyukId(g.id)
@@ -345,6 +347,13 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
     }))
     s.tost('Fotoğraf bilgileri güncellendi')
     setDuzenle(false)
+  }
+
+  const sil = () => {
+    if (!buyuk) return
+    s.guncelle((v) => ({ ...v, galeri: v.galeri.filter((x) => x.id !== buyuk.id) }))
+    s.tost('Fotoğraf silindi')
+    setSilOnay(false); setBuyukId(null)
   }
 
   return (
@@ -385,9 +394,10 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
                 </span>
               )}
               {duzenleyebilir && (
-                <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={duzenleAc}>
-                  <I n="pencil" s={12} /> Düzenle
-                </button>
+                <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                  <button type="button" className="btn ince kucuk" onClick={duzenleAc}><I n="pencil" s={12} /> Düzenle</button>
+                  <button type="button" className="btn kirmizi-cizgi kucuk" onClick={() => setSilOnay(true)}><I n="trash" s={12} /> Sil</button>
+                </span>
               )}
             </div>
           ) : (
@@ -412,6 +422,16 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
               </div>
             </div>
           )}
+        </Pencere>
+      )}
+      {buyuk && silOnay && (
+        <Pencere kapat={() => setSilOnay(false)} genislik={420}>
+          <h2>Fotoğrafı sil</h2>
+          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}>Fotoğraf galeriden herkes için kalıcı olarak silinir.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" className="btn ince" onClick={() => setSilOnay(false)}>Vazgeç</button>
+            <button type="button" className="btn kirmizi" onClick={sil}><I n="trash" s={14} /> Sil</button>
+          </div>
         </Pencere>
       )}
     </>
@@ -469,7 +489,7 @@ export default function Sezonlar() {
           <h3>Galeri
             <span className="galeri-arac">
               <Secici<string> kucuk sagaYasla genislik={150} deger={filtre} degis={setFiltre} secenekler={[{ id: 'hepsi', ad: 'Tüm sezonlar' }, ...veri.sezonlar.map((z) => ({ id: z.id, ad: z.ad }))]} />
-              {(ben!.birim === 'sosyal' || ben!.rol !== 'uye') && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
+              {!mezunMu(ben) && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
             </span>
           </h3>
           <div className="etk" style={{ margin: '-4px 0 10px' }}>Fotoğraf eklemeden önce içindekilerin haberi olsun. Kaldırılmasını istediğin bir fotoğrafın varsa kaptanına yaz.</div>
@@ -556,7 +576,7 @@ export function SezonSayfasi() {
             </div>
             <div className="blok etk" style={{ fontSize: 12.5 }}><I n="info" s={13} /> Geçmiş sezonlar salt okunurdur. Raporlar, görevler ve yoklamalar sezon kapanınca burada arşivlenir.</div>
           </div>
-          <div className="blok"><h3>Galeri {ana && <label className="btn ince kucuk" style={{ marginLeft: 'auto' }}><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void fotoEkle(e.target.files); e.target.value = '' }} /></label>}</h3><Galeri liste={veri.galeri.filter((g) => g.sezon === z.id)} /></div>
+          <div className="blok"><h3>Galeri {!mezunMu(s.ben) && <label className="btn ince kucuk" style={{ marginLeft: 'auto' }}><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void fotoEkle(e.target.files); e.target.value = '' }} /></label>}</h3><Galeri liste={veri.galeri.filter((g) => g.sezon === z.id)} /></div>
         </div>
 
         <div className="blok">
