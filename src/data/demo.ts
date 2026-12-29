@@ -54,9 +54,9 @@ export interface Uye {
   aydinlatma?: { surum: number; zaman: string }
   /** ZETA'ya yazdıklarının yurt dışındaki yapay zekâ hizmetlerine gitmesine açık rızası; geri alınca silinir */
   zetaIzin?: { surum: number; zaman: string }
-  /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
+  /** Geçmiş sezonların rozetleri: sezon adı -> rozet listesi. Kademeli rozet "gorev:3", tek seferlik "ilk-rapor" biçiminde */
   sezonRozetler?: Record<string, string[]>
-  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
+  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti. "sezon" anahtarı sayıların ait olduğu sezonun başlangıç yılıdır */
   rozetOzet?: Record<string, number>
   /** Kullanıcının cihazlar arası eşitlenen görünüm ve kişisel tercihleri */
   gorunum?: UyeGorunum
@@ -176,7 +176,7 @@ export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
   { id: 'pk-guv', ad: 'Yangın söndürücü, yalıtımlı eldiven ve pilot ekipmanı', birim: 'genel', tamam: false },
   { id: 'pk-ttr', ad: 'TTR, elektrik şeması ve teknik kontrol belgeleri hazır', birim: 'genel', tamam: false },
 ]
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
+export interface Sezon { id: string; ad: string; aktif: boolean; /** Bu sezona geçildiği an (YYYY-AA-GGTSS:DD): rozet sayaçları buradan başlar */ baslangic?: string; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 /** Takvimde görünen sınav dönemi (vize, final). bas ve son dahildir. */
 export interface SinavHaftasi { id: string; ad: string; bas: string; son: string }
