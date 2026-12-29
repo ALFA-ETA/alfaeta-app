@@ -685,7 +685,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
               <div style={{ minWidth: 0 }}>
                 <div><b>{s.uye(r.uye)?.ad}</b> <span className="etk">{tr.kisa(r.tarih)} · {e ? e.baslik : 'Çalışma dışı'}</span></div>
                 <div className="secilebilir" style={{ fontSize: 13.5 }}>{r.metin}</div>
-                {r.ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 6 }}>{r.ekler.map((x, i) => <EkKart key={i} e={x} />)}</div>}
+                {r.ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 6 }}>{r.ekler.map((x, i) => <EkKart key={i} e={x} liste={r.ekler} kimden={{ yukleyen: r.uye, tarih: r.tarih }} />)}</div>}
               </div>
             </div>
           )
