@@ -33,6 +33,12 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Kaptan Paneli'nde taşan ve sıkışan alanlar, renk seçici ve eski metinler düzeltildi. Sezonu kapatan kaptanın kendi rolü sıfırlanmaz (sıfırlansaydı kalan kayıtlar yetkisiz kalırdı).
   - KALAN: `0029_test_galeri_rozet_yetkileri.sql` 0.7.0 yayınlanırken canlıya uygulanmalı (0028'den sonra). Uygulanmadan üyeler fotoğraf ekleyemez. Kurallar yerel Postgres'te bütün migration'larla, ekranlar demo modunda denendi; gerçek hesapla denenmedi.
   - PR #181 ve #183 ile `Kaptan.tsx` içinde sekme listesi (`type Sk`, `secenek`) çakışır: iki tarafın sekmeleri de kalır.
+- 29.12.2026 (malzeme Excel'i ve fotoğrafı; Enes istedi, Claude yazdı; 0.7.0 dalının üstünde):
+  - İçe aktarma "hangi kutuda" sütununu Yer sayar, kutu kodunu "B-5/9" biçimine çevirir. Miktar sütunu yoksa yeni kayıt 1 adet, eşik 0 olur. Aynı adlı kayıtlarda aynı kutudaki önce eşleşir.
+  - Excel çıktısının ilk üç sütunu: Parça adı, Parça kodu, Hangi kutuda.
+  - Malzemeye fotoğraf (`Malzeme.foto`, depoda `malzeme/`, veritabanı değişikliği yok).
+  - Sponsor Excel'i bu işte yok, PR #184 tarafında yapılacak.
+  - Demo modunda örnek envanter dosyasıyla denendi; gerçek Supabase ve telefonla denenmedi.
 - v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
   - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon), #178 (ZETA), #179 ve #180 (gizlilik, mail değiştirme, ZETA izni), #177 (canlıdaki 0017'nin kaydı). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
   - ZETA (22.12, Enes istedi): kaynak bağlantıları, 👍/👎, onaylı arıza/görev/malzeme taslağı (`src/ZetaKayit.tsx`), fotoğraf ve uzun PDF, adların Google'a kodla gitmesi (`functions/zeta/gizlilik.ts`), kural kitapçığı özetlerinin otomatik dolması. Sunucu kısmı CANLIDA (22.12, Enes onayladı): `0021`, `zeta` (v9), `teknofest-kural-takip` (v3); yedi kitapçığın özeti gerçek Gemini ile doldu. ZETA sohbeti gerçek Gemini ile henüz bir üye sorusuyla denenmedi. İki işlevin canlıdaki `index.ts`'i repodaki dosyayı commit numarasıyla (`a32e9c5`) içe aktarır: bu commit geçmişte kalmalı (squash ya da dal geçmişini yeniden yazma yok); işlev kodu değişirse numara güncellenip yeniden yayınlanır.

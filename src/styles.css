@@ -1491,6 +1491,9 @@ em.iyi { color: #2FD29A; background: rgba(47,210,154,.12); } em.uyari { color: #
 .ml-tablo tbody tr { cursor: pointer; } .ml-tablo tbody tr:hover td { background: var(--dolgu); }
 .ml-tablo tbody tr.secili td { background: color-mix(in srgb, #D93838 7%, transparent); }
 .ml-tablo tbody tr.secili:hover td { background: color-mix(in srgb, #D93838 11%, transparent); }
+.ml-mini { position: relative; flex-shrink: 0; display: inline-block; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; background: var(--dolgu); }
+.ml-tablo .ml-mini { float: left; margin-right: 10px; } .ml-tablo .ml-mini ~ .etk { margin-left: 46px; }
+.ml-foto { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 12px; } .ml-foto > div { position: relative; width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: var(--dolgu); }
 .ml-tablo td.ml-ad-h { max-width: 360px; } .ml-tablo td b { font-weight: 600; }
 .ml-tablo tr.bitti td.ml-ad-h b { color: #D93838; }
 .ml-tablo th.ml-tik-h, .ml-tablo td.ml-tik-h { width: 34px; padding-right: 0; text-align: center; }

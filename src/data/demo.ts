@@ -475,6 +475,8 @@ export interface Malzeme {
   yer?: string; not?: string; tedarikci?: string
   /** Takımın verdiği stok kodu (ör. E-BAT-03) ve takma adlar (ör. "krokodil", "kırmızı kutu"); arama ve AlfaEta bot bunları tanır */
   kod?: string; takmaAd?: string
+  /** Parçanın fotoğrafı (depo referansı ve küçük görsel): adını bilmeyen görünce tanısın */
+  foto?: Ek
   /** Eksik malzeme için sipariş verildi (kaptan işaretler); miktar artınca kalkar */
   siparis?: { kisi: string; tarih: string }
   /** Son teslim: "Geldi" denince yazılır, Siparişler'de bir süre görünür */
