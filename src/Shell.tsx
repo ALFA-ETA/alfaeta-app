@@ -9,6 +9,7 @@ import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
+import { ekranAl, HataBildirPencere } from './hataBildir'
 import ZetaAsistan from './ZetaAsistan'
 import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
@@ -66,6 +67,7 @@ export default function Shell() {
   }, [katman, katmanAc, ben, ayar.kisayollar]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gizlenebilir kenar çubuğu: ⌘S ya da düğme; gizliyken ekranın kenarına gelince kayarak açılır
   const [kayan, setKayan] = useState(false)
+  const [hata, setHata] = useState<{ ekran: string | null } | null>(null)
   const [mobilMenu, setMobilMenu] = useState(false)
   const kayanZaman = useRef(0)
   const yanDegis = () => { s.ayarla({ yanGizli: !s.ayar.yanGizli }); setKayan(false) }
@@ -106,7 +108,8 @@ export default function Shell() {
         {mobilMenu && <div className="mobil-ortu" onClick={() => setMobilMenu(false)} />}
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
         {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={kisayolYazi(kisayolAl(ayar.kisayollar, 'yan')) ? `Kenar çubuğunu göster (${kisayolYazi(kisayolAl(ayar.kisayollar, 'yan'))})` : 'Kenar çubuğunu göster'}><I n="panel-left-open" s={17} /></button>}
-        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} />
+        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} hataBaslat={() => { void ekranAl().then((ekran) => setHata({ ekran })) }} />
+        {hata && ben && <HataBildirPencere ilkEkran={hata.ekran} sayfa={s.konum.sayfa} kapat={() => setHata(null)} />}
         <main className="ana"><Icerik /></main>
         {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} zoom={zoom} />}
       </div>
@@ -164,7 +167,7 @@ function Icerik() {
   }
 }
 
-function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerinde?: () => void; ayrildi?: () => void }) {
+function Yan({ gizliDegis, uzerinde, ayrildi, hataBaslat }: { gizliDegis: () => void; uzerinde?: () => void; ayrildi?: () => void; hataBaslat: () => void }) {
   const s = useS()
   const { ben, t, konum, git, veri, sezon, katmanAc } = s
   const [sezonAcik, setSezonAcik] = useState(false)
@@ -299,6 +302,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}><b>{ben!.ad}</b><div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{DURUM[ben!.durum][0]}</div></div>
         </button>
         <button className="ikon-btn tur-yardim" data-ipucu="Bu sayfanın eğitimini başlat" onClick={() => { const k = sayfaTurAnahtari(konum.sayfa, konum.kanal); if (SAYFA_TURLARI[k]) s.turTekrar(`${ben!.id}:${k}`) }}><I n="help" s={16} /></button>
+        <button className="ikon-btn" data-ipucu="Hata bildir: ekran görüntüsü ve sürüm eklenir" onClick={hataBaslat} aria-label="Hata bildir"><I n="alert" s={16} /></button>
         <button className="ikon-btn" onClick={() => katmanAc('ayarlar')} title={ayarKisayol ? `${t('Ayarlar')} (${ayarKisayol})` : t('Ayarlar')}><I n="settings" s={16} /></button>
       </div>
     </aside>

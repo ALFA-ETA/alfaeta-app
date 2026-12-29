@@ -159,3 +159,8 @@ Her iş ayrı ve kısa bir thread'de yürüsün; her thread işe başlarken bu d
 4. Rozet sistemi.
 5. Pit Duvarı arayüzü.
 6. Enes'in düzeltme listesi (Windows/Linux sorunları dahil).
+
+## 29.12: kaptan hatırlatmaları ve hata bildirimi (dal claude/project-thread-3cjn5t)
+- Kaptan: Raporlar'da "N kişiye şimdi hatırlat" (yazmayanlar), Duyuru'da her duyurunun yanında "N görmeyene hatırlat". Çevrimiçide `kaptan_hatirlat` işlevi (migration 0032) bildirim yazar; demoda gönderilmez.
+- Kenar çubuğunda "Hata bildir": ekran görüntüsü denenir (tarayıcının ekran izni), önizleme silinebilir, sürüm ve sayfa eklenir. Kayıt `hata_bildirimleri` tablosunda; kaptan ve ana Kaptan Paneli > Hata bildirimleri'nde görür. GitHub'a gitmez.
+- Migration 0032 UYGULANMADI: canlıya alma öncesi Enes onayı gerekir. 0031 davet yetkisi için ayrıldı.

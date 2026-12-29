@@ -6,7 +6,8 @@ import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
 import { EtkinlikSil } from '../tekrar'
 import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
-import { resimYukle } from '../depo'
+import { resimYukle, dosyaUrl } from '../depo'
+import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
@@ -21,7 +22,7 @@ import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../Ta
 import { useBasvurular } from './SitePaneli'
 import { WebSitesi } from './WebSitesi'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar' | 'hatalar'
 
 export default function Kaptan() {
   const s = useS()
@@ -33,6 +34,7 @@ export default function Kaptan() {
   const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
   const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // kaptanlarda yönetim Sezon ayarları'nda
+  if (ana || ben!.rol === 'kaptan') secenek.push(['hatalar', 'Hata bildirimleri'])
   else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
     secenek.push(['emoji', t('Emojiler')])
     const gerek: Partial<Record<Sk, string>> = { yoklama: 'yoklama', gorevler: 'gorev', raporlar: 'rapor', takvim: 'takvim', duyuru: 'duyuru', uyeler: 'uye', emoji: 'emoji' }
@@ -59,6 +61,7 @@ export default function Kaptan() {
         {sekme === 'takvim' && <TakvimSekme kap={kap} />}
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
         {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
+        {sekme === 'hatalar' && <HataListesi />}
         {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
@@ -688,9 +691,23 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   )
 }
 
+/** Kaptan hatırlatması: çevrimiçide veritabanı (kaptan_hatirlat) bildirimi gönderir. Demoda gönderilmez. */
+async function hatirlatGonder(anahtar: string, tur: 'rapor' | 'duyuru', baslik: string, metin: string, hedef: Record<string, string>, uyeler: string[]): Promise<number> {
+  if (!ONLINE || !sb) throw new Error('Hatırlatma yalnız çevrimiçi sürümde gönderilir')
+  const { data, error } = await sb.rpc('kaptan_hatirlat', { p_anahtar: anahtar, p_tur: tur, p_baslik: baslik, p_metin: metin, p_hedef: hedef, p_uyeler: uyeler })
+  if (error) throw new Error(error.message)
+  return typeof data === 'number' ? data : uyeler.length
+}
+
 function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri } = s
+  const hatirlatRapor = async (liste: Uye[]) => {
+    try {
+      await hatirlatGonder(`hatirlat-rapor-${bugunStr()}`, 'rapor', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
+      s.tost(`${liste.length} kişiye rapor hatırlatması gönderildi`)
+    } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
+  }
   const tr = useTarih()
   const liste = veri.raporlar.filter((r) => { const u = s.uye(r.uye); return u && birimde(u) }).sort((a, b) => b.tarih.localeCompare(a.tarih))
   const yazmayan = veri.uyeler.filter((u) => birimde(u) && !u.ayrildi && !mezunMu(u) && u.rol === 'uye' && !veri.raporlar.some((r) => r.uye === u.id && r.tarih >= gun(-7)))
@@ -717,6 +734,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
         <h3>Bu hafta yazmayanlar <span className="a">{yazmayan.length}</span></h3>
         {yazmayan.map((u) => <div key={u.id} className="satir"><Av u={u} s={24} /><span style={{ fontSize: 13 }}>{u.ad}</span></div>)}
         {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olanlara pazar 20.00'de bildirim gider.</div>}
+        {yazmayan.length > 0 && <button type="button" className="btn ince kucuk" style={{ marginTop: 8 }} onClick={() => void hatirlatRapor(yazmayan)}><I n="bell" s={12} /> {yazmayan.length} kişiye şimdi hatırlat</button>}
       </div>
     </div>
   )
@@ -793,12 +811,58 @@ function SonDuyurular() {
   const tr = useTarih()
   const l = s.veri.duyurular.filter((d) => d.yazar === s.ben!.id).slice(0, 5)
   if (!l.length) return null
+  // Sunucudaki kuralla aynı: genel duyuru herkese, birim duyurusu o birimin üyelerine (kaptanlar her zaman)
+  const gormeyen = (d: DemoVeri['duyurular'][number]) => s.veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u) && u.id !== d.yazar && (d.hedef === 'genel' || u.rol !== 'uye' || u.birim === d.hedef) && !d.gordum.includes(u.id))
+  const hatirlat = async (d: DemoVeri['duyurular'][number], liste: Uye[]) => {
+    try {
+      await hatirlatGonder(`hatirlat-duyuru-${d.id}-${bugunStr()}`, 'duyuru', `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
+      s.tost(`${liste.length} kişiye hatırlatma gönderildi`)
+    } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
+  }
   return (
     <div className="blok">
       <h3>Senin duyuruların</h3>
-      {l.map((d) => <div key={d.id} className="satir"><div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div><span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span></div>)}
+      {l.map((d) => {
+        const bekleyen = gormeyen(d)
+        return (
+          <div key={d.id} className="satir">
+            <div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div>
+            <span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span>
+            {bekleyen.length > 0 && <button type="button" className="btn ince kucuk" onClick={() => void hatirlat(d, bekleyen)}><I n="bell" s={12} /> {bekleyen.length} görmeyene hatırlat</button>}
+          </div>
+        )
+      })}
     </div>
   )
+}
+
+/** Hata bildirimleri: yalnız kaptan ve ana. Ekran görüntüsü depodan okunur. */
+function HataListesi() {
+  const s = useS()
+  const tr = useTarih()
+  const [acik, setAcik] = useState<string | null>(null)
+  const liste = (s.veri.hataBildirimleri ?? []).filter((h) => !h.arsiv)
+  if (liste.length === 0) return <div className="bos">Hata bildirimi yok.</div>
+  return (
+    <div className="blok" style={{ maxWidth: 760 }}>
+      <h3>Hata bildirimleri <span className="a">{liste.length}</span></h3>
+      {liste.map((h) => (
+        <div key={h.id} className="satir" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 13 }}><b>{s.uye(h.yazar)?.ad ?? 'Bir üye'}</b> <span className="etk">{tr.goreli(h.zaman)} · {h.sayfa} · sürüm {h.surum}</span></div>
+          <div className="secilebilir" style={{ fontSize: 13.5, whiteSpace: 'pre-wrap' }}>{h.metin}</div>
+          {h.ekran && <button type="button" className="btn ince kucuk" onClick={() => setAcik(acik === h.id ? null : h.id)}><I n="image" s={12} /> {acik === h.id ? 'Görüntüyü gizle' : 'Ekran görüntüsünü göster'}</button>}
+          {h.ekran && acik === h.id && <HataEkran ref_={h.ekran} />}
+          <button type="button" className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, hataBildirimleri: (v.hataBildirimleri ?? []).map((x) => (x.id === h.id ? { ...x, arsiv: true } : x)) }))}><I n="check" s={12} /> Tamam, kapat</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function HataEkran({ ref_ }: { ref_: string }) {
+  const [adres, setAdres] = useState<string | null>(null)
+  useEffect(() => { let iptal = false; void dosyaUrl(ref_).then((u) => { if (!iptal) setAdres(u) }); return () => { iptal = true } }, [ref_])
+  return adres ? <DepoImg src={adres} alt="Hata ekran görüntüsü" style={{ width: '100%', maxWidth: 640, borderRadius: 8, border: '1px solid var(--cizgi)' }} /> : <div className="etk">Yükleniyor…</div>
 }
 
 export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
