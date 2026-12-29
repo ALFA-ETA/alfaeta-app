@@ -238,6 +238,13 @@ export default function Sponsorlar() {
   const gorunen = birimde.filter((a) => grup(a) === suz && firmaAnahtari(`${a.firma} ${a.destek ?? ''} ${a.istek ?? ''}`).includes(q))
   const say = (g: typeof suz) => birimde.filter((a) => grup(a) === g).length
   const secili = pencere?.id ? liste.find((a) => a.id === pencere.id) : undefined
+  const excel = async () => {
+    const [{ xlsxOlustur, dosyaIndir }, { BASLIKLAR, tabloyaCevir }] = await Promise.all([import('../xlsx'), import('../sponsorAktar')])
+    const sayfalar = (b === 'hepsi' ? BIRIMLER : [b]).map((x) => ({ ad: birim(x).kisa, genislik: [38, 46, 32, 24, 24, 24, 34, 22, 34, 46, 30, 30, 14],
+      satirlar: [BASLIKLAR.map((v) => ({ v, stil: 'baslik' as const })), ...tabloyaCevir(liste.filter((a) => a.birim === x), (id) => s.uye(id)?.ad ?? 'Eski üye')] }))
+    const ad = `Sponsor listesi ${tr.kisa(bugunStr())}.xlsx`
+    try { const yol = await dosyaIndir(ad, xlsxOlustur(sayfalar)); s.kaydet('uye', 'Sponsor listesini Excel\'e aktardı', b === 'hepsi' ? 'Bütün birimler' : birim(b).kisa); s.tost(yol ? `Kaydedildi: İndirilenler/${yol.split(/[\\/]/).pop()}` : `${ad} indirildi`) } catch (e) { s.tost(`Kaydedilemedi: ${String(e)}`) }
+  }
   const eylem = (a: SponsorAday) => {
     const y = sponsorYazilari(s.veri, a, ben), g = acikGonderim(s.veri, a), x = sponsorAsama(a, y, g), tur = yaziTuru(a)
     // Mail yola çıkmadan (yaklaşık iki dakika) kaptan vazgeçebilir
@@ -258,6 +265,7 @@ export default function Sponsorlar() {
         <div className="sp-ust">
           <Secici<typeof suz> kucuk genislik={170} deger={suz} degis={setSuz} secenekler={[{ id: 'acik', ad: 'Süren', alt: String(say('acik')) }, { id: 'oldu', ad: 'Sponsor oldu', alt: String(say('oldu')) }, { id: 'olmadi', ad: 'Olmadı', alt: String(say('olmadi')) }]} />
           <input className="alan" style={{ width: 200 }} placeholder="Firma ya da destek ara" aria-label="Firma ya da destek ara" value={ara} onChange={(e) => setAra(e.target.value)} />
+          <button type="button" className="btn ince" disabled={!birimde.length} onClick={() => void excel()}><I n="download" s={14} /> Excel'e aktar</button>
         </div>
         <div className="blok" style={{ padding: '6px 14px' }}>
           {gorunen.length === 0 ? <div className="bos">{birimde.length === 0 ? 'Bu listede henüz firma yok.' : 'Bu süzgeçte firma yok.'}</div> : (

@@ -1,9 +1,9 @@
 // Excel'den sponsor listesi aktarma: dosya cihazda okunur, sonuç önce gösterilir, "Aktar" denmeden hiçbir şey yazılmaz.
 import { useState } from 'react'
 import { birim, mezunMu, type BirimId } from './data/demo'
-import { xlsxOku } from './dosyaOku'
+import { tabloOku, type OkunanSayfa } from './excelOku'
 import { yeniId } from './hesap'
-import { tabloyuCevir, type AktarSatir } from './sponsorAktar'
+import { sayfaSec, tabloyuCevir, type AktarSatir } from './sponsorAktar'
 import { useS } from './store'
 import { birimSecenek, I, Pencere, Secici } from './ui'
 
@@ -11,16 +11,16 @@ export function AktarPencere({ birimi, birimler, kapat }: { birimi: BirimId; /**
   const s = useS()
   const ben = s.ben!
   const [b, setB] = useState(birimi)
-  const [tablo, setTablo] = useState<string[][]>()
+  const [tablo, setTablo] = useState<OkunanSayfa[]>()
   const [hata, setHata] = useState('')
   const uyeler = s.veri.uyeler.filter((u) => u.birim === b && !u.ayrildi && !u.donduruldu && !mezunMu(u))
-  const satirlar = tablo && tabloyuCevir(tablo, b, ben, uyeler, s.veri.sponsorAdaylari ?? [])
+  const satirlar = tablo && tabloyuCevir(sayfaSec(tablo, birim(b).kisa), b, ben, uyeler, s.veri.sponsorAdaylari ?? [])
   const al = satirlar?.filter((x) => !x.atla) ?? [], sorunlu = al.filter((x) => x.uyari.length), atlanan = satirlar?.filter((x) => x.atla) ?? []
   const sec = async (f?: File) => {
     if (!f) return
     setTablo(undefined); setHata('')
     if (f.size > 5e6) return setHata('Dosya 5 MB\'tan büyük.')
-    const t = await f.arrayBuffer().then(xlsxOku).catch(() => null)
+    const t = await tabloOku(f).catch(() => null)
     if (!t) return setHata('Dosya okunamadı. Excel\'de .xlsx olarak kaydedip tekrar dene.')
     setTablo(t)
   }

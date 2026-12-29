@@ -1,12 +1,16 @@
-// Birimlerin Excel'indeki sponsor tablosunu firma kayıtlarına çevirir. Hiçbir hücre sessizce atılmaz: yerine oturmayan bilgi nota yazılır.
+// Birimlerin Excel'indeki sponsor tablosunu firma kayıtlarına, kayıtları da aynı düzende tabloya çevirir. Hiçbir hücre sessizce atılmaz: yerine oturmayan bilgi nota yazılır.
 import { bugunStr, type BirimId, type SponsorAday, type Uye } from './data/demo'
-import { firmaAnahtari, mailGecerli } from './sponsor'
+import type { OkunanSayfa } from './excelOku'
+import { firmaAnahtari, mailGecerli, sonGonderim } from './sponsor'
 
 const SUTUN: [keyof typeof BOS, RegExp][] = [
-  ['firma', /^(firma|sirket)/], ['destek', /^destek/], ['ilgili', /^yetkili/], ['ekleyen', /^ekleyen/], ['gecen', /^iletisimegecen/], ['temas', /^(iletisimegecme|tarih)/],
-  ['iletisim', /^(diger)?(iletisim|telefon|tel$|mail|eposta|web)/], ['istek', /^(talep|istenen)/], ['kullanim', /^(kullanim|aracta)/], ['neden', /^neden/], ['not', /^(not|aciklama)/],
+  ['firma', /^(firma|sirket|kurulus)(lar|ismi|isimleri|adi|adlari|unvani)?$/], ['destek', /^destek/], ['ilgili', /^yetkili/], ['ekleyen', /^ekleyen/], ['gecen', /^iletisimegecen/], ['temas', /^(iletisimegecme|tarih)/],
+  ['iletisim', /^(diger)?(iletisim|telefon|tel$|mail|eposta|web)/], ['istek', /^(talep|istenen)/], ['kullanim', /^(kullanim|aracta)/], ['neden', /^neden/], ['not', /^(not|aciklama)/], ['durum', /^durum/],
 ]
-const BOS = { firma: '', destek: '', ilgili: '', ekleyen: '', gecen: '', temas: '', iletisim: '', istek: '', kullanim: '', neden: '', not: '' }
+const BOS = { firma: '', destek: '', ilgili: '', ekleyen: '', gecen: '', temas: '', iletisim: '', istek: '', kullanim: '', neden: '', not: '', durum: '' }
+/** "Firma Yetkilisi", "Şirket Maili" gibi başlıklarda asıl bilgi ikinci kelimededir */
+const alanBul = (h: string) => { const n = firmaAnahtari(h), bul = (x: string) => SUTUN.find(([, r]) => r.test(x))?.[0]; return bul(n) ?? bul(n.replace(/^(firma|sirket)(nin)?/, '')) }
+const DURUM: Record<SponsorAday['durum'], string> = { yazilacak: 'Yazılacak', yazildi: 'Yazıldı', gorusuluyor: 'Görüşülüyor', oldu: 'Sponsor oldu', olmadi: 'Olmadı' }
 export interface AktarSatir { aday: Omit<SponsorAday, 'id' | 'ekleyen' | 'zaman'>; /** Aktarılır ama düzeltilmesi gerekir */ uyari: string[]; /** Doluysa aktarılmaz */ atla?: string }
 
 const tarihOku = (t: string) => {
@@ -24,11 +28,23 @@ const uyeBul = (ad: string, uyeler: Uye[]) => {
   return l.length === 1 ? l[0] : undefined
 }
 
+/** İlk 10 satırda firma sütunu olan, en çok sütunu tanınan satır; yoksa null */
+function baslikBul(tablo: string[][]) {
+  let en: { bas: number; puan: number } | null = null
+  tablo.slice(0, 10).forEach((r, bas) => { const l = r.map(alanBul), puan = l.filter(Boolean).length; if (l.includes('firma') && puan > (en?.puan ?? 0)) en = { bas, puan } })
+  return en as { bas: number; puan: number } | null
+}
+/** Birimin adını taşıyan sayfa, yoksa firma sütunu olan ilk sayfa */
+export function sayfaSec(sayfalar: OkunanSayfa[], birimAdi: string): string[][] {
+  const l = sayfalar.map((x) => ({ ad: x.ad, t: x.satirlar.map((r) => r.map(String)) })).filter((x) => baslikBul(x.t))
+  return (l.find((x) => firmaAnahtari(x.ad) === firmaAnahtari(birimAdi)) ?? l[0])?.t ?? []
+}
+
 /** Tabloda firma sütunu yoksa null */
 export function tabloyuCevir(tablo: string[][], birim: BirimId, ben: Uye, uyeler: Uye[], mevcut: SponsorAday[]): AktarSatir[] | null {
-  const bas = tablo.slice(0, 10).findIndex((r) => r.some((h) => SUTUN[0][1].test(firmaAnahtari(h))))
-  if (bas < 0) return null
-  const basliklar = tablo[bas].map((h) => ({ h, alan: SUTUN.find(([, r]) => r.test(firmaAnahtari(h)))?.[0] }))
+  const bas = baslikBul(tablo)?.bas
+  if (bas === undefined) return null
+  const basliklar = tablo[bas].map((h) => ({ h, alan: alanBul(h) }))
   const gorulen = new Map(mevcut.map((a) => [firmaAnahtari(a.firma), 'Listede zaten var']))
   return tablo.slice(bas + 1).flatMap((r): AktarSatir[] => {
     const x = { ...BOS }, notlar: string[] = [], uyari: string[] = []
@@ -53,15 +69,17 @@ export function tabloyuCevir(tablo: string[][], birim: BirimId, ben: Uye, uyeler
     if (kotu.length) notlar.push(`Kontrol edilecek mail: ${kotu.join(', ')}`)
     if (siteler.length > 1) notlar.push(`Diğer site: ${siteler.slice(1).join(', ')}`)
     const arta = kalan.replace(/[\s,;:/|()-]+/g, ' ').trim()
-    if (arta) notlar.push(`İletişim: ${kalan.replace(/\s+/g, ' ').trim()}`)
+    if (arta) notlar.push(`İletişim: ${kalan.replace(/\s+/g, ' ').replace(/^[\s,;:/|-]+|[\s,;/|-]+$/g, '')}`)
     const temas = tarihOku(x.temas)
     if (x.temas && (!temas || temas > bugunStr())) { uyari.push(`Tarih okunamadı: ${x.temas}`); notlar.push(`İletişime geçme tarihi: ${x.temas}`) }
     const kisi = uyeBul(x.gecen, uyeler) ?? uyeBul(x.ekleyen, uyeler)
     if (x.ekleyen) notlar.push(`Excel'de ekleyen: ${x.ekleyen}`)
     if (x.gecen && !uyeBul(x.gecen, uyeler)) notlar.push(`Excel'de iletişime geçen: ${x.gecen}`)
     const gecerliTemas = temas && temas <= bugunStr() ? temas : undefined
+    const durum = (Object.keys(DURUM) as SponsorAday['durum'][]).find((d) => firmaAnahtari(DURUM[d]) === firmaAnahtari(x.durum))
+    if (x.durum && !durum) notlar.push(`Durum: ${x.durum}`)
     const aday: AktarSatir['aday'] = {
-      firma: firma.slice(0, 120), birim, sorumlu: (kisi ?? ben).id, durum: gecerliTemas ? 'yazildi' : 'yazilacak', temas: gecerliTemas,
+      firma: firma.slice(0, 120), birim, sorumlu: (kisi ?? ben).id, durum: durum ?? (gecerliTemas ? 'yazildi' : 'yazilacak'), temas: gecerliTemas,
       destek: kes(x.destek, 300, 'Destek türü'), ilgili: kes(x.ilgili, 120, 'Yetkili'), eposta: iyi[0], telefon: kes(teller.join(' / '), 200, 'Telefon'),
       web: siteler[0] ? (/^https?:/i.test(siteler[0]) ? siteler[0] : `https://${siteler[0]}`) : undefined,
       istek: kes(x.istek, 500, 'Talep'), kullanim: kes(x.kullanim, 300, 'Kullanım'), neden: kes(x.neden, 500, 'Neden'),
@@ -74,5 +92,25 @@ export function tabloyuCevir(tablo: string[][], birim: BirimId, ben: Uye, uyeler
     if (anahtar && !gorulen.has(anahtar)) gorulen.set(anahtar, 'Dosyada iki kez var')
     if (!iyi.length && !kotu.length && !atla) uyari.push('Mail adresi yok')
     return [{ aday, uyari, ...(atla ? { atla } : {}) }]
+  })
+}
+
+/** Ekiplerin Excel'iyle aynı sütunlar, sonda uygulamanın üç alanı. Aktarırken nota yazılanlar kendi sütununa döner, çıktı olduğu gibi geri aktarılabilir. */
+export const BASLIKLAR = ['Firma İsmi', 'Destek Türü', 'Yetkili Bilgisi', 'Ekleyen Kişi', 'İletişime Geçen Kişi', 'İletişim Bilgisi', 'DİĞER İLETİŞİM BİLGİLERİ', 'İletişime Geçme Tarihi', 'Talep Edilen Malzeme/Hizmet', 'NOTLAR', 'Araçta Kullanım', 'Neden Bu Firma', 'Durum']
+export function tabloyaCevir(l: SponsorAday[], uyeAdi: (id: string) => string): string[][] {
+  return l.map((a) => {
+    const diger = [a.eposta, a.web], not: string[] = []
+    let ekleyen = '', gecen = ''
+    for (const s of (a.not ?? '').split('\n')) {
+      const [, tur, d] = /^(Excel'de ekleyen|Excel'de iletişime geçen|Diğer mail|Kontrol edilecek mail|Diğer site|İletişim): (.+)$/.exec(s) ?? []
+      if (tur === "Excel'de ekleyen") ekleyen = d
+      else if (tur === "Excel'de iletişime geçen") gecen = d
+      else if (tur) diger.push(d)
+      else not.push(s)
+    }
+    const temas = a.temas ?? sonGonderim(a)?.tarih
+    // Aktarılan firmada henüz kimse yazmadıysa bu sütun boş kalır: aktaran kişi yazmış gibi görünmesin
+    if (!gecen && (temas || a.durum !== 'yazilacak' || (!ekleyen && a.sorumlu !== a.ekleyen))) gecen = uyeAdi(a.sorumlu)
+    return [a.firma, a.destek, a.ilgili, ekleyen || uyeAdi(a.ekleyen), gecen, a.telefon, diger.filter(Boolean).join('\n'), temas?.slice(0, 10).split('-').reverse().join('.'), a.istek, not.join('\n'), a.kullanim, a.neden, DURUM[a.durum]].map((x) => x ?? '')
   })
 }
