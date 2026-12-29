@@ -28,7 +28,7 @@ export default function Gorevler() {
   const gruplar: [string, Gorev[]][] = sekme === 'bitti' ? [['Biten', biten]] : [
     ['Geciken', yapilacak.filter((g) => g.son < b)],
     ['Bu hafta', yapilacak.filter((g) => g.son >= b && g.son <= gun(7))],
-    ['Sonra', yapilacak.filter((g) => g.son > gun(7))],
+    ['İleri tarihli', yapilacak.filter((g) => g.son > gun(7))],
     ['Kaptanın kontrolünde', bekleyen.filter((g) => gorevAsama(veri, g) === 'kontrol')],
   ]
   const liste = gruplar.flatMap(([, l]) => l)

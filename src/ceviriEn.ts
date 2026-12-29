@@ -2045,6 +2045,7 @@ export const EN_EK: Record<string, string> = {
   "yanıt vermedi": "no answer",
   "Bu hafta": "This week",
   "Sonra": "Later",
+  "İleri tarihli": "Upcoming",
   "Son duyuru": "Latest announcement",
   "Yarış haftası": "Race week",
   "Bekleyenler": "Pending",

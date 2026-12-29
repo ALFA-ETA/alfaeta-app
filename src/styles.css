@@ -2223,7 +2223,6 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .rapor-alt > .etk { order: 3; flex-basis: 100%; }
   .rt-ust { flex-wrap: wrap; }
   .rt-ust > div { margin: 0 !important; width: 100%; justify-content: space-between; }
-  .pencere .rapor-takvim { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .oy-pencere { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .oy-sekmeler { border-right: 0; border-bottom: 1px solid var(--cizgi); }
   /* Haftalık takvim yana kayar, gün sütunları okunur kalır */
@@ -2264,7 +2263,7 @@ button.pit-satir, button.pit-ad { text-align: left; }
 
 /* Haftalık rapor takvim seçicisi */
 .rapor-tarih-btn { width: auto; flex-shrink: 0; white-space: nowrap; gap: 6px; padding: 0 11px; }
-.rapor-takvim { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--cizgi); border-left: 1px solid var(--cizgi); border-radius: 10px; overflow: hidden; }
+.rapor-takvim { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--cizgi); border-left: 1px solid var(--cizgi); border-radius: 10px; overflow: hidden; }
 .rt-bas { font-size: 11px; font-weight: 600; color: var(--soluk); text-align: center; padding: 6px 2px; background: var(--panel2); border-right: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); }
 .rt-hucre { min-height: 64px; padding: 4px; border-right: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); display: flex; flex-direction: column; gap: 2px; cursor: pointer; background: var(--panel); transition: background .12s; }
 .rt-hucre:hover:not(.pasif):not(.bos) { background: var(--panel2); }
