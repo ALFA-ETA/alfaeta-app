@@ -16,6 +16,7 @@ import { SezonFormu } from './Sezonlar'
 import { Emojiler } from './SezonAyar'
 import { aktifSezonRozetleri } from '../rozet'
 import { HaftalikOzet, NottanGorev } from '../KaptanAraclar'
+import { DepoDurumuKarti } from '../DepoDurumu'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
 import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
@@ -54,6 +55,7 @@ export default function Kaptan() {
           {sekme === 'gorevler' && <NottanGorev />}
           {(ana || ben!.rol === 'kaptan') && <HaftalikOzet kap={kap} />}
         </div>
+        {(ana || ben!.rol === 'kaptan') && <DepoDurumuKarti />}
         {sekme === 'yoklama' && <Yoklama kap={kap} />}
         {sekme === 'gorevler' && <Gorevler birimde={birimde} />}
         {sekme === 'raporlar' && <Raporlar birimde={birimde} />}
