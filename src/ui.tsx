@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode, lazy, Suspense } from 'react'
+import { belgeOnizlenir } from './BelgeOnizleme'
 import { heicCevir, kucukResim, videoMu } from './medya'
 import { depoOnbellek, depoRef, depoSifirla, dosyaUrl } from './depo'
 import * as L from 'lucide-react'
@@ -139,7 +140,7 @@ const DosyaOnizleme = lazy(() => import('./DosyaOnizleme'))
 
 /** Videonun ayrı bir türü yok (eski kayıtlar 'belge'): simgesi ada bakılarak seçilir */
 export const dosyaIkonu = (e: { ad: string; tur: Ek['tur'] }): [string, string] => (videoMu(e.ad) ? ['video', '#8E6BD6'] : DOSYA_IKON[e.tur])
-export const onizlenir = (e: { ad: string; tur: Ek['tur'] }) => e.tur === 'pdf' || e.tur === 'gorsel' || videoMu(e.ad)
+export const onizlenir = (e: { ad: string; tur: Ek['tur'] }) => e.tur === 'pdf' || e.tur === 'gorsel' || videoMu(e.ad) || belgeOnizlenir(e.ad)
 
 /** Kartın içini dolduran küçük görsel; yoksa (PDF, belge, eski video) null */
 export function KucukGorsel({ e }: { e: Ek }) {
@@ -154,7 +155,8 @@ export function KucukGorsel({ e }: { e: Ek }) {
 }
 
 /** Mesaj, rapor ve test ekleri: resim, PDF ve video önizlenir, diğerleri indirilir */
-export function EkKart({ e }: { e: Ek }) {
+/** liste: aynı kayıttaki bütün ekler; görüntüleyicide aralarında gezilir */
+export function EkKart({ e, liste }: { e: Ek; liste?: Ek[] }) {
   const s = useS()
   const [acik, setAcik] = useState(false)
   const [ik, c] = dosyaIkonu(e)
@@ -173,7 +175,7 @@ export function EkKart({ e }: { e: Ek }) {
         {gorselVar ? <span className="ek-kucuk"><I n={ik} s={14} c={c} /><KucukGorsel e={e} /></span> : <I n={ik} s={14} c={c} />}
         {e.ad}<span className="etk">{e.boyut}</span>
       </button>
-      {acik && <Suspense fallback={null}><DosyaOnizleme d={e} kapat={() => setAcik(false)} /></Suspense>}
+      {acik && <Suspense fallback={null}><DosyaOnizleme d={e} liste={liste?.filter((x) => x.ref && onizlenir(x))} kapat={() => setAcik(false)} /></Suspense>}
     </>
   )
 }

@@ -10,8 +10,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 interface PdfGoruntuleyiciProps {
   /** Dosyanın kendisi ya da adresi (adres verilirse sayfalar inerken gösterilir) */
   kaynak: Blob | string
-  tamEkran: boolean
-  tamEkranDegis: () => void
+  tamEkran?: boolean
+  tamEkranDegis?: () => void
 }
 
 /** iPhone ve iPad'de bir tuval yaklaşık 16 milyon pikseli geçerse boş kalır */
@@ -331,10 +331,10 @@ export default function PdfGoruntuleyici({ kaynak, tamEkran, tamEkranDegis }: Pd
         <button type="button" className="pdf-btn" title="Uzaklaştır" onClick={() => yakinlastir(-0.2)}>
           <I n="zoom-out" s={16} />
         </button>
-        <i className="pdf-ayrac tam-ekran-btn" />
+        {tamEkranDegis && <><i className="pdf-ayrac tam-ekran-btn" />
         <button type="button" className="pdf-btn tam-ekran-btn" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={tamEkranDegis}>
           <I n={tamEkran ? 'minimize' : 'maximize'} s={15} />
-        </button>
+        </button></>}
       </aside>
     </div>
   )

@@ -13,7 +13,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Sunucu tarafı CANLIDA (23.12, Enes onayladı): `0024` ve `mail-degistir` (v2). Uygulama v0.7.0 ile çıkar. İki adımı açan üye eski sürümle giremez: bütün cihazları güncellendikten sonra açsın.
   - Ekranlar demo modunda, veritabanı kuralı yerel Postgres'te denendi; gerçek mailli uçtan uca giriş denenmedi.
 - 29.12.2026 (dosya ve önizlemeler, Enes istedi, Claude yazdı; 0.7.0 dalının üstünde, sürüm numarası değişmedi):
-  - Ortak önizleme penceresi `src/DosyaOnizleme.tsx`: arşiv ve bütün ekler (rapor, sohbet, test, TTR) resim, PDF ve videoyu indirmeden açar. Dosya depodaki adresinden parça parça gelir.
+  - Tam ekran görüntüleyici `src/DosyaOnizleme.tsx` (Enes eski pencereyi beğenmedi): arşiv, bütün ekler (rapor, sohbet, test) ve TTR dosyaları indirilmeden açılır: resim, video, PDF, Word (yalnız metin), Excel/CSV (tablo) ve düz metin. Ok tuşlarıyla komşu dosyalara geçilir. TTR'deki uydurma örnek önizleme kaldırıldı. Galeri penceresi ve taahhütname önizlemesi aynı kaldı.
   - Küçük görsel: yüklemede üretilir (`src/medya.ts`, kayıtta `kucuk`). Eski resimler kartta asıl dosyayla, eski videolar simgeyle görünür.
   - iPhone fotoğrafı (HEIC) yüklenirken JPEG'e çevrilir (`heic-to`, LGPL-3.0, yalnız gerekince iner).
   - Video sınırı 25 MB (`VIDEO_SINIR`, rakamı Claude seçti: ücretsiz depo toplam 1 GB).

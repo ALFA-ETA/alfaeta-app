@@ -327,7 +327,7 @@ export default function Arsiv() {
           </div>
         </div>
       </div>
-      {onizle && <DosyaOnizleme d={{ ...onizle, yukleyenAd: kisiAdi(onizle.yukleyen, onizle) }} kapat={() => setOnizle(null)} />}
+      {onizle && <DosyaOnizleme d={{ ...onizle, yukleyenAd: kisiAdi(onizle.yukleyen, onizle) }} liste={liste.filter((x) => x.ref && onizlenir(x)).map((x) => ({ ...x, yukleyenAd: kisiAdi(x.yukleyen, x) }))} kapat={() => setOnizle(null)} />}
       {tasiDosya && (
         <DosyaTasiPencere
           d={tasiDosya}

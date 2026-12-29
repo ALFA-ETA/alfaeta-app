@@ -22,7 +22,7 @@ export default function Raporlar() {
                 <div key={r.id} className="satir" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6 }}>
                   <div className="etk" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><I n="calendar" s={12} />{tr.kisa(r.tarih)} · {e ? `${tr.kisaGun(e.tarih)} ${e.baslik}` : 'Çalışma dışı'}</div>
                   <div className="secilebilir" style={{ fontSize: 13.5 }}>{r.metin}</div>
-                  {r.ekler.length > 0 && <div className="etiket-satir">{r.ekler.map((x, i) => <EkKart key={i} e={x} />)}</div>}
+                  {r.ekler.length > 0 && <div className="etiket-satir">{r.ekler.map((x, i) => <EkKart key={i} e={x} liste={r.ekler} />)}</div>}
                 </div>
               )
             })}

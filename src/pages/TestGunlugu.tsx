@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { yeniId } from '../hesap'
-import GorselGoruntuleyici from '../GorselGoruntuleyici'
+import DosyaOnizleme from '../DosyaOnizleme'
 import HizliAriza from '../hizliAriza'
 import { useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
@@ -172,7 +172,7 @@ export default function TestGunlugu() {
       </div>
       {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
       {hizli && <HizliAriza kapat={() => setHizli(false)} kaydedildi={setSec} />}
-      {foto && <Pencere kapat={() => setFoto(null)} sinif="onizleme" genislik={1020} style={{ width: undefined }}><div><EkKart e={foto} /></div><div className="onizleme-kutu"><GorselGoruntuleyici>{(stil) => <DepoImg src={foto.ref} alt={foto.ad} draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', ...stil }} />}</GorselGoruntuleyici></div></Pencere>}
+      {foto && <DosyaOnizleme d={foto} liste={secili?.ekler.filter(fotoMu)} kapat={() => setFoto(null)} />}
       {logAnalizAcik && <TelemetriAnalizModal kapat={() => setLogAnalizAcik(false)} testeAktar={(ilk) => setYeni({ ilk })} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
