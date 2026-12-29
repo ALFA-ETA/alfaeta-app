@@ -416,8 +416,9 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
       await yukleme
       if (!r.ok) { s.tost(r.hata); return }
       const t = r.taslak
-      setF((x) => ({ ...x, ad: x.ad || t.ad, kategori: kategoriler.includes(t.kategori) ? t.kategori : x.kategori, kod: x.kod || t.kod, takmaAd: x.takmaAd || t.takmaAd, not: x.not || t.not }))
-    } finally { setTaniyor(false) }
+      setF((x) => ({ ...x, ad: x.ad || t.ad, kategori: x.kategori === (kategoriler[0] ?? 'Sarf') && kategoriler.includes(t.kategori) ? t.kategori : x.kategori, kod: x.kod || t.kod, takmaAd: x.takmaAd || t.takmaAd, not: x.not || t.not }))
+    } catch { s.tost('ZETA fotoğrafa bakamadı. Bilgileri elle yazabilirsin.') }
+    finally { setTaniyor(false) }
   }
   const tamam = () => {
     if (!f.ad.trim()) { s.tost('Malzeme adı yaz'); return }

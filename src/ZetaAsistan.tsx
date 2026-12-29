@@ -129,6 +129,7 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const govdeRef = useRef<HTMLDivElement>(null)
   const altRef = useRef<HTMLDivElement>(null)
   const girdiRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { otoBoyut(girdiRef.current) }, [soru])   // hazır soruyla açılınca kutu büyüsün
   const dosyaRef = useRef<HTMLInputElement>(null)
   const klasorRef = useRef<HTMLInputElement>(null)
   const atacRef = useRef<HTMLDivElement>(null)
