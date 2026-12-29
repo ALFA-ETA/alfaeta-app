@@ -56,9 +56,9 @@ export interface Uye {
   aydinlatma?: { surum: number; zaman: string }
   /** ZETA'ya yazdıklarının yurt dışındaki yapay zekâ hizmetlerine gitmesine açık rızası; geri alınca silinir */
   zetaIzin?: { surum: number; zaman: string }
-  /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
+  /** Geçmiş sezonların rozetleri: sezon adı -> rozet listesi. Kademeli rozet "gorev:3", tek seferlik "ilk-rapor" biçiminde */
   sezonRozetler?: Record<string, string[]>
-  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
+  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti. "sezon" anahtarı sayıların ait olduğu sezonun başlangıç yılıdır */
   rozetOzet?: Record<string, number>
   /** Kullanıcının cihazlar arası eşitlenen görünüm ve kişisel tercihleri */
   gorunum?: UyeGorunum
@@ -180,7 +180,7 @@ export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
 ]
 /** Web sitesindeki haber. Yalnız burada kayıtlı olanlar yayındadır; takım duyuruları siteye gitmez. */
 export interface SiteHaber { id: string; tarih: string; baslik: string; metin: string; gorsel?: string; baglanti?: string }
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
+export interface Sezon { id: string; ad: string; aktif: boolean; /** Bu sezona geçildiği an (YYYY-AA-GGTSS:DD): rozet sayaçları buradan başlar */ baslangic?: string; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 /** Takvimde görünen sınav dönemi (vize, final). bas ve son dahildir. */
 export interface SinavHaftasi { id: string; ad: string; bas: string; son: string }
@@ -539,7 +539,7 @@ export function malzemeOrnek(): Malzeme[] {
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
-  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; site_sponsorlar?: SiteSponsor[]; site_basvuru_ayar?: { acik: boolean; donemNot?: string }; site_haberler?: SiteHaber[]; site_hero?: SiteSlayt[]; site_araclar?: SiteArac[]; site_adres?: string; site_iletisim?: unknown; site_sponsor_sayfasi?: unknown; site_sorular?: unknown; site_gecmis?: unknown; site_birimler?: unknown; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; site_sponsorlar?: SiteSponsor[]; site_basvuru_ayar?: { acik: boolean; donemNot?: string }; site_haberler?: SiteHaber[]; site_hero?: SiteSlayt[]; site_araclar?: SiteArac[]; site_adres?: string; site_iletisim?: unknown; site_sponsor_sayfasi?: unknown; site_sorular?: unknown; site_gecmis?: unknown; site_birimler?: unknown; site_galeri?: unknown; site_yarisma?: unknown; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
   /** Birimlerin çalışma alanları (kaptan düzenler) */

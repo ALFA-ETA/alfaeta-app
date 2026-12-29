@@ -155,10 +155,11 @@ export function GorevDetay({ g, testGir, ac, ust }: { g: Gorev; testGir?: () => 
 }
 
 export function GorevPencere({ g, kapat, ac, duzenle, sil }: { g: Gorev; kapat: () => void; ac: (g: Gorev) => void; duzenle: () => void; sil: () => void }) {
+  const { ben } = useS()
   return (
     <Pencere kapat={kapat} genislik={640}>
       <GorevDetay key={gorevAnahtar(g)} g={g} ac={ac} />
-      <div className="gd-alt"><button type="button" className="btn ince" onClick={duzenle}><I n="pencil" s={14} /> Düzenle</button><button type="button" className="btn kirmizi-cizgi" onClick={sil}><I n="trash" s={14} /> Sil</button></div>
+      {(ben!.rol !== 'uye' || g.atayan === ben!.id) && <div className="gd-alt"><button type="button" className="btn ince" onClick={duzenle}><I n="pencil" s={14} /> Düzenle</button><button type="button" className="btn kirmizi-cizgi" onClick={sil}><I n="trash" s={14} /> Sil</button></div>}
     </Pencere>
   )
 }

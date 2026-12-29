@@ -10,7 +10,7 @@ import { Basvurular, Haberler, SiteSponsorlari, siteGorselYukle, type useBasvuru
 
 type Bolum = 'basvuru' | 'sponsor' | 'haber' | 'ana' | 'arac' | 'takim' | SiteKayit
 // Üye kartları (PR #167) gelince buraya bir bölüm olarak eklenir
-const BOLUMLER: [Bolum, string][] = [['basvuru', 'Başvurular'], ['sponsor', 'Sponsorlar'], ['haber', 'Haberler'], ['ana', 'Ana ekran'], ['arac', 'Araçlar'], ['takim', 'Takım bilgileri'], ['site_iletisim', 'İletişim'], ['site_sponsor_sayfasi', 'Sponsor sayfası'], ['site_birimler', 'Birimler'], ['site_gecmis', 'Geçmiş'], ['site_sorular', 'Sorular']]
+const BOLUMLER: [Bolum, string][] = [['basvuru', 'Başvurular'], ['sponsor', 'Sponsorlar'], ['haber', 'Haberler'], ['ana', 'Ana ekran'], ['arac', 'Araçlar'], ['takim', 'Takım bilgileri'], ['site_iletisim', 'İletişim'], ['site_sponsor_sayfasi', 'Sponsor sayfası'], ['site_birimler', 'Birimler'], ['site_gecmis', 'Geçmiş'], ['site_sorular', 'Sorular'], ['site_galeri', 'Galeri'], ['site_yarisma', 'Yarış anlatımı']]
 
 export function WebSitesi({ basvurular }: { basvurular: ReturnType<typeof useBasvurular> }) {
   const s = useS()

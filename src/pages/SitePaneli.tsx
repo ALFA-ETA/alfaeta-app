@@ -5,6 +5,7 @@ import { aktifSezon, bugunStr, TAKIM_BILGI, type SiteHaber } from '../data/demo'
 import { VARSAYILAN_SPONSORLAR, type SiteSponsor } from '../data/sponsorlar'
 import { sb } from '../online'
 import { useS } from '../store'
+import { DavetPenceresi } from './Kaptan'
 import { disAc, I, Secici, Sekme } from '../ui'
 
 // ---------- Başvurular ----------
@@ -42,6 +43,7 @@ export function Basvurular({ b: { liste, hata, yenile, tasi } }: { b: ReturnType
   useEffect(() => setNot(ayar.donemNot ?? ''), [ayar.donemNot])
   const yaz = (acik: boolean, donemNot: string) => s.guncelle((v) => ({ ...v, site_basvuru_ayar: { acik, donemNot: donemNot.trim() } }))
   const secili = (liste ?? []).filter((x) => x.durum === filtre)
+  const [davet, setDavet] = useState<Basvuru>()
   return (
     <div style={{ maxWidth: 760, display: 'grid', gap: 12 }}>
       <div className="blok">
@@ -62,11 +64,13 @@ export function Basvurular({ b: { liste, hata, yenile, tasi } }: { b: ReturnType
           <div className="s secilebilir">{[x.eposta, x.kurum, x.bolum, x.birim && (BIRIM_AD[x.birim] ?? x.birim)].filter(Boolean).join(' · ')}</div>
           <p className="secilebilir" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{x.mesaj}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {x.tur === 'basvuru' && <button className="btn kucuk" onClick={() => setDavet(x)}><I n="key" s={13} /> Davet kodu oluştur</button>}
             <button className="btn ince kucuk" onClick={() => disAc(`mailto:${encodeURIComponent(x.eposta)}?subject=${encodeURIComponent(x.tur === 'basvuru' ? 'Alfa Eta başvurun' : "Alfa Eta'ya mesajınız")}`)}><I n="reply" s={13} /> E-postayla yanıtla</button>
             {DURUMLAR.filter((d) => d[0] !== x.durum).map((d) => <button key={d[0]} className="btn ince kucuk" onClick={() => tasi(x.id, d[0])}>{d[2]}</button>)}
           </div>
         </div>
       ))}
+      {davet && <DavetPenceresi on={{ ad: davet.ad_soyad, mail: davet.eposta, birim: davet.birim }} kapat={() => setDavet(undefined)} />}
     </div>
   )
 }

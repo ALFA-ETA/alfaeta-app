@@ -3,16 +3,16 @@
 import { useState } from 'react'
 import { VARSAYILAN_SAYFALAR, type SiteKayit } from '../data/siteSayfalar'
 import { useS } from '../store'
-import { I } from '../ui'
+import { I, Secici } from '../ui'
 import { Foto, KaydetSatiri } from './WebSitesi'
 
 /** tur: kısa yazı (boş), uzun yazı, satır satır liste, fotoğraf, ya da alt kayıt listesi */
-interface Alan { k: string; ad: string; tur?: 'uzun' | 'satirlar' | 'foto' | 'liste'; alt?: Alan[]; sabit?: boolean }
+interface Alan { k: string; ad: string; tur?: 'uzun' | 'satirlar' | 'foto' | 'liste' | 'secim'; alt?: Alan[]; secenekler?: { id: string; ad: string }[] }
 type Nesne = Record<string, unknown>
 
 const baslikli: Alan[] = [{ k: 'baslik', ad: 'Başlık' }, { k: 'aciklama', ad: 'Açıklama', tur: 'uzun' }]
 
-interface Sema { not: string; alanlar: Alan[]; liste?: boolean; sabit?: boolean }
+interface Sema { not: string; alanlar: Alan[]; liste?: boolean; sabit?: boolean; /** Kaydederken her satırda dolu olmalı */ zorunlu?: string }
 export const SEMALAR: Record<SiteKayit, Sema> = {
   site_iletisim: { not: 'İletişim sayfasında ve sayfa altında görünür. E-posta boş bırakılırsa sitede gizlenir, yalnız KVKK sayfasında kalır.', alanlar: [{ k: 'eposta', ad: 'E-posta' }, { k: 'adres', ad: 'Adres', tur: 'uzun' }, { k: 'haritaUrl', ad: 'Harita bağlantısı' }, { k: 'instagram', ad: 'Instagram' }, { k: 'youtube', ad: 'YouTube' }, { k: 'linkedin', ad: 'LinkedIn' }, { k: 'tiktok', ad: 'TikTok' }] },
   site_sponsor_sayfasi: { not: 'Sponsor sayfalarındaki yazılar. Paket yoksa paket bölümü sitede görünmez.', alanlar: [
@@ -23,6 +23,8 @@ export const SEMALAR: Record<SiteKayit, Sema> = {
   ] },
   site_birimler: { not: 'Birim sayfaları. Yeni birim sitenin koduna eklenir. Birim adı ya da küçük fotoğraf boş bırakılırsa hazır olan kalır.', liste: true, sabit: true, alanlar: [{ k: 'ad', ad: 'Birim adı' }, { k: 'ozet', ad: 'Girişteki tek cümle', tur: 'uzun' }, { k: 'aciklama', ad: 'Kısa açıklama', tur: 'uzun' }, { k: 'detayAciklama', ad: 'Uzun açıklama', tur: 'uzun' }, { k: 'alanlar', ad: 'Çalışma alanları (her satıra bir alan)', tur: 'satirlar' }, { k: 'kart', ad: 'Küçük fotoğraf', tur: 'foto' }, { k: 'banner', ad: 'Geniş fotoğraf', tur: 'foto' }, { k: 'altSistemler', ad: 'Ne yapıyoruz', tur: 'liste', alt: baslikli }] },
   site_gecmis: { not: 'Takımın yıl yıl geçmişi, en yenisi üstte. Yalnız kesinleşmiş sonuçları yazın.', liste: true, alanlar: [{ k: 'yil', ad: 'Yıl' }, { k: 'arac', ad: 'Araç (isteğe bağlı)' }, { k: 'olay', ad: 'Ne oldu', tur: 'uzun' }] },
+  site_galeri: { not: 'Sitenin Galeri sayfası (sezon galerisinden ayrıdır). Yalnız gerçek fotoğraf koyun. Yüzü tanınan kişinin izni yoksa eklemeyin. Elektronik, batarya, şasi ve ekran gösteren fotoğraf koymayın: site herkese açık.', liste: true, zorunlu: 'resim', alanlar: [{ k: 'resim', ad: 'Fotoğraf', tur: 'foto' }, { k: 'aciklama', ad: 'Açıklama' }, { k: 'arac', ad: 'Araç (emin değilseniz boş bırakın)' }, { k: 'konu', ad: 'Konu', tur: 'secim', secenekler: [{ id: '', ad: 'Belirtilmedi' }, { id: 'yaris', ad: 'Yarış' }, { id: 'atolye', ad: 'Atölye' }] }] },
+  site_yarisma: { not: 'Ana sayfadaki "yarış nedir" bölümü. Başlık boşsa bölüm sitede görünmez. Aracın teknik ayrıntısını yazmayın.', alanlar: [{ k: 'baslik', ad: 'Başlık' }, { k: 'metin', ad: 'Anlatım', tur: 'uzun' }, { k: 'gorsel', ad: 'Fotoğraf', tur: 'foto' }, { k: 'asamalar', ad: 'Aşamalar', tur: 'liste', alt: baslikli }] },
   site_sorular: { not: 'Başvuru sayfasındaki soru ve cevaplar. Liste boşken bölüm görünmez.', liste: true, alanlar: [{ k: 'soru', ad: 'Soru' }, { k: 'cevap', ad: 'Cevap', tur: 'uzun' }] },
 }
 
@@ -38,6 +40,7 @@ function Kayit({ alanlar, deger, degis }: { alanlar: Alan[]; deger: Nesne; degis
           <div key={a.k} style={{ display: 'grid', gap: 4 }}>
             <label className="s" style={{ fontSize: 12.5 }}>{a.ad}</label>
             {a.tur === 'liste' ? <Liste alanlar={a.alt!} deger={(v as Nesne[]) ?? []} degis={yaz} />
+              : a.tur === 'secim' ? <Secici<string> deger={(v as string) ?? ''} degis={yaz} genislik={200} secenekler={a.secenekler!} />
               : a.tur === 'foto' ? <Foto yol={v as string} klasor="birimler" degis={yaz} />
                 : a.tur === 'uzun' ? <textarea className="alan" aria-label={a.ad} style={{ minHeight: 64 }} value={(v as string) ?? ''} onChange={(e) => yaz(e.target.value)} />
                   : a.tur === 'satirlar' ? <textarea className="alan" aria-label={a.ad} style={{ minHeight: 64 }} value={((v as string[]) ?? []).join('\n')} onChange={(e) => yaz(e.target.value.split('\n'))} />
@@ -63,7 +66,7 @@ function Liste({ alanlar, deger, degis, sabit }: { alanlar: Alan[]; deger: Nesne
           </div>}
         </div>
       ))}
-      {!sabit && <button className="btn ince kucuk" style={{ justifySelf: 'start' }} onClick={() => degis([...deger, bosKayit(alanlar)])}><I n="plus" s={13} /> Ekle</button>}
+      {!sabit && <button className="btn ince kucuk" style={{ justifySelf: 'start' }} onClick={() => degis([...deger, { id: crypto.randomUUID(), ...bosKayit(alanlar) }])}><I n="plus" s={13} /> Ekle</button>}
     </div>
   )
 }
@@ -80,6 +83,7 @@ export function SiteSayfasi({ kayit }: { kayit: SiteKayit }) {
     if (JSON.stringify(taslak!.ilk) !== JSON.stringify(canli)) return s.tost('Bu bölüm sen düzenlerken değişti. Vazgeç deyip yeniden yap.')
     const turler = ((deger as Nesne).turler as Nesne[] | undefined)?.map((x) => String(x.baslik).trim().toLocaleLowerCase('tr')).filter(Boolean) ?? []
     if (new Set(turler).size < turler.length) return s.tost('Aynı başlıklı iki destek türü olamaz')
+    if (sema.zorunlu && (deger as Nesne[]).some((x) => !x[sema.zorunlu!])) return s.tost('Fotoğrafı olmayan satır var')
     // Boş satırlar ve baş/son boşlukları gitmesin
     const temiz = JSON.parse(JSON.stringify(deger, (_, v) => (typeof v === 'string' ? v.trim() : Array.isArray(v) ? v.filter((x) => typeof x !== 'string' || x.trim()) : v)))
     s.guncelle((v) => ({ ...v, [kayit]: temiz }))

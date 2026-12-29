@@ -1,4 +1,4 @@
-// Sezon ayarları: Discord sunucu ayarları gibi tam ekran, sadece takım kaptanı açar. ESC ile kapanır.
+// Sezon ayarları: Discord sunucu ayarları gibi tam ekran, kaptanlar açar. ESC ile kapanır.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, BIRIMLER, gun, sezonTeslimleri, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_TESLIMLER, VARSAYILAN_YARISMA, type BirimId, type Teslim, type Kanal, type KayitTur, type RolTanim, type Uye } from '../data/demo'
 import { kanalAltYazi, kanalListesi, yeniId } from '../hesap'
@@ -39,7 +39,7 @@ export default function SezonAyar() {
               {l.map(([k, a, ik]) => <button key={k} className={`oge ${bolum === k ? 'secili' : ''}`} onClick={() => setBolum(k)}><I n={ik} s={16} />{a}</button>)}
             </div>
           ))}
-          <div className="etk" style={{ padding: '18px 10px 0', fontSize: 11.5, lineHeight: 1.5 }}>Bu sayfayı sadece takım kaptanı görür. Yoklama, görev, rapor ve duyuru gibi günlük işler Kaptan Paneli'nde kalır.</div>
+          <div className="etk" style={{ padding: '18px 10px 0', fontSize: 11.5, lineHeight: 1.5 }}>Bu sayfayı sadece kaptanlar görür. Yoklama, görev, rapor ve duyuru gibi günlük işler Kaptan Paneli'nde kalır.</div>
         </div>
       </div>
       <div className="ta-sag">
@@ -92,7 +92,7 @@ function AracYarisma() {
         <div className="ay-teslimler">
           {l.map((x) => (
             <div key={x.id} className="ay-teslim">
-              <label className="ay-renk" style={{ background: x.renk }} title="Renk"><select value={x.renk} onChange={(e) => deg(x.id, { renk: e.target.value })}>{RENKLER.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+              <label className="ay-renk" style={{ background: x.renk }} title="Renk"><input type="color" aria-label="Renk" value={x.renk} onChange={(e) => deg(x.id, { renk: e.target.value })} /></label>
               <input className="alan" value={x.ad} placeholder="Teslim adı" onChange={(e) => deg(x.id, { ad: e.target.value })} />
               <TarihSecici deger={x.tarih} degis={(t) => deg(x.id, { tarih: t })} genislik={190} />
               <button className={`ay-yaris ${x.yaris ? 'secili' : ''}`} title="Yarış haftası sayacı bu tarihi sayar" onClick={() => deg(x.id, { yaris: true })}><I n="flag" s={13} /> Yarış</button>
@@ -168,6 +168,7 @@ function RolDuzen({ r: ilk, geri }: { r: RolTanim; geri: () => void }) {
   // Çalışma alanı rollerinde üyelik kişinin alan etiketinde tutulur; kaydedince etiketler ve birimin alan listesi güncellenir
   const ilkAlanUye = ilk.alan ? s.veri.uyeler.filter((u) => rolUyesi(ilk, u)).map((u) => u.id) : []
   const [au, setAu] = useState<string[]>(ilkAlanUye)
+  const kaptanRolu = r.kilitli || (r.oto && r.oto.rol !== 'uye')   // kaptanların izni rolden değil kaptanlıktan gelir
   const degisti = JSON.stringify(r) !== JSON.stringify(ilk) || JSON.stringify(au) !== JSON.stringify(ilkAlanUye)
   const renkRef = useRef<HTMLInputElement>(null)
   const alanGuncelle = (v: typeof s.veri, eski: RolTanim, yeniAd?: string, yeniAlan?: BirimId, uyeIds: string[] = []) => {
@@ -231,9 +232,9 @@ function RolDuzen({ r: ilk, geri }: { r: RolTanim; geri: () => void }) {
       )}
       {sk === 'izin' && (
         <div style={{ maxWidth: 620 }}>
-          {r.kilitli && <div className="bilgi-kutu" style={{ marginBottom: 12 }}><I n="lock" s={14} /> Takım kaptanı her şeyi yapabilir, izinleri değiştirilemez.</div>}
+          {kaptanRolu && <div className="bilgi-kutu" style={{ marginBottom: 12 }}><I n="lock" s={14} /> Kaptanlar her şeyi yapabilir, izinleri değiştirilemez.</div>}
           {IZINLER.map(([k, ad, alt]) => (
-            <div key={k} className="ayar-satir"><div><b>{ad}</b><div className="etk">{alt}</div></div><Anahtar acik={r.kilitli || r.izinler.includes(k)} degis={(v) => !r.kilitli && setR({ ...r, izinler: v ? [...r.izinler, k] : r.izinler.filter((x) => x !== k) })} /></div>
+            <div key={k} className="ayar-satir"><div><b>{ad}</b><div className="etk">{alt}</div></div><Anahtar acik={kaptanRolu || r.izinler.includes(k)} degis={(v) => !kaptanRolu && setR({ ...r, izinler: v ? [...r.izinler, k] : r.izinler.filter((x) => x !== k) })} /></div>
           ))}
         </div>
       )}
@@ -287,7 +288,7 @@ function kucult(f: File): Promise<string> {
     r.readAsDataURL(f)
   })
 }
-function Emojiler() {
+export function Emojiler() {
   const s = useS()
   const { veri } = s
   const [ad, setAd] = useState('')
@@ -402,7 +403,7 @@ function EtkinlikKaydi() {
               <button className="kayit-ust" onClick={() => k.detay && setAcik(acik === k.id ? null : k.id)} style={{ cursor: k.detay ? 'pointer' : 'default' }}>
                 <span className="kayit-tur"><I n={TUR_AD[k.tur][1]} s={14} /></span>
                 <Av u={u} s={30} />
-                <div style={{ flex: 1, minWidth: 0 }}><span><b style={{ color: 'var(--yazi)' }}>{u?.ad ?? 'Silinmiş hesap'}</b> {k.metin.charAt(0).toLocaleLowerCase('tr') + k.metin.slice(1)}</span><div className="etk" style={{ fontSize: 12 }}>{zamanYaz(k.zaman)}</div></div>
+                <div style={{ flex: 1, minWidth: 0 }}><span><b style={{ color: 'var(--yazi)' }}>{u?.ad ?? 'Silinmiş hesap'}</b> · {k.metin}</span><div className="etk" style={{ fontSize: 12 }}>{zamanYaz(k.zaman)}</div></div>
                 {k.detay && <I n="chevron-right" s={16} style={{ transform: acik === k.id ? 'rotate(90deg)' : undefined, transition: 'transform .15s', color: 'var(--soluk)' }} />}
               </button>
               {acik === k.id && k.detay && <div className="kayit-detay" style={{ whiteSpace: 'pre-line' }}>{k.detay}</div>}

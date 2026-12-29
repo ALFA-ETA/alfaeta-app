@@ -56,7 +56,8 @@ export default function TestGunlugu() {
     s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === id ? { ...x, ...p, gecmis: [...(x.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin, durum: p.sonuc }] } : x)) }))
   }
   const durumDegis = (x: Test, sonuc: Test['sonuc']) => { guncelle(x.id, { sonuc }, `durumu "${SONUC[sonuc][0]}" yaptı`); s.kaydet('test', `${x.baslik} kaydının durumunu ${SONUC[sonuc][0]} yaptı`); s.tost(`Durum: ${SONUC[sonuc][0]}`) }
-  const duzenleyebilir = (x: Test) => kaptan || x.birim === ben!.birim || x.yapanlar.includes(ben!.id)
+  // Veritabanında da aynı kural var (0029); diğer üyeler yalnız not ekler
+  const duzenleyebilir = (x: Test) => kaptan || x.yapanlar.includes(ben!.id)
   const sil = (x: Test) => {
     s.guncelle((v) => ({ ...v, testler: v.testler.filter((y) => y.id !== x.id) }))
     s.kaydet('test', `${x.tur === 'ariza' ? 'Arıza' : 'Test'} kaydını sildi: ${x.baslik}`)

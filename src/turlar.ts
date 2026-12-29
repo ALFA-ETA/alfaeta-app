@@ -93,7 +93,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Galeri'), baslik: 'Galeri', metin: 'Bütün sezonların fotoğrafları. Sezona göre süzebilirsin.' },
   ] },
   kaptan: { ad: 'Kaptan Paneli', adimlar: [
-    { baslik: 'Kaptan Paneli', metin: 'Takımı yönettiğin yer. Birim kaptanları kendi birimini, takım kaptanı herkesi görür. Üyeler bu sayfayı hiç görmez.' },
+    { baslik: 'Kaptan Paneli', metin: 'Takımı yönettiğin yer. Kaptanlar her şeyi, yetki verilen üyeler yalnız kendi yetkisindeki bölümleri görür.' },
     { hedef: { s: '.ana .ust .secici, .ana .secici' }, baslik: 'Birim seçici', metin: 'Hangi birimi gördüğünü seçersin. "Tüm takım" herkesi gösterir.', ana: true },
     { hedef: sekme('Yoklama'), baslik: 'Yoklama', metin: 'Soldan çalışmayı seç, herkes için Geldi / Geç / Gelmedi işaretle. Geç gelene kaç dakika, gelmeyene neden yazılır. Önceden "Gelemem" diyenler nedenleriyle işaretli gelir. Kendi yazdığın süre ya da neden Enter\'a basınca baloncuk olur, sonra tek tıkla seçersin.' },
     { hedef: dugme('Excel\'e aktar'), baslik: 'Excel\'e aktar', metin: 'Seçtiğin çalışmaların ya da tarih aralığının yoklamasını Excel dosyası olarak indirir. Her birim ayrı sayfada, geç kalma ve gelmeme nedenleriyle.' },
