@@ -67,6 +67,7 @@ const LISTELER: Liste[] = [
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
   { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
   { anahtar: 'yanitlar', tablo: 'calisma_yanitlari', dizi: 'sona', id: ID, sil: true, yeni: true },
+  { anahtar: 'hataBildirimleri', tablo: 'hata_bildirimleri', dizi: 'basa', id: ID, yeni: true },
   { anahtar: 'sponsorAdaylari', tablo: 'sponsor_adaylari', dizi: 'basa', id: ID, yeni: true },
   { anahtar: 'sponsorYazilari', tablo: 'sponsor_yazilari', dizi: 'sona', id: ID, yeni: true },
   // Adaylardan ve yazılardan sonra: sunucu sıraya giren metni onlardaki onaylı metinle karşılaştırır

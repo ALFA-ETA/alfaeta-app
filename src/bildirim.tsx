@@ -132,7 +132,7 @@ export function BildirimDaveti() {
   )
 }
 
-const SAYFALAR: SayfaId[] = ['bugun', 'gorevler', 'takvim', 'test', 'kanal', 'kaptan']
+const SAYFALAR: SayfaId[] = ['bugun', 'gorevler', 'raporlar', 'takvim', 'test', 'kanal', 'kaptan']
 interface Gelen { anahtar?: string; baslik?: string; metin?: string; hedef?: Partial<Konum>; sessiz?: boolean }
 
 /** Uygulama açıkken: aboneliği tazeler, masaüstünde bildirimi gösterir, tıklanan bildirimin sayfasını açar */

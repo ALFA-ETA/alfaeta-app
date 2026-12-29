@@ -182,7 +182,7 @@ export function EkKart({ e, liste, kimden }: { e: Ek; liste?: Ek[]; kimden?: { y
 }
 
 /** Büyük fotoğrafları uzun kenarı 1920 px olacak şekilde küçültür (JPEG %85); diğer dosyalar olduğu gibi kalır. */
-async function kucult(f: File): Promise<Blob> {
+export async function kucult(f: File): Promise<Blob> {
   if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 600 * 1024) return f
   try {
     const bmp = await createImageBitmap(f)

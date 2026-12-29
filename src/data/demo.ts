@@ -154,6 +154,8 @@ export interface Etkinlik {
   /** Tekrarlayan kayıt: aynı seriden gelenler aynı değeri taşır, her tarih ayrı kayıttır (src/tekrar.tsx) */
   seri?: string
 }
+/** Üyenin "Hata bildir" kaydı. ekran: depo referansı (sb: ya da idb:), yoksa boş. */
+export interface HataBildirimi { id: string; yazar: string; zaman: string; metin: string; sayfa: string; surum: string; ekran?: string }
 export interface Duyuru { id: string; yazar: string; zaman: string; baslik: string; metin: string; hedef: BirimId; gordum: string[] }
 export interface KuralGuncellemeOzet {
   id: string
@@ -576,6 +578,8 @@ export interface DemoVeri {
   kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; site_sponsorlar?: SiteSponsor[]; site_basvuru_ayar?: { acik: boolean; donemNot?: string }; site_haberler?: SiteHaber[]; site_hero?: SiteSlayt[]; site_araclar?: SiteArac[]; site_adres?: string; site_iletisim?: unknown; site_sponsor_sayfasi?: unknown; site_sorular?: unknown; site_gecmis?: unknown; site_birimler?: unknown; site_galeri?: unknown; site_yarisma?: unknown; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
+  /** Üyelerin uygulama içi hata bildirimleri (yalnız kaptan ve ana görür) */
+  hataBildirimleri?: HataBildirimi[]
   /** Birimlerin çalışma alanları (kaptan düzenler) */
   alanlar?: Record<string, string[]>
   /** Atölye malzeme listesi, birim birim (03.12.2026) */
