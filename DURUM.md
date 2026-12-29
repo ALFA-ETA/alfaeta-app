@@ -51,7 +51,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
     1. Sitenin SQL'i (web projesi): `canli-site-verisi.sql`; kaptan ve Enes onaylarsa `eski-kadrolar.sql`.
     2. `site_verisi()` içinde `0018`'deki ad onayı koşulları (`site_kadro_onayli`, `site_kaptan_onayli`) duruyor mu bak; yoksa `0018`'in son bloğunu yeniden çalıştır.
     3. `0014_uye_karti.sql`, `0023_taahhutname_uc_adim.sql` (site SQL'i ve 0014'ten sonra; `taahhutname-imzala` işlevi ve SMTP secret'ları olmadan metin üyelere açılmaz), `0028_takvim_ve_calisma_bildirimi.sql`, `0029_test_galeri_rozet_yetkileri.sql`, `0030_basvuru_bildirimi.sql` (site SQL'inden sonra), sonra `0023_taahhutname_uc_adim.sql` (site SQL'i ve `0014`'ten SONRA; fotoğraf izni açmayan üye sitede fotoğrafsız görünür). Taahhütname metni, `taahhutname-imzala` işlevi ve mail secret'ları kurulmadan açılmaz (uygulama engeller).
-    4. Depolama (Azure): Enes'in kararı bekleniyor.
+    4. Depolama (Azure, PR #185): Enes devam dedi (29.12); sunucu adımları ve gerçek deneme birleştirmeden önce, geçmezse Azure'suz çıkar.
     - ZETA (PR #191): `zeta` işlevi yeni commit ile yeniden yayınlanır; gerçek yapay zekâ ve telefon kamerası yayın günü denenir.
     5. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
     - Site ile uygulama birlikte çıkacak (Enes, 29.12).
