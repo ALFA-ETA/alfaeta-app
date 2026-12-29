@@ -1,6 +1,7 @@
 // Hızlı arıza kaydı: fotoğraf çek, bir cümle yaz, kaydet. Kayıt `eksik` işaretiyle açılır;
 // alt sistem, belirtiler gibi ayrıntılar sonra Test Günlüğü formunda tamamlanır.
 import { useEffect, useRef, useState } from 'react'
+import BenzerArizalar from './BenzerArizalar'
 import { bugunStr, type BirimId, type Ek, type Test } from './data/demo'
 import { yeniId } from './hesap'
 import { useS } from './store'
@@ -85,6 +86,7 @@ export default function HizliAriza({ kapat, kaydedildi }: { kapat: () => void; k
         <label htmlFor="ha-cumle">Ne oldu?</label>
         <textarea id="ha-cumle" className="alan ha-cumle" rows={2} maxLength={400} placeholder="Ör. Sol ön fren hortumu sızdırıyor" value={cumle} disabled={suruyor} onChange={(e) => setCumle(e.target.value)} />
       </div>
+      <BenzerArizalar metin={cumle} birim={birim} />
       <div className="form-satir ha-birim"><label>Birim</label><Sekme<BirimId | ''> secenek={BIRIMLER} deger={birim ?? ''} degis={(b) => { if (b) setBirim(b) }} /></div>
       <div className="ha-kritik"><div><b>Kritik arıza</b><div className="etk">Güvenlik riski var, araç kullanılmamalı</div></div><Anahtar acik={kritik} degis={setKritik} /></div>
       {yuklenemedi && !cikis && <div className="ha-uyari" role="alert">Fotoğraf yüklenemedi. Bağlantını kontrol edip tekrar dene ya da fotoğrafsız kaydet.</div>}

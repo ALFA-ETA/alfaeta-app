@@ -6,6 +6,7 @@ import { ttrListesi } from '../data/ttr'
 import { yeniId } from '../hesap'
 import DosyaOnizleme from '../DosyaOnizleme'
 import HizliAriza from '../hizliAriza'
+import BenzerArizalar from '../BenzerArizalar'
 import { useS } from '../store'
 import { ZetaSorDugme } from '../ZetaMetin'
 import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
@@ -123,6 +124,7 @@ export default function TestGunlugu() {
                 {secili.yapanlar.map((id) => <span key={id} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Av u={s.uye(id)} s={20} />{s.uye(id)?.ad}</span>)}
                 {secili.sorumlu && <><span className="etk">· sorumlu</span><span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Av u={s.uye(secili.sorumlu)} s={20} />{s.uye(secili.sorumlu)?.ad}</span></>}
               </div>
+              {secili.tur === 'ariza' && secili.sonuc !== 'cozuldu' && <BenzerArizalar metin={`${secili.baslik} ${secili.amac} ${secili.belirtiler ?? ''}`} birim={secili.birim} haric={secili.id} ac={setSec} />}
               <Bolum b={secili.tur === 'ariza' ? 'NE OLDU' : 'AMAÇ'}><div className="secilebilir">{secili.amac || (secili.eksik && secili.baslik) || <span className="etk">Yazılmamış</span>}</div></Bolum>
               {secili.belirtiler && <Bolum b="BELİRTİLER">{secili.belirtiler}</Bolum>}
               {secili.cihazlar && <Bolum b="KULLANILAN CİHAZLAR">{secili.cihazlar}</Bolum>}
