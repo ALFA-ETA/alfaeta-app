@@ -1,6 +1,8 @@
 // Demo verisi: gerçek isimler temsilidir, sayılar örnektir.
 // Tarihler bugüne göre üretilir, böylece demo her gün açıldığında güncel görünür.
 
+import type { SiteArac, SiteSlayt } from './siteIcerik'
+import type { SiteSponsor } from './sponsorlar'
 import { ttrBos, type Bolum as TTRBolum } from './ttr'
 
 export type BirimId = 'genel' | 'elektronik' | 'mekanik' | 'kompozit' | 'sosyal'
@@ -176,6 +178,8 @@ export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
   { id: 'pk-guv', ad: 'Yangın söndürücü, yalıtımlı eldiven ve pilot ekipmanı', birim: 'genel', tamam: false },
   { id: 'pk-ttr', ad: 'TTR, elektrik şeması ve teknik kontrol belgeleri hazır', birim: 'genel', tamam: false },
 ]
+/** Web sitesindeki haber. Yalnız burada kayıtlı olanlar yayındadır; takım duyuruları siteye gitmez. */
+export interface SiteHaber { id: string; tarih: string; baslik: string; metin: string; gorsel?: string; baglanti?: string }
 export interface Sezon { id: string; ad: string; aktif: boolean; /** Bu sezona geçildiği an (YYYY-AA-GGTSS:DD): rozet sayaçları buradan başlar */ baslangic?: string; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 /** Takvimde görünen sınav dönemi (vize, final). bas ve son dahildir. */
@@ -535,7 +539,7 @@ export function malzemeOrnek(): Malzeme[] {
 export interface DemoVeri {
   uyeler: Uye[]; gorevler: Gorev[]; raporlar: Rapor[]; etkinlikler: Etkinlik[]; yoklama: Record<string, string[]>; yoklamaDetay?: Record<string, Record<string, { gec?: number; neden?: string }>>
   duyurular: Duyuru[]; mesajlar: Mesaj[]; testler: Test[]; dosyalar: Dosya[]; sezonlar: Sezon[]; galeri: GaleriFoto[]
-  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
+  kurallarOkuyan: string[]; kurallar?: KuralBolum[]; takim?: TakimBilgi; site_sponsorlar?: SiteSponsor[]; site_basvuru_ayar?: { acik: boolean; donemNot?: string }; site_haberler?: SiteHaber[]; site_hero?: SiteSlayt[]; site_araclar?: SiteArac[]; site_adres?: string; site_iletisim?: unknown; site_sponsor_sayfasi?: unknown; site_sorular?: unknown; site_gecmis?: unknown; site_birimler?: unknown; site_galeri?: unknown; site_yarisma?: unknown; kanallar?: Kanal[]; roller?: RolTanim[]; kayitlar: Kayit[]; emojiler: TakimEmoji[]; sabitKanallar?: string[]; davetler: { kod: string; mail: string; ad?: string; rol?: Rol; birim: BirimId; yil: number; etiketler: string[]; zaman: string; mezun?: boolean }[]; ttr?: TTRBolum[]
   /** Sıfırdan kurulum: true iken kaptana kurulum sihirbazı açılır */
   kurulum?: boolean
   /** Birimlerin çalışma alanları (kaptan düzenler) */

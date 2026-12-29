@@ -16,8 +16,10 @@ import { Emojiler } from './SezonAyar'
 import { aktifSezonRozetleri } from '../rozet'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
+import { useBasvurular } from './SitePaneli'
+import { WebSitesi } from './WebSitesi'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site'
 
 export default function Kaptan() {
   const s = useS()
@@ -25,7 +27,9 @@ export default function Kaptan() {
   const [secim, setSekme] = useState<Sk>((konum.sekme as Sk) ?? 'yoklama')
   useEffect(() => { if (konum.sekme) setSekme(konum.sekme as Sk) }, [konum.sekme])
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  const basvurular = useBasvurular()
+  const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // kaptanlarda yönetim Sezon ayarları'nda
   else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
     secenek.push(['emoji', t('Emojiler')])
@@ -48,6 +52,7 @@ export default function Kaptan() {
         {sekme === 'aktiflik' && <Aktiflik birimde={birimde} />}
         {sekme === 'takvim' && <TakvimSekme kap={kap} />}
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
+        {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
@@ -1007,12 +1012,13 @@ function UyeyiCikar({ u, kapat }: { u: Uye; kapat: () => void }) {
 }
 
 type Davet = DemoVeri['davetler'][number]
-function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
+/** on: web sitesi başvurusundan açılınca alanlar dolu gelir */
+export function DavetPenceresi({ kapat, d, on }: { kapat: () => void; d?: Davet; on?: { ad: string; mail: string; birim?: string } }) {
   const s = useS()
   const { ana, ben } = s
-  const [mail, setMail] = useState(d?.mail ?? '')
-  const [ad, setAd] = useState(d?.ad ?? '')
-  const [b, setB] = useState<BirimId>(d?.birim ?? (ana ? 'elektronik' : ben!.birim))
+  const [mail, setMail] = useState(d?.mail ?? on?.mail ?? '')
+  const [ad, setAd] = useState(d?.ad ?? on?.ad ?? '')
+  const [b, setB] = useState<BirimId>(d?.birim ?? (['kompozit', 'mekanik', 'elektronik', 'sosyal'].includes(on?.birim ?? '') ? (on!.birim as BirimId) : ana ? 'elektronik' : ben!.birim))
   const [yil, setYil] = useState(d?.yil ?? sezonYili())
   const [mezun, setMezun] = useState(Boolean(d?.mezun || d?.etiketler?.includes('Mezun')))
   const [kod, setKod] = useState<string | null>(null)
