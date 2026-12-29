@@ -49,15 +49,14 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Yayın sırası, tek liste (yalnız Enes'in yayın onayıyla; tarih henüz belli değil):
     1. Sitenin SQL'i (web projesi): `canli-site-verisi.sql`; kaptan ve Enes onaylarsa `eski-kadrolar.sql`.
     2. `site_verisi()` içinde `0018`'deki ad onayı koşulları (`site_kadro_onayli`, `site_kaptan_onayli`) duruyor mu bak; yoksa `0018`'in son bloğunu yeniden çalıştır.
-    3. `0014_uye_karti.sql`, `0028_takvim_ve_calisma_bildirimi.sql`, `0029_test_galeri_rozet_yetkileri.sql`, `0030_basvuru_bildirimi.sql` (site SQL'inden sonra).
+    3. `0014_uye_karti.sql`, `0028_takvim_ve_calisma_bildirimi.sql`, `0029_test_galeri_rozet_yetkileri.sql`, `0030_basvuru_bildirimi.sql` (site SQL'inden sonra), sonra `0023_taahhutname_uc_adim.sql` (site SQL'i ve `0014`'ten SONRA; fotoğraf izni açmayan üye sitede fotoğrafsız görünür). Taahhütname metni, `taahhutname-imzala` işlevi ve mail secret'ları kurulmadan açılmaz (uygulama engeller).
     4. Azure açılacaksa (PR #185) sunucu adımları ve gerçek deneme burada, birleştirmeden önce; geçmezse Azure'suz çıkar.
     5. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
     - Site ile uygulama birlikte çıkacak (Enes, 29.12).
-- 22.12.2026 (üç adımlı taahhütname imzası, Enes istedi, Claude yazdı; v0.7.0'a GİRMEZ, HENÜZ CANLIDA DEĞİL):
+- 22.12.2026 (üç adımlı taahhütname imzası, Enes istedi, Claude yazdı; HENÜZ CANLIDA DEĞİL; 29.12: metin kapalı halde v0.7.0'a alınacak):
   - Üye Takım kuralları'nda art arda taahhütnameyi imzalar, aydınlatma metnini okur, üç açık rızayı ayrı ayrı seçer (boş bırakılabilir), mailine gelen kodla onaylar (`src/TaahhutnameAdimlar.tsx`). İmzalı PDF'in kopyası yalnız üyenin kendi mailine gider; belge bugünkü ortak arşive düşer, kaptanlardan biri onaylar.
   - Metnin sürümleri `taahhutname_metinleri` tablosunda durur, repoya yazılmaz. Taslağı kaptanlar düzenler, üyelere yalnız takım kaptanı (rol `ana`) açar (Sezon ayarları > Takım kuralları); açılan sürüm değişmez. Açık metin yokken üyeler eski ekranı görür.
   - 29.12: veri sorumlusu takım olarak yazıldı; ad, fotoğraf ve sosyal medya izni Üye Kartları > Kartımı düzenle'den de değişir; belge (PDF) yükleme Sezon ayarları > Takım kuralları'na taşındı; kurallar sayfası sadeleşti.
-  - Metin kapalıyken v0.7.0'a girebilir. O zaman `0023` yayın listesinde sitenin SQL'inden SONRA çalıştırılmalı (yoksa fotoğraf izni anahtarı etkisiz kalır); işlev ve SMTP secret'ları metin açılmadan önce yeter. `0023`'ten sonra, fotoğraf iznini açmayan üyenin kartı sitede fotoğrafsız görünür.
   - İzinler tek yerde: `uye.siteProfil` (`gorunsun`, `fotoIzin`, `sosyalIzin`); imza kaydındaki kopya o günün kanıtıdır. Kaptan Paneli > Onaylar kimin neyi kabul ettiğini gösterir, arşivde "Kopyayı karşılaştır" vardır.
   - Canlıya alma sırası (Enes'in onayıyla): 1) `0023_taahhutname_uc_adim.sql`, 2) `taahhutname-imzala` işlevi (verify_jwt AÇIK), 3) işlev secret'ları `SMTP_KULLANICI`, `SMTP_SIFRE` (takım Gmail'inde yeni uygulama şifresi), 4) uygulama sürümü, 5) metin taslağını ekle, kaptan inceleyip açar. alfaeta-web'deki `site_verisi.sql` yeniden çalıştırılırsa fotoğraf izni koşulu (`fotoIzin`) oraya da eklenmiş olmalı.
 - 22.12.2026 (üye verileri ve gizlilik, Enes istedi, Claude yazdı; sürüm numarası değişmedi):

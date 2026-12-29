@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ hata: 'Yalnızca POST desteklenir' }, 405)
   const g = await req.json().catch(() => null) as Record<string, unknown> | null
-  if (g?.is !== 'imzala' && g?.is !== 'kopya') return json({ hata: 'Bilinmeyen istek' }, 400)
+  if (g?.is !== 'imzala' && g?.is !== 'kopya' && g?.is !== 'hazir') return json({ hata: 'Bilinmeyen istek' }, 400)
 
   const kullanici = Deno.env.get('SMTP_KULLANICI'), sifre = Deno.env.get('SMTP_SIFRE')
   if (!kullanici || !sifre) return json({ hata: 'Mail gönderimi henüz ayarlanmadı, bu yüzden şu an imzalanamaz. Kaptanına haber ver.' }, 503)
@@ -46,6 +46,19 @@ Deno.serve(async (req) => {
   const { data: benim } = await sb.auth.getUser((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''))
   const ben = benim.user
   if (!ben?.email) return json({ hata: 'Oturumun geçersiz. Çıkış yapıp yeniden gir.' }, 401)
+  const port = Number(Deno.env.get('SMTP_PORT') ?? 465)
+  const postaci = () => nodemailer.createTransport({
+    host: Deno.env.get('SMTP_HOST') ?? 'smtp.gmail.com', port, secure: port === 465, auth: { user: kullanici, pass: sifre },
+    connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 40_000,
+  })
+  // Kaptan metni açmadan önce sorar: işlev kurulu mu, mail hesabına girilebiliyor mu
+  if (g.is === 'hazir') {
+    try { await postaci().verify() } catch (e) {
+      console.error('smtp', e instanceof Error ? e.message : e)
+      return json({ hata: 'Mail hesabına girilemedi, metin açılmadı. Mail şifresini kontrol et.' }, 503)
+    }
+    return json({ hazir: true })
+  }
   const { data: uye, error: uyeHata } = await sb.from('uyeler').select('veri').eq('id', ben.id).eq('arsiv', false).maybeSingle()
   if (uyeHata) { console.error('uyeler', uyeHata.message); return json({ hata: 'Üyelik okunamadı, tekrar dene.' }, 500) }
   if (!uye || uye.veri.donduruldu || uye.veri.ayrildi) return json({ hata: 'Bu hesabın etkin üyeliği yok.' }, 403)
@@ -120,11 +133,7 @@ Deno.serve(async (req) => {
   const evet = (x?: boolean) => (x ? 'izin verdin' : 'izin vermedin')
   let mail: { zaman?: string; hata?: boolean }
   try {
-    const port = Number(Deno.env.get('SMTP_PORT') ?? 465)
-    await nodemailer.createTransport({
-      host: Deno.env.get('SMTP_HOST') ?? 'smtp.gmail.com', port, secure: port === 465, auth: { user: kullanici, pass: sifre },
-      connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 40_000,
-    }).sendMail({
+    await postaci().sendMail({
       from: { name: 'Alfa Eta', address: kullanici }, to: ben.email, subject: 'İmzaladığın taahhütnamenin kopyası',
       text: `Merhaba ${k.tam_ad},
 

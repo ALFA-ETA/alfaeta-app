@@ -223,6 +223,10 @@ export async function taslakKaydet(l: TaahhutnameMetin[], metin: string): Promis
 /** Metni üyelere açar. Yetkiyi ve onay kaydını veritabanı denetler (migration 0023). */
 export async function metniAc(m: TaahhutnameMetin, kaptanAd: string): Promise<void> {
   if (ONLINE && sb) {
+    // İmza işlevi ve mail hazır değilken açılırsa kimse imzalayamaz
+    await islev({ is: 'hazir' }).catch((e: Error) => {
+      throw new Error(e.message === 'Bağlantı kurulamadı, tekrar dene.' ? 'İmza işlevine ulaşılamadı, metin açılmadı. İşlevin kurulu olduğundan emin ol.' : e.message)
+    })
     // metin koşulu: ekrandaki metinle sunucudaki aynı değilse (başka kaptan değiştirdiyse) açılmaz
     const { data, error } = await sb.from('taahhutname_metinleri').update({ durum: 'yayinda', metin: m.metin }).eq('surum', m.surum).select('surum')
     if (error) throw new Error(error.message)

@@ -413,6 +413,8 @@ export const EN_EK: Record<string, string> = {
   "Açarsan adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takıma katıldığın yıl, sezon sezon görevlerin ve bağlantıların herkese açık olur. Fotoğrafın için alttaki izin ayrıca gerekir. Kapatınca siteden kalkar.": "If you turn this on, your name, unit, specialties, department, bio, contact email if you entered one, the year you joined, your roles by season and your links become public. Your photo needs the separate permission below. Turning it off removes the card from the website.",
   "Kapalıyken sitede fotoğrafının yerinde adının baş harfleri görünür. Kart fotoğrafını kaptanın da yükleyebilir.": "When off, the website shows your initials instead of your photo. Your captain can also upload your card photo.",
   "Takımın ve kulübün hesapları için. Kapatırsan yeni paylaşım yapılmaz, eskilerin kaldırılmasını kaptanından isteyebilirsin.": "For the team's and the club's accounts. If you turn it off nothing new is posted, and you can ask your captain to remove old posts.",
+  "Mail hesabına girilemedi, metin açılmadı. Mail şifresini kontrol et.": "Couldn't sign in to the mail account, so the text wasn't opened. Check the mail password.",
+  "İmza işlevine ulaşılamadı, metin açılmadı. İşlevin kurulu olduğundan emin ol.": "Couldn't reach the signing function, so the text wasn't opened. Make sure the function is deployed.",
   "(Üye Kartları sayfasından değiştirebilirsin)": "(you can change these on the Member cards page)",
   "Taahhütnameyi oku": "Read the commitment form",
   "Aydınlatma metnini oku": "Read the privacy notice",
