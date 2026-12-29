@@ -19,7 +19,7 @@ const ALANLAR: [Alan, string, string[]][] = [
   ['miktar', 'Miktar', ['miktar', 'adet', 'sayi', 'stok', 'mevcut', 'mevcutadet', 'qty', 'eldeki', 'toplam']],
   ['olcu', 'Ölçü', ['olcu', 'olcubirimi', 'birimi', 'unit']],
   ['min', 'Eşik', ['esik', 'min', 'minimum', 'kritik', 'kritikstok', 'minstok', 'enaz']],
-  ['yer', 'Yer', ['yer', 'konum', 'raf', 'dolap', 'lokasyon', 'yeri', 'depo', 'nerede', 'rafno', 'rafyeri', 'dolapno', 'kutuno']],
+  ['yer', 'Yer', ['yer', 'konum', 'raf', 'dolap', 'lokasyon', 'yeri', 'depo', 'nerede', 'rafno', 'rafyeri', 'dolapno', 'kutuno', 'kutu', 'kutuda', 'hangikutu', 'hangikutuda']],
   ['tedarikci', 'Tedarikçi', ['tedarikci', 'firma', 'satici', 'nereden', 'magaza', 'link']],
   ['not', 'Not', ['not', 'notlar', 'aciklama', 'aciklamalar', 'yorum']],
   ['birim', 'Birim (takım)', ['takim', 'takimbirimi', 'ekip', 'altekip', 'bolum']],
@@ -33,10 +33,12 @@ const sayiBul = (v: Deger): { n?: number; olcu?: MalzemeBirim } => {
   return m ? { n: Number(m[1].replace(',', '.')), olcu: olcuBul(m[2]) } : {}
 }
 const yazi = (v: Deger | undefined) => (v === undefined ? '' : String(v).trim())
+/** Kutu kodu tek biçime: "B 5/9", "b-5/9", "D3/5" → "B-5/9", "D-3/5". Başka yazımlar olduğu gibi kalır. */
+const yerDuzelt = (v: string) => v.replace(/^([a-zçğıöşü])\s*-?\s*(\d+)(?:\s*\/\s*(\d+))?$/i, (_, h: string, a: string, b?: string) => `${h.toLocaleUpperCase('tr')}-${a}${b ? `/${b}` : ''}`)
 
 interface Satir {
   i: number; birim: BirimId; ad: string; kod?: string; takmaAd?: string; kategori: string; miktar?: number; olcu?: MalzemeBirim; min?: number; yer?: string; tedarikci?: string; not?: string
-  bot: BotOneri | null; eslesen?: Malzeme; atla?: string
+  bot: BotOneri | null; eslesen?: Malzeme; atla?: string; adsiz?: boolean
 }
 
 // Bu kelimeleri taşıyan sütunlar hiçbir alana eşlenmez (sıra no, fiyat, tutar gibi): yanlış yere düşmesinler
@@ -132,12 +134,14 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
       const hk = yazi(al('kategori'))
       const kategori = hk ? (katlar.find((x) => norm(x) === norm(hk)) ?? hk) : (bot && !botRed.has(i) && bot.kategori) || (katlar.includes('Sarf') ? 'Sarf' : katlar[0])
       const olcu = olcuBul(al('olcu')) ?? mk.olcu ?? (bot && !botRed.has(i) ? bot.olcu : undefined)
-      const sat: Satir = { i, birim: hb, ad, kod, takmaAd, kategori, miktar: mk.n, olcu, min: mn.n, yer: yazi(al('yer')) || undefined, tedarikci: yazi(al('tedarikci')) || undefined, not: yazi(al('not')) || undefined, bot }
+      const sat: Satir = { i, birim: hb, ad, kod, takmaAd, kategori, miktar: mk.n, olcu, min: mn.n, yer: yerDuzelt(yazi(al('yer'))) || undefined, tedarikci: yazi(al('tedarikci')) || undefined, not: yazi(al('not')) || undefined, bot, adsiz: !ad && !!kod }
       if (!ad && !kod) sat.atla = r.some((h) => yazi(h) !== '') ? 'Adı ve kodu boş' : 'Boş satır'
       else if (hb !== ben.birim) sat.atla = `${birim(hb).kisa} birimine ait, sadece o birim değiştirir`
       else {
         const ayni = mevcut.filter((m) => !m.arsiv && m.birim === hb)
-        sat.eslesen = ayni.find((m) => (kod && norm(m.kod) === norm(kod)) || norm(m.ad) === norm(ad) || (!!takmaAd && norm(m.takmaAd) === norm(takmaAd)))
+        // Aynı addan birkaç kutuda olabilir: aynı yerdeki kayıt öncelikli
+        const uyan = ayni.filter((m) => (kod && norm(m.kod) === norm(kod)) || norm(m.ad) === norm(ad || kod) || (!!takmaAd && norm(m.takmaAd) === norm(takmaAd)))
+        sat.eslesen = uyan.find((m) => !!sat.yer && norm(m.yer) === norm(sat.yer)) ?? uyan[0]
         // "XT90 konnektör" ile listedeki "XT90 konnektör (anti-spark)" gibi: ad listedeki tek bir malzemenin başıysa o sayılır (kodu farklı değilse)
         if (!sat.eslesen && norm(ad).length >= 5) { const bas = ayni.filter((m) => norm(m.ad).startsWith(norm(ad)) && (!kod || !m.kod)); if (bas.length === 1) sat.eslesen = bas[0] }
       }
@@ -146,6 +150,8 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
   }, [sy, bas, es, b, mevcut, botRed, adDuzen, ben.birim])
 
   const aktar = satirlar.filter((x) => !x.atla)
+  // Dosyada miktar sütunu yoksa yeni kayıtlar "tükendi" görünmesin: 1 adet, eşik 0
+  const miktarsiz = es.miktar === undefined
   const yeniSay = aktar.filter((x) => !x.eslesen).length, gunSay = aktar.length - yeniSay
   const botSay = satirlar.filter((x) => x.bot && !x.atla && !botRed.has(x.i) && !adDuzen[x.i] && x.ad === x.bot.ad).length
   const harf = (c: number) => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + (c % 26))
@@ -177,8 +183,8 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
             yer: x.yer ?? m.yer, tedarikci: x.tedarikci ?? m.tedarikci, not: x.not ?? m.not, ...(geldi ? { siparis: undefined, talep: undefined } : {}),
             gecmis: [...m.gecmis, { zaman: z, kisi: ben.id, metin, ...(fark ? { degisim: fark } : {}) }] }
         } else {
-          l.push({ id: yeniId('ml'), birim: x.birim, ad: x.ad || x.kod!, kod: x.kod, takmaAd: x.takmaAd, kategori: x.kategori, miktar: Math.max(0, x.miktar ?? 0), olcu: x.olcu ?? 'adet', min: Math.max(0, x.min ?? 0),
-            yer: x.yer, tedarikci: x.tedarikci, not: x.not, gecmis: [{ zaman: z, kisi: ben.id, metin: 'Excel\'den listeye ekledi', degisim: Math.max(0, x.miktar ?? 0) }] })
+          l.push({ id: yeniId('ml'), birim: x.birim, ad: x.ad || x.kod!, kod: x.kod, takmaAd: x.takmaAd, kategori: x.kategori, miktar: Math.max(0, x.miktar ?? (miktarsiz ? 1 : 0)), olcu: x.olcu ?? 'adet', min: Math.max(0, x.min ?? 0),
+            yer: x.yer, tedarikci: x.tedarikci, not: x.not, gecmis: [{ zaman: z, kisi: ben.id, metin: 'Excel\'den listeye ekledi', degisim: Math.max(0, x.miktar ?? (miktarsiz ? 1 : 0)) }] })
         }
       }
       return { ...v, malzemeler: l }
@@ -237,6 +243,7 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
       <div className="ml-adim-bas" style={{ marginTop: 16 }}><b>Aktarılınca böyle görünecek</b><span className="etk">Yanlış görünen bir şey varsa yukarıdaki eşleştirmeyi değiştir; tablo hemen güncellenir.</span></div>
       {botSay > 0 && <div className="ml-bot-not"><span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span><span><b>ZETA</b> {botSay} satırdaki kodu ya da takma adı tanıdı ve tam adını yazdı. Yanlış olanın yanındaki ✕ ile öneriyi geri al ya da adın üstüne tıklayıp düzelt; kısa ad takma ad olarak saklanır.</span>
         <button className="btn ince" onClick={() => setBotRed(new Set(satirlar.filter((x) => x.bot).map((x) => x.i)))}>Hiçbirini kullanma</button></div>}
+      {miktarsiz && <div className="etk" style={{ fontSize: 12, marginBottom: 6 }}>Dosyada miktar sütunu yok: yeni malzemeler 1 adet olarak eklenir, sonra listeden düzeltebilirsin.</div>}
       <div className="ml-onizleme">
         <table className="tablo">
           <thead><tr><th>#</th><th>Durum</th><th>Malzeme</th><th>Kod · takma ad</th><th>Kategori</th><th>Miktar</th><th>Eşik</th><th>Yer</th></tr></thead>
@@ -250,11 +257,12 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
                   <AdHucre deger={x.ad} degis={(v) => setAdDuzen((d) => ({ ...d, [x.i]: v }))} />
                   {botKullanildi && <div className="ml-bot-oneri" title={x.bot!.aciklama}><I n="sparkles" s={12} /> {x.bot!.kaynak === 'takim' ? 'Takım listesinden' : 'Bot önerisi'}<button onClick={() => setBotRed((r) => new Set(r).add(x.i))} aria-label="Öneriyi kullanma">✕</button></div>}
                   {x.atla && <div className="etk" style={{ fontSize: 11.5 }}>{x.atla}</div>}
+                  {x.adsiz && !x.atla && !botKullanildi && <div className="etk" style={{ fontSize: 11.5 }}>Adı boş, kodu ad olarak yazıldı</div>}
                   {x.eslesen && x.eslesen.ad !== x.ad && <div className="etk" style={{ fontSize: 11.5 }}>Listede: {x.eslesen.ad}</div>}
                 </td>
                 <td className="etk">{[x.kod, x.takmaAd].filter(Boolean).join(' · ')}</td>
                 <td className="etk">{x.kategori}</td>
-                <td>{x.miktar === undefined ? <span className="etk">{x.eslesen ? 'değişmez' : '0'}</span> : <>{x.miktar} {x.olcu ?? (x.eslesen?.olcu ?? 'adet')}</>}{x.eslesen && x.miktar !== undefined && <div className="etk" style={{ fontSize: 11.5 }}>şu an {x.eslesen.miktar}{mod === 'ekle' ? ` → ${+(x.eslesen.miktar + x.miktar).toFixed(3)}` : ''}</div>}</td>
+                <td>{x.miktar === undefined ? <span className="etk">{x.eslesen ? 'değişmez' : miktarsiz ? '1' : '0'}</span> : <>{x.miktar} {x.olcu ?? (x.eslesen?.olcu ?? 'adet')}</>}{x.eslesen && x.miktar !== undefined && <div className="etk" style={{ fontSize: 11.5 }}>şu an {x.eslesen.miktar}{mod === 'ekle' ? ` → ${+(x.eslesen.miktar + x.miktar).toFixed(3)}` : ''}</div>}</td>
                 <td className="etk">{x.min ?? (x.eslesen ? x.eslesen.min : 0)}</td>
                 <td className="etk">{x.yer ?? ''}</td>
               </tr>

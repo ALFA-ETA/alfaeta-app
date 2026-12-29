@@ -7,7 +7,7 @@ import MalzemeIceAktar from './MalzemeIceAktar'
 import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, I, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
+import { Av, DepoImg, EkKart, ekleriYukle, I, KucukGorsel, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
 import Siparisler, { MalzemeIste, miktarYaz, OLCU, siparisAsama, SiparisEylem, type Talep } from './MalzemeSiparis'
 import { zetaSor } from '../zeta'
 
@@ -149,12 +149,13 @@ export default function MalzemeSayfasi() {
   }
   const excel = async () => {
     const { xlsxOlustur, dosyaIndir } = await import('../xlsx')
-    const bas = ['Malzeme', 'Kod', 'Takma ad', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Yer', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
+    // İlk üç sütun takımın envanter dosyasıyla aynı: çıktı olduğu gibi geri içe aktarılabilir
+    const bas = ['Parça adı', 'Parça kodu', 'Hangi kutuda', 'Takma ad', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
     const stil = { bitti: 'kirmizi', az: 'sari', yeterli: 'yesil', siparis: 'sari', talep: 'sari' } as const
-    const satir = (m: Malzeme) => [m.ad, m.kod ?? '', m.takmaAd ?? '', m.kategori, m.miktar, m.olcu, m.min, { v: DURUM[gorunenDurum(m)][0], stil: stil[gorunenDurum(m)] }, m.yer ?? '', m.tedarikci ?? '', m.not ?? '']
-    const gen = [38, 12, 14, 20, 9, 8, 7, 16, 22, 18, 40]
+    const satir = (m: Malzeme) => [m.ad, m.kod ?? '', m.yer ?? '', m.takmaAd ?? '', m.kategori, m.miktar, m.olcu, m.min, { v: DURUM[gorunenDurum(m)][0], stil: stil[gorunenDurum(m)] }, m.tedarikci ?? '', m.not ?? '']
+    const gen = [38, 18, 14, 14, 20, 9, 8, 7, 16, 18, 40]
     const sayfalar = [
-      { ad: 'Alınacaklar', satirlar: [[...bas.slice(0, 1), { v: 'Birim', stil: 'baslik' as const }, ...bas.slice(1)], ...tum.filter(alinacak).map((m) => { const r = satir(m); return [r[0], birim(m.birim).kisa, ...r.slice(1)] })], genislik: [38, 12, ...gen.slice(1)] },
+      { ad: 'Alınacaklar', satirlar: [[...bas.slice(0, 3), { v: 'Birim', stil: 'baslik' as const }, ...bas.slice(3)], ...tum.filter(alinacak).map((m) => { const r = satir(m); return [...r.slice(0, 3), birim(m.birim).kisa, ...r.slice(3)] })], genislik: [...gen.slice(0, 3), 12, ...gen.slice(3)] },
       ...BIRIMLER_M.map((bi) => ({ ad: birim(bi).kisa, satirlar: [bas, ...tum.filter((m) => m.birim === bi).sort((x, y) => x.kategori.localeCompare(y.kategori, 'tr')).map(satir)], genislik: gen })),
     ]
     const ad = `Malzeme listesi ${tr.kisa(bugunStr())}.xlsx`
@@ -271,7 +272,7 @@ export default function MalzemeSayfasi() {
                       <span className={`ml-tik${isSecili ? ' secili' : ''}`}>{isSecili && <I n="check" s={12} />}</span>
                     </td>
                   )}
-                  <td className="ml-ad-h"><b>{m.ad}</b>{m.kod && <span className="ml-kod">{m.kod}</span>}<div className="etk">{[m.takmaAd && `"${m.takmaAd}"`, m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
+                  <td className="ml-ad-h">{m.foto && <span className="ml-mini"><KucukGorsel e={m.foto} /></span>}<b>{m.ad}</b>{m.kod && <span className="ml-kod">{m.kod}</span>}<div className="etk">{[m.takmaAd && `"${m.takmaAd}"`, m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
                   <td className="etk ml-gizle">{m.kategori}</td>
                   <td className="ml-sayi" onClick={(e) => { if (!secimModu) e.stopPropagation() }}><Miktar m={m} duzen={!secimModu && duzenler(m.birim)} degis={(n) => miktarDegis(m, n)} /></td>
                   <td className="etk ml-gizle">{say(m.min)} {m.olcu}</td>
@@ -339,6 +340,7 @@ function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis, iste }: { m: Ma
     <Pencere kapat={kapat} genislik={560}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}><Rozet c={birim(m.birim).renk}>{birim(m.birim).kisa}</Rozet><span className="etk">{m.kategori}</span></div>
       <h2 style={{ margin: '0 0 12px', paddingRight: 30 }}>{m.ad}</h2>
+      {m.foto && <div className="ml-foto"><div><KucukGorsel e={m.foto} /></div><EkKart e={m.foto} /></div>}
       <div className="ml-detay-ust">
         <div><span className="etk">Miktar</span><Miktar m={m} duzen={duzen} degis={miktarDegis} /></div>
         <div><span className="etk">Eşik</span><b>{say(m.min)} {m.olcu}</b></div>
@@ -389,6 +391,14 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
   const [f, setF] = useState<Omit<Malzeme, 'id' | 'gecmis'>>(() => ilk ? { ...ilk } : { birim: b, ad: '', kategori: kategoriler[0] ?? 'Sarf', miktar: 0, olcu: 'adet', min: 1 })
   const set = (p: Partial<Malzeme>) => setF((x) => ({ ...x, ...p }))
   const [yeniKat, setYeniKat] = useState('')
+  const [yukluyor, setYukluyor] = useState(false)
+  const fotoSec = async (dosya?: File) => {
+    if (!dosya) return
+    setYukluyor(true)
+    const [e] = await ekleriYukle([dosya], 'malzeme', s.tost, s.ben!.id)
+    if (e) set({ foto: e })
+    setYukluyor(false)
+  }
   const katlar = useMemo(() => [...new Set([...kategoriler, f.kategori])], [kategoriler, f.kategori])
   const tamam = () => {
     if (!f.ad.trim()) { s.tost('Malzeme adı yaz'); return }
@@ -419,7 +429,14 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
         <div className="form-satir"><label>Tedarikçi</label><input className="alan" value={f.tedarikci ?? ''} onChange={(e) => set({ tedarikci: e.target.value })} placeholder="İsteğe bağlı" /></div>
       </div>
       <div className="form-satir"><label>Not</label><input className="alan" value={f.not ?? ''} onChange={(e) => set({ not: e.target.value })} placeholder="Ör. sadece yarış aracı için, açık paket kullanılmasın" /></div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+      <div className="form-satir"><label>Fotoğraf</label>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {f.foto && <span className="ml-mini"><DepoImg src={f.foto.kucuk ?? f.foto.ref} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></span>}
+          <label className="btn ince" style={{ cursor: 'pointer' }}><I n="image" s={14} /> {yukluyor ? 'Yükleniyor…' : f.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}<input type="file" accept="image/*,.heic,.heif" hidden disabled={yukluyor} onChange={(e) => { const d = e.target.files?.[0]; e.target.value = ''; void fotoSec(d) }} /></label>
+          {f.foto && <button type="button" className="btn ince" onClick={() => set({ foto: undefined })}>Fotoğrafı kaldır</button>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={yukluyor} onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
     </Pencere>
   )
 }
