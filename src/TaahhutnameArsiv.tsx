@@ -1,11 +1,11 @@
 // Sadece kaptanların görebildiği sezonluk Taahhütnameler:
 // 1) Onay Bekleyenler: kaptan PDF'i inceler → Onayla ve Arşive Kilitle veya Geri Gönder (yeniden imzala)
 // 2) Onaylı Arşiv: kilitli belgeler, Tümünü seç + tekli PDF / toplu ZIP indirme
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { aktifSezon, mezunMu, type BirimId } from './data/demo'
 import { useS } from './store'
 import { taahhutnameBaytOku, taahhutnameGeriGonder, taahhutnameListele, taahhutnameOnayla, type TaahhutnameKayit } from './taahhutnameDepo'
-import { sezonSenesiStr, zipOlustur } from './taahhutnamePdf'
+import { sezonSenesiStr, sha256Hex, zipOlustur } from './taahhutnamePdf'
 import { BirimRozet, I, Pencere, Rozet } from './ui'
 import { dosyaIndir } from './xlsx'
 
@@ -25,6 +25,8 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
   const [redNot, setRedNot] = useState('')
   const [onizle, setOnizle] = useState<{ ad: string; blob: Blob } | null>(null)
   const [tamEkran, setTamEkran] = useState(false)
+  const [karsilastirma, setKarsilastirma] = useState('')
+  const karsilastirRef = useRef<HTMLInputElement>(null)
 
   const yenile = () => {
     setYukleniyor(true)
@@ -107,6 +109,20 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
     }
   }
 
+  // Üyenin mailindeki kopya arşivdekiyle bayt bayt aynı mı? Üç adımlı imzada belge_hash dosyanın kendi özetidir.
+  const karsilastir = async (f?: File) => {
+    if (!f) return
+    try {
+      const ozet = await sha256Hex(new Uint8Array(await f.arrayBuffer()))
+      for (const k of liste.filter((x) => x.veri?.metinSurum)) {
+        if (k.belge_hash !== ozet) continue
+        const ayni = (await sha256Hex(await taahhutnameBaytOku(k.ref))) === ozet
+        return setKarsilastirma(ayni ? `Aynı belge: ${k.tam_ad}. Arşivdeki dosya ve kayıt bu kopyayla birebir aynı.` : `${k.tam_ad} için kayıt tutuyor ama arşivdeki dosya farklı.`)
+      }
+      setKarsilastirma('Eşleşen belge yok. Bu dosya bu sezonun arşivindeki mail kodlu imzaların hiçbiriyle aynı değil.')
+    } catch (e) { s.tost(e instanceof Error ? e.message : String(e)) }
+  }
+
   const onayla = async (k: TaahhutnameKayit) => {
     setIslemId(k.id)
     try {
@@ -154,6 +170,9 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
         <Rozet c="#2E9E5B">{onaylilar.length} onaylı</Rozet>
         {bekleyenler.length > 0 && <Rozet c="#E0782E">{bekleyenler.length} onay bekliyor</Rozet>}
         {reddedilenler.length > 0 && <Rozet c="#6B7280">{reddedilenler.length} yeniden imza bekliyor</Rozet>}
+        <input ref={karsilastirRef} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => { void karsilastir(e.target.files?.[0]); e.target.value = '' }} />
+        <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} title="Üyenin mailine giden PDF'i seç, arşivdekiyle aynı mı bakalım" onClick={() => karsilastirRef.current?.click()}><I n="file-check" s={13} /> Kopyayı karşılaştır</button>
+        {karsilastirma && <div role="status" style={{ flexBasis: '100%', fontSize: 13 }}>{karsilastirma}</div>}
       </div>
 
       {yukleniyor && <div className="blok etk">Taahhütnameler yükleniyor…</div>}
@@ -179,6 +198,7 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
                     </div>
                     <div className="etk" style={{ fontSize: 12 }}>
                       <I n="file-text" s={12} c="#D93838" /> {k.dosya_adi}
+                      {k.veri?.dogrulama ? <span> · mail koduyla doğrulandı</span> : null}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -256,6 +276,7 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
                   <I n="file-text" s={12} c="#D93838" /> {k.dosya_adi}
                   {k.veri?.boyut ? ` · ${k.veri.boyut}` : ''}
                   {` · SHA-256: ${k.belge_hash.slice(0, 12)}`}
+                  {k.veri?.dogrulama ? <span> · mail koduyla doğrulandı</span> : null}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>

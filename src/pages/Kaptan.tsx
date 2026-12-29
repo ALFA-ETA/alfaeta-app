@@ -16,10 +16,11 @@ import { Emojiler } from './SezonAyar'
 import { aktifSezonRozetleri } from '../rozet'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
+import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
 import { useBasvurular } from './SitePaneli'
 import { WebSitesi } from './WebSitesi'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar'
 
 export default function Kaptan() {
   const s = useS()
@@ -29,7 +30,7 @@ export default function Kaptan() {
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
   const basvurular = useBasvurular()
   const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // kaptanlarda yönetim Sezon ayarları'nda
   else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
     secenek.push(['emoji', t('Emojiler')])
@@ -52,6 +53,7 @@ export default function Kaptan() {
         {sekme === 'aktiflik' && <Aktiflik birimde={birimde} />}
         {sekme === 'takvim' && <TakvimSekme kap={kap} />}
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
+        {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
         {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
@@ -328,23 +330,24 @@ export function KurallarDuzenle() {
   }
   return (
     <div style={{ maxWidth: 760 }}>
+      <TaahhutnameSablonKarti />
+      <TaahhutnameMetinKarti />
       <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür.</div>
       {l.map((b, i) => (
         <div key={i} className="blok" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5, flexShrink: 0 }}>{i + 1}</span>
             <input className="alan" style={{ fontWeight: 650 }} value={b.baslik} placeholder="Bölüm başlığı" onChange={(e) => bolumDegis(i, (x) => ({ ...x, baslik: e.target.value }))} />
             <button className="ikon-btn" title="Yukarı" disabled={i === 0} onClick={() => { const k = [...l]; [k[i - 1], k[i]] = [k[i], k[i - 1]]; setL(k) }}><I n="chevron-up" s={15} /></button>
             <button className="ikon-btn" title="Bölümü sil" onClick={() => setL(l.filter((_, j) => j !== i))}><I n="x" s={15} /></button>
           </div>
           {b.maddeler.map((m, j) => (
-            <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, paddingLeft: 32 }}>
-              <I n="check" s={14} c="var(--ton-yazi)" />
+            <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, paddingLeft: 4 }}>
+              <span aria-hidden style={{ color: 'var(--soluk)' }}>•</span>
               <input className="alan" value={m} placeholder="Kural maddesi" onChange={(e) => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.map((y, k) => (k === j ? e.target.value : y)) }))} />
               <button className="ikon-btn" title="Maddeyi sil" onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.filter((_, k) => k !== j) }))}><I n="x" s={14} /></button>
             </div>
           ))}
-          <button className="etk" style={{ paddingLeft: 32 }} onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: [...x.maddeler, ''] }))}>+ madde ekle</button>
+          <button className="etk" style={{ paddingLeft: 4 }} onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: [...x.maddeler, ''] }))}>+ madde ekle</button>
         </div>
       ))}
       <button className="btn ince" onClick={() => setL([...l, { baslik: '', maddeler: [''] }])}><I n="plus" s={14} /> Bölüm ekle</button>

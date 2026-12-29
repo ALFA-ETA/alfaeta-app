@@ -44,7 +44,10 @@ export interface UyeBaglanti {
   sitedeGoster?: boolean
 }
 export interface UyeSiteProfil {
+  /** Üç izin de tek yerde durur (Üye Kartları > Kartımı düzenle ve taahhütnamenin açık rıza adımı). Yalnız true izin sayılır. */
   gorunsun?: boolean
+  fotoIzin?: boolean
+  sosyalIzin?: boolean
   foto?: string
   bio?: string
   /** Kartta görünsün diye üyenin ayrıca yazdığı mail. Giriş maili (Uye.mail) siteye hiç gitmez */

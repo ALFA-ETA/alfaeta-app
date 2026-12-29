@@ -295,9 +295,23 @@ function KartDuzenle({ kapat }: { kapat: () => void }) {
           <div className="satir">
             <div style={{ flex: 1 }}>
               <b style={{ fontWeight: 550 }}>Takım web sitesinde yayınla</b>
-              <div className="etk">Açarsan fotoğrafın, adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takıma katıldığın yıl, sezon sezon görevlerin ve bağlantıların herkese açık olur. Kart fotoğrafını kaptanın da yükleyebilir. Kapatınca siteden kalkar.</div>
+              <div className="etk">Açarsan adın, birimin, alanların, bölümün, tanıtım yazın, yazdıysan iletişim mailin, takıma katıldığın yıl, sezon sezon görevlerin ve bağlantıların herkese açık olur. Fotoğrafın için alttaki izin ayrıca gerekir. Kapatınca siteden kalkar.</div>
             </div>
             <Anahtar acik={sp.gorunsun === true} degis={(v) => { siteGuncelle({ gorunsun: v }); s.tost(v ? 'Kartın sitede yayınlanacak' : 'Kartın siteden kaldırılacak') }} />
+          </div>
+          <div className="satir">
+            <div style={{ flex: 1 }}>
+              <b style={{ fontWeight: 550 }}>Fotoğrafım sitede görünsün</b>
+              <div className="etk">Kapalıyken sitede fotoğrafının yerinde adının baş harfleri görünür. Kart fotoğrafını kaptanın da yükleyebilir.</div>
+            </div>
+            <Anahtar acik={sp.fotoIzin === true} degis={(v) => siteGuncelle({ fotoIzin: v })} />
+          </div>
+          <div className="satir">
+            <div style={{ flex: 1 }}>
+              <b style={{ fontWeight: 550 }}>Fotoğraf ve videolarım sosyal medyada paylaşılabilir</b>
+              <div className="etk">Takımın ve kulübün hesapları için. Kapatırsan yeni paylaşım yapılmaz, eskilerin kaldırılmasını kaptanından isteyebilirsin.</div>
+            </div>
+            <Anahtar acik={sp.sosyalIzin === true} degis={(v) => siteGuncelle({ sosyalIzin: v })} />
           </div>
           <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı web sitesinde göster</div><Anahtar acik={b.sitedeGoster !== false} degis={(v) => bagGuncelle({ sitedeGoster: v })} /></div>
           <div className="satir"><div style={{ flex: 1 }}>Bağlantılarımı takım içinde göster</div><Anahtar acik={b.uygulamadaGoster !== false} degis={(v) => bagGuncelle({ uygulamadaGoster: v })} /></div>
