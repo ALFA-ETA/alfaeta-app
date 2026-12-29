@@ -697,6 +697,16 @@ Deno.serve(async (req) => {
         `- ${isaret({ tur: 'gorev', ad: String(g.baslik), id: String(g.id) })} ${g.baslik} (son gün: ${g.son}${g.test ? ', test görevi' : ''})${g.aciklama ? `: ${String(g.aciklama).slice(0, 140)}` : ''}`
       ).join('\n'))
     }
+    // Başkalarının görevleri yalnız kişi ya da iş dağılımı sorulunca eklenir (okuma yine sorucunun RLS yetkisiyle)
+    const adi = (id: unknown) => String(tumUyeler.find((x) => x.id === id)?.ad ?? 'Üye')
+    if (/(\bkim|herkes|ekip|birim|gecik|[üu]zerinde)/iu.test(soru) || /Üye-\d/.test(kodlayici.gizle(soru))) {
+      const digerGorevler = satirlar(gorevRes).filter((g) => g.durum !== 'bitti' && g.atanan !== uid).slice(0, 30)
+      if (digerGorevler.length) {
+        bolumler.push('TAKIMIN AÇIK GÖREVLERİ:\n' + digerGorevler.map((g) =>
+          `- ${isaret({ tur: 'gorev', ad: String(g.baslik), id: String(g.id) })} ${g.baslik} | ${adi(g.atanan)} (son gün: ${g.son})`
+        ).join('\n'))
+      }
+    }
     const testler = satirlar(testRes)
     if (testler.length) {
       bolumler.push('TEST VE ARIZA GÜNLÜĞÜ:\n' + testler.map((t) =>
@@ -706,7 +716,7 @@ Deno.serve(async (req) => {
     const raporlar = satirlar(raporRes)
     if (raporlar.length) {
       bolumler.push('SON HAFTALIK RAPORLAR:\n' + raporlar.map((r) =>
-        `- ${isaret({ tur: 'rapor', ad: `Rapor ${r.tarih}`, id: String(r.id) })} ${r.tarih}: ${String(r.metin ?? '').slice(0, 240)}`
+        `- ${isaret({ tur: 'rapor', ad: `Rapor ${r.tarih}`, id: String(r.id) })} ${r.tarih} ${adi(r.uye)}: ${String(r.metin ?? '').slice(0, 240)}`
       ).join('\n'))
     }
     const ttrler = satirlar(ttrRes)

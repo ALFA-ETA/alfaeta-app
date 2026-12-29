@@ -4,7 +4,7 @@ import { useS } from './store'
 import { ONLINE, sb } from './online'
 import { disAc, I } from './ui'
 import { yeniId } from './hesap'
-import { zetaOyla, zetaPrAc, zetaSor, type ZetaEk, type ZetaKaynak, type ZetaMesaj, type ZetaMod, type ZetaNeden, type ZetaOy, type ZetaSeviye } from './zeta'
+import { zetaOyla, zetaPrAc, zetaSor, zetaSoruAl, type ZetaEk, type ZetaKaynak, type ZetaMesaj, type ZetaMod, type ZetaNeden, type ZetaOy, type ZetaSeviye } from './zeta'
 import ZetaKayitKart, { gorevKonum, kayitTurleri } from './ZetaKayit'
 import { dosyaMetinCikar, ekMetniSec, fotoDosyasi, fotoKucult, otoBoyut, zetaDosyaFiltrele, ZetaDusunuyor, ZetaKopyalaBtn, ZetaMetin } from './ZetaMetin'
 import { siraliSohbetler, ZetaSohbetListe, type ZetaSohbetKayit } from './ZetaSohbetListe'
@@ -78,6 +78,12 @@ export default function ZetaAsistan({ kapat, zoom = 1 }: { kapat: () => void; zo
   const { veri, ben, ayar } = s
   const oturumAnahtar = `${OTURUM_ONEK}:${ben?.id ?? 'demo'}`
   const [soru, setSoru] = useState('')
+  useEffect(() => {
+    const al = () => { const q = zetaSoruAl(); if (q) setSoru(q) }
+    al()
+    window.addEventListener('alfaeta-zeta-soru', al)
+    return () => window.removeEventListener('alfaeta-zeta-soru', al)
+  }, [])
   /** Cevabı beklenen sohbetin kimliği (kişi beklerken başka sohbete geçebilir) */
   const [bekleyenId, setBekleyenId] = useState<string | null>(null)
   const yukleniyor = bekleyenId !== null
