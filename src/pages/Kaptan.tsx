@@ -341,7 +341,7 @@ export function KurallarDuzenle() {
     <div style={{ maxWidth: 760 }}>
       <TaahhutnameSablonKarti />
       <TaahhutnameMetinKarti />
-      <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür.</div>
+      <div className="etk" style={{ marginBottom: 12 }}>Üyeler artık yalnız yüklenen PDF'i görür. Aşağıdaki maddeler onlara gösterilmez.</div>
       {l.map((b, i) => (
         <div key={i} className="blok" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>

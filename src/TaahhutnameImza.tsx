@@ -426,6 +426,8 @@ export default function TaahhutnameImza() {
           )}
           <TaahhutnameAdimlar key={metin.surum} metin={metin} bitti={setMevcut} />
         </>
+      ) : !sablon ? (
+        <div className="blok etk">Taahhütname henüz yüklenmedi. Kaptan yükleyince burada okuyup imzalayacaksın.</div>
       ) : (
         <div className="blok" style={{ borderLeft: '3px solid var(--ton)' }}>
           {mevcut?.durum === 'reddedildi' && (
