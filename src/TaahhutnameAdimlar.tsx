@@ -1,6 +1,6 @@
 // Üç adımlı taahhütname imzası (22.12.2026): taahhütname, KVKK aydınlatma metni, açık rıza; sonda mail koduyla onay.
 // Yalnız takım kaptanı metni açtıysa görünür (taahhutname_metinleri). İzinler burada ayrıca tutulmaz: üyenin siteProfil'ine yazılır,
-// Ayarlar > Web & Bağlantılar da aynı alanı değiştirir. İmza kaydında o günkü seçimler kanıt olarak kalır.
+// Üye Kartları > Kartımı düzenle de aynı alanı değiştirir. İmza kaydında o günkü seçimler kanıt olarak kalır.
 import { useEffect, useRef, useState } from 'react'
 import { aktifSezon, birim, type Uye } from './data/demo'
 import { AYDINLATMA_SURUM, AydinlatmaMetni, METIN as AYDINLATMA } from './gizlilik'
@@ -189,7 +189,7 @@ export default function TaahhutnameAdimlar({ metin, bitti }: { metin: Taahhutnam
         <>
           <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.5 }}>İstediğini işaretle, istemediğini boş bırak. Hepsini boş bıraksan da üyeliğin etkilenmez.</p>
           {RIZALAR.map((r) => kutucuk(riza[r.k], (v) => setRiza({ ...riza, [r.k]: v }), r.metin))}
-          <p className="etk" style={{ margin: '8px 0 14px', lineHeight: 1.5 }}>İznini istediğin zaman Ayarlar › Web &amp; Bağlantılar bölümünden ya da gtualfaeta@gmail.com adresine yazarak geri alabilirsin.</p>
+          <p className="etk" style={{ margin: '8px 0 14px', lineHeight: 1.5 }}>İznini istediğin zaman Üye Kartları › Kartımı düzenle bölümünden ya da takımın mailine yazarak geri alabilirsin.</p>
           {rizaVar && <><b style={{ fontSize: 13 }}>Bu izinler için ayrıca imzala</b><ImzaAlani deger={rizaImza} degis={setRizaImza} /></>}
           {alt(<button type="button" className="btn" disabled={bekle || (rizaVar && !rizaImza)} onClick={() => calistir(kodGonder)}>{bekle ? 'Kod gönderiliyor…' : rizaVar ? 'Devam' : 'İzin vermeden devam et'}</button>)}
         </>

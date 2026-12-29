@@ -5,8 +5,9 @@ import { dosyaBilgi } from '../dosyaOku'
 import { birim, bugunStr, type BirimId } from '../data/demo'
 import { BOLUM_ALT, durumaGec, gunFarki, ORAN, SAYFA_SINIR, sayfaPayi, TTR_DURUM as DURUM, ttrHiz, ttrIlerleme, ttrListesi, ttrTeslim, type Bolum, type Surum, type TDurum } from '../data/ttr'
 import { useS } from '../store'
-import { Av, EkKart, I, kisiSecenek, Pencere, Rozet as Etiket, Secici, Sekme, TarihSecici, useTarih, Ust, type SecOge } from '../ui'
-import { DOSYA_SINIR, dosyaIndirRef, dosyaYukle } from '../depo'
+import { Av, EkKart, I, kisiSecenek, Rozet as Etiket, Secici, Sekme, TarihSecici, useTarih, Ust, type SecOge, dosyaTuru } from '../ui'
+import DosyaOnizleme from '../DosyaOnizleme'
+import { DOSYA_SINIR, dosyaYukle } from '../depo'
 import { SONUC } from './TestGunlugu'
 
 const KURALLAR: [string, (t: { sayfa: number; sekil: number }) => boolean | null][] = [
@@ -33,7 +34,6 @@ export default function TTR() {
   // Bölümü kaptanlar yönetir; kişi kendi yazdığı bölümü onaylayamaz
   const yetkili = (_x: Bolum) => ben.rol !== 'uye'
   const [onizle, setOnizle] = useState<{ b: Bolum; v: Surum } | null>(null)
-  const [sayfaNo, setSayfaNo] = useState(1)
   const ilerleme = ttrIlerleme(bolumler)
   const son = (b: Bolum) => b.surumler[b.surumler.length - 1]
   const sayfa = bolumler.reduce((a, b) => a + (son(b)?.sayfa ?? 0), 0)
@@ -214,32 +214,13 @@ export default function TTR() {
           {b.surumler.length === 0 && <div className="bos" style={{ padding: 20 }}>Henüz dosya yüklenmedi.</div>}
           {[...b.surumler].reverse().map((v) => (
             <div key={v.no} className="ttr-surum">
-              <div className="ttr-dosya" role="button" title="Dosyayı aç" onClick={() => { setOnizle({ b, v }); setSayfaNo(1) }}><I n="file-text" s={16} /><div style={{ flex: 1, minWidth: 0 }}><b>v{v.no} · {v.dosya}</b><div className="etk">{s.uye(v.yukleyen)?.ad} · {v.zaman.slice(8, 10)}.{v.zaman.slice(5, 7)} {v.zaman.slice(11)}</div></div><span className="etk mono">{v.sayfa} s · {v.sekil} şekil</span></div>
+              <div className="ttr-dosya" role="button" title="Dosyayı aç" onClick={() => { setOnizle({ b, v }) }}><I n="file-text" s={16} /><div style={{ flex: 1, minWidth: 0 }}><b>v{v.no} · {v.dosya}</b><div className="etk">{s.uye(v.yukleyen)?.ad} · {v.zaman.slice(8, 10)}.{v.zaman.slice(5, 7)} {v.zaman.slice(11)}</div></div><span className="etk mono">{v.sayfa} s · {v.sekil} şekil</span></div>
               {v.not && <div className="ttr-not"><Av u={s.uye(v.notYazan!)} s={20} /><div><b>{s.uye(v.notYazan!)?.ad}</b> {v.not}</div></div>}
             </div>
           ))}
         </div>
       )}
-      {onizle && (
-        <Pencere kapat={() => setOnizle(null)} genislik={760}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, paddingRight: 36 }}>
-            <I n="file-text" s={18} /><div style={{ flex: 1, minWidth: 0 }}><b>{onizle.v.dosya}</b><div className="etk">v{onizle.v.no} · {s.uye(onizle.v.yukleyen)?.ad} · {onizle.v.sayfa} sayfa · {onizle.v.kelime.toLocaleString('tr')} kelime · {onizle.v.sekil} şekil</div></div>
-            <button className="btn ince kucuk" onClick={async () => { const r = await dosyaIndirRef(onizle.v.ref, onizle.v.dosya); s.tost(r === 'yok' ? `${onizle.v.dosya} örnek kayıt, dosyası yok` : r === 'tamam' ? `${onizle.v.dosya} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`) }}><I n="download" s={13} /> İndir</button>
-          </div>
-          <div className="ttr-sayfa">
-            <div className="ttr-sayfa-ic">
-              {sayfaNo === 1 && <><div className="ttr-s-bas">{onizle.b.ad.toLocaleUpperCase('tr')}</div><div className="ttr-s-alt">Alfa Eta Elektrikli Araç Takımı · Teknik Tasarım Raporu 2027</div></>}
-              {Array.from({ length: 4 }, (_, i) => <div key={i}><div className="ttr-s-baslik">{sayfaNo}.{i + 1} {['Genel bakış', 'Tasarım gereksinimleri', 'Uygulama', 'Test ve doğrulama'][i]}</div><p>{onizle.b.ad} bölümünün bu kısmında sistemin amacı, şartnamedeki ilgili maddeler ve takımın bu sezon yaptığı seçimler anlatılır. Ölçüm sonuçları tablolarla, karar gerekçeleri kaynaklarıyla birlikte verilir.</p>{i === 1 && <div className="ttr-s-sekil">Şekil {sayfaNo}.{i + 1}</div>}</div>)}
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <span className="etk" style={{ flex: 1, fontSize: 12 }}>Şimdilik örnek önizleme gösteriliyor. Yüklenen Word ya da PDF dosyasının kendisi sonraki sürümde açılacak.</span>
-            <button className="ikon-btn" disabled={sayfaNo <= 1} onClick={() => setSayfaNo(sayfaNo - 1)}><I n="chevron-left" s={16} /></button>
-            <span className="etk mono">{sayfaNo} / {onizle.v.sayfa}</span>
-            <button className="ikon-btn" disabled={sayfaNo >= onizle.v.sayfa} onClick={() => setSayfaNo(sayfaNo + 1)}><I n="chevron-right" s={16} /></button>
-          </div>
-        </Pencere>
-      )}
+      {onizle && <DosyaOnizleme d={{ ad: onizle.v.dosya, tur: dosyaTuru(onizle.v.dosya), boyut: `v${onizle.v.no} · ${onizle.v.sayfa} sayfa`, ref: onizle.v.ref, yukleyen: onizle.v.yukleyen, tarih: onizle.v.zaman.slice(0, 10) }} kapat={() => setOnizle(null)} />}
     </>
   )
 }

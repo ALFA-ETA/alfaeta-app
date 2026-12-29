@@ -15,6 +15,16 @@ export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { aut
 /** Yeni maile kod yollayıp doğrulamak için ayrı istemci: açık oturuma dokunmaz, cihaza bir şey yazmaz */
 export const geciciIstemci = (): SupabaseClient => createClient(URL!, KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'alfaeta-gecici' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } })
 
+/** İki adımlı giriş (0024): açık mı, bu oturum mail koduyla mı kuruldu */
+export interface IkiAdimDurum { acik: boolean; kodlu: boolean }
+
+/** Okunamazsa (bağlantı yok ya da 0024 uygulanmamış) null */
+export async function ikiAdimDurum(): Promise<IkiAdimDurum | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('iki_adim_durum')
+  return error ? null : (data as IkiAdimDurum)
+}
+
 /** Sürüm karşılaştırma: a<b ise negatif */
 export function surumKarsilastir(a: string, b: string): number {
   const p = (v: string) => v.split('-')[0].split('.').map((x) => parseInt(x, 10) || 0)
@@ -63,7 +73,7 @@ const olmayan = new Set<string>()
 class TabloYok extends Error {}
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
-const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan'] as const
+const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'site_haberler', 'site_hero', 'site_araclar', 'site_adres', 'site_iletisim', 'site_sponsor_sayfasi', 'site_sorular', 'site_gecmis', 'site_birimler', 'site_galeri', 'site_yarisma'] as const
 
 /** Sunucuda var olduğunu bildiğimiz kayıtlar: bunlar UPDATE ile, yeniler INSERT ile yazılır (RLS ekleme kuralı başkasının kaydına tepki vermeyi engellemesin) */
 const bilinen = new Set<string>()

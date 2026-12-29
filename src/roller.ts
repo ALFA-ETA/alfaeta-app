@@ -10,7 +10,7 @@ export const IZINLER: [string, string, string][] = [
   ['rapor', 'Raporları görebilir', 'Birimindeki herkesin raporlarını okur'],
   ['sabitle', 'Mesaj sabitleyebilir', 'Kanallarda mesaj sabitler ve kaldırır'],
   ['emoji', 'Emoji yönetebilir', 'Takıma özel emoji ekler ve siler'],
-  ['galeri', 'Galeriye yükleyebilir', 'Sezon galerisine fotoğraf ekler'],
+  ['galeri', 'Galeriyi yönetebilir', 'Başkasının eklediği fotoğrafı düzenler ve siler'],
   ['kanal', 'Kanalları yönetebilir', 'Kanal ekler, düzenler, siler'],
   ['uye', 'Üyeleri yönetebilir', 'Davet kodu oluşturur, rolleri değiştirir'],
 ]
@@ -54,4 +54,6 @@ export const isimRengi = (u?: Uye) => (u ? uyeRolleri(u)[0]?.renk ?? '#8E8E93' :
 export const grupRolu = (u: Uye) => uyeRolleri(u).find((r) => r.ayri)
 export const rolUyeSayisi = (r: RolTanim, uyeler: Uye[]) => uyeler.filter((u) => rolUyesi(r, u)).length
 /** Bu izin kişide var mı (herhangi bir rolünden) */
+/** Kaptan Paneli'ni açtıran izinler; duyuru ve takvimin panel dışında da ekranı var */
+export const panelGorur = (u: Uye | null | undefined) => !!u && (u.rol !== 'uye' || ['yoklama', 'gorev', 'rapor', 'emoji', 'uye'].some((i) => izinVar(u, i)))
 export const izinVar = (u: Uye | null | undefined, izin: string) => !!u && (u.rol !== 'uye' || uyeRolleri(u).some((r) => r.izinler.includes(izin)))

@@ -140,7 +140,7 @@ Seçimlerin:
 - Fotoğrafının sitede görünmesi: ${evet(i?.siteFoto)}
 - Fotoğraf ve videolarının sosyal medyada paylaşılması: ${evet(i?.sosyal)}
 
-İznini istediğin zaman uygulamada Ayarlar > Web & Bağlantılar bölümünden ya da bu maile yanıt vererek değiştirebilirsin.
+İznini istediğin zaman uygulamada Üye Kartları > Kartımı düzenle bölümünden ya da bu maile yanıt vererek değiştirebilirsin.
 Bu belgeyi sen imzalamadıysan bu maile hemen yanıt ver.
 
 GTÜ Alfa Eta Elektrikli Araç Takımı`,

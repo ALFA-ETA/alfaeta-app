@@ -1,8 +1,8 @@
 // Taahhütname dijital imzalama bileşeni (Kurallar kanalı altında)
-// Kaptanlar her sezonun resmi PDF şablonunu yükler; üyeler PDF'i okuyup doğrudan son sayfadaki ÜYE BİLGİLERİ alanına imzasını atar.
+// Sezonun resmi PDF şablonu Sezon ayarları > Takım kuralları'ndan yüklenir; üyeler PDF'i okuyup doğrudan son sayfadaki ÜYE BİLGİLERİ alanına imzasını atar.
 import { useEffect, useRef, useState } from 'react'
-import { aktifSezon, aktifSezonGuncelle, birim, bugunStr, KURALLAR, mezunMu } from './data/demo'
-import { dosyaUrl, dosyaYukle } from './depo'
+import { aktifSezon, birim, KURALLAR, mezunMu } from './data/demo'
+import { dosyaUrl } from './depo'
 import { useS } from './store'
 import { AydinlatmaMetni } from './gizlilik'
 import TaahhutnameAdimlar, { guncelRiza, RIZALAR, TaahhutnameMetniGoster } from './TaahhutnameAdimlar'
@@ -15,7 +15,7 @@ const VARSAYILAN_KONUM = { adX: 0.21, adY: 0.815, imzaX: 0.13, imzaY: 0.835 }
 
 export default function TaahhutnameImza() {
   const s = useS()
-  const { ben, veri, kaptan } = s
+  const { ben, veri } = s
   const sezon = aktifSezon(veri)
   const sablon = sezon.taahhutnameSablon
   const kurallar = veri.kurallar ?? KURALLAR
@@ -25,7 +25,6 @@ export default function TaahhutnameImza() {
   const [oku, setOku] = useState<'taahhutname' | 'aydinlatma' | null>(null)
   const [kopya, setKopya] = useState(false)
   const [yukleniyor, setYukleniyor] = useState(true)
-  const [sablonYukleniyor, setSablonYukleniyor] = useState(false)
   const [sablonSayfalar, setSablonSayfalar] = useState<string[]>([])
   const [sablonBayt, setSablonBayt] = useState<Uint8Array | null>(null)
   const [sablonOkunuyor, setSablonOkunuyor] = useState(false)
@@ -43,7 +42,6 @@ export default function TaahhutnameImza() {
   const [indiriyor, setIndiriyor] = useState(false)
 
   const cvRef = useRef<HTMLCanvasElement>(null)
-  const sablonInputRef = useRef<HTMLInputElement>(null)
   const ciziyor = useRef(false)
   const sonNokta = useRef<{ x: number; y: number } | null>(null)
 
@@ -187,30 +185,6 @@ export default function TaahhutnameImza() {
     setImzaOnizleme('')
   }
 
-  const sablonYukle = async (f?: File) => {
-    if (!f) return
-    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') {
-      return s.tost('Lütfen PDF dosyası seç')
-    }
-    setSablonYukleniyor(true)
-    try {
-      const ref = await dosyaYukle(f, f.name, `taahhutname-sablon/${sezon.id}`)
-      s.guncelle((v) => ({
-        ...v,
-        sezonlar: aktifSezonGuncelle(v.sezonlar, (z) => ({
-          ...z,
-          taahhutnameSablon: { ad: f.name, ref, yukleyen: ben?.ad, tarih: bugunStr() },
-        })),
-      }))
-      s.kaydet('kural', `${sezonSenesiStr(sezon.id)} taahhütname PDF şablonunu yükledi`, f.name)
-      s.tost('Sezon taahhütname PDF şablonu yüklendi')
-    } catch (e) {
-      s.tost(`Şablon yüklenemedi: ${e instanceof Error ? e.message : String(e)}`)
-    } finally {
-      setSablonYukleniyor(false)
-    }
-  }
-
   const imzala = async () => {
     if (!ben || !cvRef.current) return
     const ad = tamAd.trim()
@@ -288,11 +262,11 @@ export default function TaahhutnameImza() {
     setKopya(true)
     try { setMevcut(await kopyaGonder()); s.tost('Kopya mailine gönderildi') } catch (e) { s.tost(e instanceof Error ? e.message : String(e)) } finally { setKopya(false) }
   }
-  // Üç adımlı imzadan sonra: metinler her zaman yeniden okunabilir, izinler Ayarlar'dan değişir
+  // Üç adımlı imzadan sonra: metinler her zaman yeniden okunabilir, izinler Üye Kartları'ndan değişir
   const ucBilgi = mevcut?.veri?.metinSurum && ben && (
     <div className="etk" style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.6 }}>
       <div>{mevcut.veri.mail?.zaman ? <span>İmzalı kopyan mailine gönderildi.</span> : <><span>İmzalı kopyan mailine gönderilemedi.</span> <button type="button" className="giris-link" disabled={kopya} onClick={() => void kopyaYolla()}>Yeniden gönder</button></>}</div>
-      <div><span>İzinlerin:</span> {RIZALAR.map((r) => <span key={r.k} style={{ marginRight: 10 }}><span>{r.kisa}</span>: <span>{guncelRiza(ben)[r.k] ? 'İzin verdi' : 'İzin vermedi'}</span></span>)} <span>(Ayarlar › Web &amp; Bağlantılar bölümünden değiştirebilirsin)</span></div>
+      <div><span>İzinlerin:</span> {RIZALAR.map((r) => <span key={r.k} style={{ marginRight: 10 }}><span>{r.kisa}</span>: <span>{guncelRiza(ben)[r.k] ? 'İzin verdi' : 'İzin vermedi'}</span></span>)} <span>(Üye Kartları sayfasından değiştirebilirsin)</span></div>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         {imzalanan && <button type="button" className="giris-link" onClick={() => setOku('taahhutname')}>Taahhütnameyi oku</button>}
         <button type="button" className="giris-link" onClick={() => setOku('aydinlatma')}>Aydınlatma metnini oku</button>
@@ -307,40 +281,10 @@ export default function TaahhutnameImza() {
 
   return (
     <div>
-      {/* Kaptanlar için sezonluk resmi PDF şablonu yükleme çubuğu */}
-      {kaptan && !yukleniyor && !metin && (
-        <div className="blok" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Rozet c="#E0313B"><I n="lock" s={11} /> Kaptan</Rozet>
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <b style={{ fontSize: 13.5 }}>{sezonSenesiStr(sezon.id)} Resmi Taahhütname PDF Şablonu</b>
-            <div className="etk" style={{ fontSize: 12 }}>
-              {sablon
-                ? `Yüklü: ${sablon.ad}${sablon.tarih ? ` · ${sablon.tarih}` : ''}`
-                : 'Henüz PDF şablonu yüklenmedi. Kaptan & kulüp başkanı imzalı boş PDF\'i buraya yükleyebilirsin.'}
-            </div>
-          </div>
-          <input
-            ref={sablonInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            hidden
-            onChange={(e) => { void sablonYukle(e.target.files?.[0]); e.target.value = '' }}
-          />
-          <button
-            type="button"
-            className="btn ince kucuk"
-            disabled={sablonYukleniyor}
-            onClick={() => sablonInputRef.current?.click()}
-          >
-            <I n="upload" s={13} /> {sablonYukleniyor ? 'Yükleniyor…' : sablon ? 'PDF şablonunu değiştir' : 'Sezon PDF\'ini yükle'}
-          </button>
-          <button
-            type="button"
-            className="btn ince kucuk"
-            onClick={() => s.git({ sayfa: 'arsiv', sekme: 'taahhutname' })}
-          >
-            <I n="file-check" s={13} /> İmzalananlar ({imzalayanSay}/{aktifUyeSay})
-          </button>
+      {s.ana && !yukleniyor && (
+        <div className="etk" style={{ display: 'flex', justifyContent: 'flex-end', gap: 16, marginBottom: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="giris-link" onClick={() => s.katmanAc('sezon-ayar:kurallar')}>Belgeyi yönet</button>
+          <button type="button" className="giris-link" onClick={() => s.git({ sayfa: 'arsiv', sekme: 'taahhutname' })}>İmzalananlar ({imzalayanSay}/{aktifUyeSay})</button>
         </div>
       )}
 

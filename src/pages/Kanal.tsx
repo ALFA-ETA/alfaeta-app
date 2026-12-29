@@ -50,16 +50,19 @@ function Kurallar() {
       <div className="icerik">
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
           <div className="kural-giris">
-            <img src="/logo-k.png" alt="" />
-            <h2>Alfa Eta Elektrikli Araç Takımı Taahhütnamesi</h2>
-            <p>Dönem başı üyelik taahhütnamesini ve çalışma esaslarını oku, en altta dijital olarak imzala.</p>
+            <h2>Takım kuralları ve taahhütname</h2>
+            <p>Kuralları oku, en altta taahhütnameyi imzala.</p>
           </div>
-          {!sablonVar && (veri.kurallar ?? KURALLAR).map((b, i) => (
-            <div key={i} className="blok" style={{ marginBottom: 10 }}>
-              <h3><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5 }}>{i + 1}</span>{b.baslik}</h3>
-              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton-yazi)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
+          {!sablonVar && (
+            <div className="blok kural-belge">
+              {(veri.kurallar ?? KURALLAR).map((b, i) => (
+                <section key={i}>
+                  <h3>{b.baslik}</h3>
+                  <ul>{b.maddeler.map((m, j) => <li key={j}>{m}</li>)}</ul>
+                </section>
+              ))}
             </div>
-          ))}
+          )}
           <TaahhutnameImza />
         </div>
       </div>
@@ -446,7 +449,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                           {m.duzenlendi && <span className="mesaj-duzenlendi"> (düzenlendi)</span>}
                         </div>
                       )}
-                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
+                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} kimden={{ yukleyen: m.yazar, tarih: m.zaman.slice(0, 10), saat: m.zaman.slice(11, 16) }} /></div>}
                       {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
                       {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}
                       {m.dogumGunu && <DogumKarti id={m.dogumGunu} tepki={m.tepki ?? 0} kisiTik={setKart} />}

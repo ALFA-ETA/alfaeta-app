@@ -1,6 +1,8 @@
 // Kaptanların taahhütname ekranları: metnin taslağı ve üyelere açılması (Kurallar), kimin neyi kabul ettiği (Onaylar).
-import { useEffect, useState } from 'react'
-import { aktifSezon, mezunMu, type Uye } from './data/demo'
+import { useEffect, useRef, useState } from 'react'
+import { aktifSezon, aktifSezonGuncelle, bugunStr, mezunMu, type Uye } from './data/demo'
+import { dosyaYukle } from './depo'
+import { sezonSenesiStr } from './taahhutnamePdf'
 import { aydinlatmaGerek, AydinlatmaMetni } from './gizlilik'
 import { useS } from './store'
 import { guncelRiza, RIZALAR, TaahhutnameMetniGoster } from './TaahhutnameAdimlar'
@@ -8,6 +10,53 @@ import { metinleriOku, metniAc, taahhutnameListele, taslakKaydet, type Taahhutna
 import { BirimRozet, I, Pencere, Rozet } from './ui'
 
 const hataYaz = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** Sezonun taahhütname belgesi (PDF). Üyelere açık bir uygulama metni varken imzada kullanılmaz. */
+export function TaahhutnameSablonKarti() {
+  const s = useS()
+  const sezon = aktifSezon(s.veri)
+  const sablon = sezon.taahhutnameSablon
+  const girdi = useRef<HTMLInputElement>(null)
+  const [yukleniyor, setYukleniyor] = useState(false)
+  const aktif = s.veri.uyeler.filter((u) => !mezunMu(u) && !u.ayrildi)
+
+  const yukle = async (f?: File) => {
+    if (!f) return
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return s.tost('Lütfen PDF dosyası seç')
+    setYukleniyor(true)
+    try {
+      const ref = await dosyaYukle(f, f.name, `taahhutname-sablon/${sezon.id}`)
+      s.guncelle((v) => ({
+        ...v,
+        sezonlar: aktifSezonGuncelle(v.sezonlar, (z) => ({ ...z, taahhutnameSablon: { ad: f.name, ref, yukleyen: s.ben?.ad, tarih: bugunStr() } })),
+      }))
+      s.kaydet('kural', `${sezonSenesiStr(sezon.id)} taahhütname PDF şablonunu yükledi`, f.name)
+      s.tost('Sezon taahhütname PDF şablonu yüklendi')
+    } catch (e) {
+      s.tost(`Şablon yüklenemedi: ${hataYaz(e)}`)
+    } finally {
+      setYukleniyor(false)
+    }
+  }
+
+  return (
+    <div className="blok" style={{ marginBottom: 18 }}>
+      <h3>Taahhütname belgesi <span className="a">{sezonSenesiStr(sezon.id)}</span></h3>
+      <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.5 }}>
+        {sablon ? <span>{`Yüklü: ${sablon.ad}${sablon.tarih ? ` · ${sablon.tarih}` : ''}`}</span> : <span>Henüz belge yüklenmedi. Kaptan ve kulüp başkanı imzalı boş PDF'i buraya yükleyebilirsin.</span>}
+      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <input ref={girdi} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => { void yukle(e.target.files?.[0]); e.target.value = '' }} />
+        <button type="button" className="btn kucuk" disabled={yukleniyor} onClick={() => girdi.current?.click()}>
+          <I n="upload" s={13} /> {yukleniyor ? 'Yükleniyor…' : sablon ? 'PDF\'i değiştir' : 'PDF yükle'}
+        </button>
+        <button type="button" className="btn ince kucuk" onClick={() => { s.katmanAc(null); s.git({ sayfa: 'arsiv', sekme: 'taahhutname' }) }}>
+          İmzalananlar ({aktif.filter((u) => s.veri.kurallarOkuyan.includes(u.id)).length}/{aktif.length})
+        </button>
+      </div>
+    </div>
+  )
+}
 
 export function TaahhutnameMetinKarti() {
   const s = useS()

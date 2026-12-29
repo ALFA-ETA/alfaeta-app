@@ -388,7 +388,7 @@ export function ArtiMenu({ kanalId, metin, setMetin, setEk, sesBasla }: { kanalI
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <button className={`ikon-btn arti-btn ${acik ? 'acik' : ''}`} data-ipucu={acik ? undefined : 'Ekle'} onClick={() => setAcik(!acik)}><I n="plus" s={18} /></button>
-      <input ref={dosya} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const [x] = await ekleriYukle([f], `kanal/${kanalId}`, s.tost); if (x) setEk(x) }} />
+      <input ref={dosya} type="file" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const [x] = await ekleriYukle([f], `kanal/${kanalId}`, s.tost, s.ben!.id); if (x) setEk(x) }} />
       {acik && (
         <div className="arti-menu">
           {kIzin(kanalId, 'dosya') && oge('upload', 'Dosya ya da fotoğraf yükle', 'Dosya Arşivi\'ne de eklenir', () => dosya.current?.click())}

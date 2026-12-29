@@ -1,6 +1,6 @@
 // Gizlilik (KVKK, 22.12.2026): üyelere yönelik aydınlatma metni, "okudum" kaydı ve verilerini indirme.
 // Bu metin bilgilendirmedir, onay değildir: açık rıza isteyen iki şey ayrıca sorulur ve geri alınabilir:
-// web sitesinde görünmek (Ayarlar > Web & Bağlantılar) ve ZETA'ya soru sormak (zetaIzin, ilk soruda).
+// web sitesinde ad ve fotoğraf (Üye Kartları > Kartımı düzenle) ve ZETA'ya soru sormak (zetaIzin, ilk soruda).
 // Metnin anlamı değişirse AYDINLATMA_SURUM artırılır, herkese bir kez daha gösterilir.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Anahtar, I, Pencere } from './ui'
@@ -11,12 +11,12 @@ import { ZETA_IZIN_SURUM, zetaIzinBagla, zetaIzniVar } from './zeta'
 import { mezunMu, zaman, type DemoVeri, type Uye } from './data/demo'
 
 export const AYDINLATMA_SURUM = 2
-const ILETISIM = 'gtualfaeta@gmail.com'
+export const ILETISIM = 'gtualfaeta@gtu.edu.tr'
 
 /** İmzalanan taahhütnamenin 1. eki de bu metindir (src/TaahhutnameAdimlar.tsx) */
 export const METIN: { baslik: string; maddeler: string[] }[] = [
   { baslik: 'Verilerinden kim sorumlu?', maddeler: [
-    `Gebze Teknik Üniversitesi Robotik ve Otomasyon Kulübü bünyesindeki Alfa Eta Elektrikli Araç Takımı. İstekleri takım kaptanları yanıtlar. Her konuda ${ILETISIM} adresine yazabilirsin.`,
+    `Veri sorumlusu takımdır: Gebze Teknik Üniversitesi Robotik ve Otomasyon Kulübü bünyesindeki Alfa Eta Elektrikli Araç Takımı. İstekleri takım kaptanları yanıtlar. Her konuda ${ILETISIM} adresine yazabilirsin.`,
   ] },
   { baslik: 'Hangi bilgiler tutuluyor?', maddeler: [
     'Hesap: adın, e-postan, birimin, rolün ve katılış yılın. Şifren okunamaz biçimde saklanır, kimse göremez.',
@@ -25,7 +25,7 @@ export const METIN: { baslik: string; maddeler: string[] }[] = [
   ] },
   { baslik: 'Neden ve hangi dayanakla?', maddeler: [
     'Takımın işini yürütmek, görev dağıtmak, güvenliği sağlamak ve sezon arşivini tutmak için. Bilgiler uygulamaya senin girmenle ve uygulamayı kullanmanla otomatik toplanır.',
-    'Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Adının ve fotoğrafının web sitesinde görünmesi, fotoğraf ve videolarının sosyal medyada paylaşılması ve ZETA\'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.',
+    'Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Adının web sitesinde görünmesi, fotoğrafının sitede görünmesi, fotoğraf ve videolarının sosyal medyada paylaşılması ve ZETA\'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.',
   ] },
   { baslik: 'Kim görebilir?', maddeler: [
     'Profilini ve e-postanı takım üyeleri, mesajları o kanalı görebilenler görür.',
@@ -55,7 +55,7 @@ export const METIN: { baslik: string; maddeler: string[] }[] = [
 // İngilizcesi: METIN ile aynı sıra ve sayıda; Türkçesi değişince burası da değişir. Uyuşmazlıkta Türkçe metin geçerlidir.
 const METIN_EN: typeof METIN = [
   { baslik: 'Who is responsible for your data?', maddeler: [
-    `The Alfa Eta Electric Vehicle Team, part of the Robotics and Automation Club at Gebze Technical University. The team captains answer requests. You can write to ${ILETISIM} about anything.`,
+    `The data controller is the team: the Alfa Eta Electric Vehicle Team, part of the Robotics and Automation Club at Gebze Technical University. The team captains answer requests. You can write to ${ILETISIM} about anything.`,
   ] },
   { baslik: 'What is stored?', maddeler: [
     'Account: your name, email, unit, role and joining year. Your password is stored in unreadable form and nobody can see it.',
@@ -64,7 +64,7 @@ const METIN_EN: typeof METIN = [
   ] },
   { baslik: 'Why, and on what legal basis?', maddeler: [
     'To run the team, assign tasks, keep things secure and maintain the season archive. Data is collected when you enter it and automatically as you use the app.',
-    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Showing your name and photo on the website, sharing your photos and videos on social media and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
+    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Showing your name on the website, showing your photo there, sharing your photos and videos on social media and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
   ] },
   { baslik: 'Who can see it?', maddeler: [
     'Team members can see your profile and email. Messages are seen by those who can see that channel.',

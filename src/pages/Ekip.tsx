@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aktifSezon, birim, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type Uye } from '../data/demo'
+import { aktifSezon, birim, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type DemoVeri, type Uye } from '../data/demo'
 import { useS } from '../store'
 import { Av, DepoImg, disAc, I, Pencere, Rozet, Ust } from '../ui'
 import GorselGoruntuleyici from '../GorselGoruntuleyici'
@@ -48,7 +48,7 @@ export default function Ekip() {
             return (
               <div key={b}>
                 <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
-                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {birim(b).kisa} · {aktifUyeler.filter((u) => u.birim === b).length}</Rozet></div>
+                <div style={{ textAlign: 'center', marginBottom: 8 }}><Rozet c={birim(b).renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={birim(b).ikon} s={12} /> {b === 'elektronik' ? birim(b).ad : birim(b).kisa} · {aktifUyeler.filter((u) => u.birim === b).length}</Rozet></div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${birim(b).renk} 6%, var(--panel2))` }}>
                   {l.map(kart)}
                   {l.length === 0 && <div className="etk" style={{ textAlign: 'center', padding: 10 }}>Sonuç yok</div>}
@@ -63,10 +63,29 @@ export default function Ekip() {
   )
 }
 
+/** Üyenin sezon sezon görevleri (aktif sezon başta). Geçmiş kaydı yoksa boş döner. */
+export function takimGecmisi(veri: DemoVeri, u: Uye): { sezon: string; birim: string; rol: string }[] {
+  const arsivGecmis = veri.sezonlar
+    .filter((z) => !z.aktif || !!u.ayrildi)
+    .flatMap((z) => (z.kadro ?? []).filter((k) => k.uye === u.id).map((k) => ({
+      sezon: z.ad,
+      birim: birim(k.birim).kisa,
+      rol: [
+        k.gorev ? `${KADRO_ROL[k.rol]} · ${k.gorev}` : KADRO_ROL[k.rol],
+        k.durum && k.durum !== 'tam' ? KADRO_DURUM[k.durum] : '',
+      ].filter(Boolean).join(' · '),
+    })))
+  const ekGecmis = (u.gecmis ?? []).filter((g) => !arsivGecmis.some((a) => a.sezon === g.sezon))
+  const tumGecmis = [...arsivGecmis, ...ekGecmis]
+  if (!tumGecmis.length || u.ayrildi) return tumGecmis
+  return [{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...tumGecmis]
+}
+
 export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
   const s = useS()
   const { veri, ben } = s
   const u = etkinlikFiltre(veri.uyeler.find((x) => x.id === ilk.id) ?? ilk, ben?.id, s.ayar)
+  const gecmis = takimGecmisi(veri, u)
   const [fotoBuyuk, setFotoBuyuk] = useState(false)
   const fotoKapat = () => { setFotoBuyuk(false) }
   useEffect(() => {
@@ -106,32 +125,14 @@ export function UyeKarti({ u: ilk, kapat }: { u: Uye; kapat: () => void }) {
             </div>
           </div>
         )}
-        {(() => {
-          const arsivGecmis = veri.sezonlar
-            .filter((z) => !z.aktif || !!u.ayrildi)
-            .flatMap((z) => (z.kadro ?? []).filter((k) => k.uye === u.id).map((k) => ({
-              sezon: z.ad,
-              birim: birim(k.birim).kisa,
-              rol: [
-                k.gorev ? `${KADRO_ROL[k.rol]} · ${k.gorev}` : KADRO_ROL[k.rol],
-                k.durum && k.durum !== 'tam' ? KADRO_DURUM[k.durum] : '',
-              ].filter(Boolean).join(' · '),
-            })))
-          const ekGecmis = (u.gecmis ?? []).filter((g) => !arsivGecmis.some((a) => a.sezon === g.sezon))
-          const tumGecmis = [...arsivGecmis, ...ekGecmis]
-          if (!tumGecmis.length) return null
-          const satirlar = u.ayrildi
-            ? tumGecmis
-            : [{ sezon: aktifSezon(veri).ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: rolAdi(u) }, ...tumGecmis]
-          return (
-            <>
-              <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
-              {satirlar.map((g, i) => (
-                <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
-              ))}
-            </>
-          )
-        })()}
+        {gecmis.length > 0 && (
+          <>
+            <div className="etk" style={{ fontWeight: 600, marginBottom: 2 }}>TAKIMDAKİ GEÇMİŞİ</div>
+            {gecmis.map((g, i) => (
+              <div key={i} className="satir" style={{ padding: '6px 0' }}><span className="etk" style={{ width: 62 }}>{g.sezon}</span><span>{g.birim}</span><span className="sag etk">{g.rol}</span></div>
+            ))}
+          </>
+        )}
         {u.id === s.ben?.id && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => { kapat(); s.katmanAc('ayarlar') }}><I n="pencil" s={13} /> Profili düzenle</button>}
         </div>
       </Pencere>

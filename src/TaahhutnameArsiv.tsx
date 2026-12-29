@@ -306,7 +306,7 @@ export default function TaahhutnameArsiv({ sezonId, sezonAd }: { sezonId: string
           <b style={{ paddingRight: 36, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{onizle.ad}</b>
           <div className="onizleme-kutu">
             <Suspense fallback={<div className="etk">PDF görüntüleyici yükleniyor…</div>}>
-              <PdfGoruntuleyici blob={onizle.blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
+              <PdfGoruntuleyici kaynak={onizle.blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
             </Suspense>
           </div>
         </Pencere>

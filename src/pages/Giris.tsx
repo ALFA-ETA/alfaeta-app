@@ -4,7 +4,8 @@ import { useS } from '../store'
 import { bugunStr, DEMO, mezunMu, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
 import { I } from '../ui'
-import { ONLINE, sb } from '../online'
+import { ikiAdimDurum, ONLINE, sb } from '../online'
+import { demoIkiAdim, KOD_YENI, kodHatasi } from '../ikiAdim'
 
 // Demo hesapları: şifreler sadece bu bilgisayarda (localStorage) tutulur
 const HESAP = 'alfaeta-hesaplar'
@@ -16,7 +17,7 @@ export const sifreUygun = (s: string) => sifreKurallari(s).every((x) => x[1])
 /** Online: cihazda bir oturum anahtarı var mı (mail doğrulanmış) */
 const oturumVar = () => { try { return !!localStorage.getItem('alfaeta-oturum') } catch { return false } }
 
-type Adim = 'giris' | 'ilk-mail' | 'ilk-kod' | 'ilk-davet' | 'ilk-sifre' | 'unut-mail' | 'unut-kod' | 'unut-sifre'
+type Adim = 'giris' | 'giris-kod' | 'ilk-mail' | 'ilk-kod' | 'ilk-davet' | 'ilk-sifre' | 'unut-mail' | 'unut-kod' | 'unut-sifre'
 
 export function SifreKurallari({ sifre }: { sifre: string }) {
   return (
@@ -110,10 +111,30 @@ export default function Giris() {
         if (!sifre) return setHata('Şifreni gir.')
         const { error } = await sb!.auth.signInWithPassword({ email: m, password: sifre })
         if (error) return setHata(hataMetni(error))
+        const iki = await ikiAdimDurum()
+        if (iki?.acik) {   // şifre doğru; asıl oturum maile gelen kodla kurulur
+          await sb!.auth.signOut({ scope: 'local' })
+          const { error: kodHata } = await sb!.auth.signInWithOtp({ email: m, options: { shouldCreateUser: false } })
+          // Son bir dakikada kod istendiyse o kod hâlâ geçerlidir, kod adımına geçilir
+          if (kodHata && !/seconds/i.test(kodHata.message)) return setHata(kodHatasi(kodHata.message))
+          git('giris-kod')
+          if (kodHata) setHata(KOD_YENI)
+          return
+        }
         try { localStorage.setItem('alfaeta-son-mail', m) } catch { /* */ }
         const uye = await uyelikVar()
         await s.yenile()
         if (uye === false) git('ilk-davet')   // hesabı var ama davet kodunu hiç girmemiş: davet adımından devam eder
+        return
+      }
+      case 'giris-kod': {
+        if (!/^\d{6,8}$/.test(kod.trim())) return setHata('Maile gelen kodu gir.')
+        const { error } = await sb!.auth.verifyOtp({ email: m, token: kod.trim(), type: 'email' })
+        if (error) return setHata(hataMetni(error))
+        try { localStorage.setItem('alfaeta-son-mail', m) } catch { /* */ }
+        const uye = await uyelikVar()
+        await s.yenile()
+        if (uye === false) git('ilk-davet')
         return
       }
       case 'ilk-mail': case 'unut-mail': {
@@ -180,8 +201,11 @@ export default function Giris() {
         if (!sifre) return setHata('Şifreni gir.')
         const kayitli = hesaplar()[m]
         if (kayitli ? kayitli !== sifre : !sifreUygun(sifre)) return setHata('Mail ya da şifre yanlış.')
-        return gir()
+        return demoIkiAdim(m) ? git('giris-kod') : gir()
       }
+      case 'giris-kod':
+        if (!/^\d{6}$/.test(kod.trim())) return setHata('Maile gelen 6 haneli kodu gir.')
+        return gir()
       case 'ilk-mail': case 'unut-mail':
         if (!mailOk()) return setHata('Mailini tam gir (ad.soyad@gtu.edu.tr gibi).')
         return git(adim === 'ilk-mail' ? 'ilk-kod' : 'unut-kod')
@@ -210,9 +234,11 @@ export default function Giris() {
   const ilk = adim.startsWith('ilk')
   const unut = adim.startsWith('unut')
   const adimNo = ['ilk-mail', 'ilk-kod', 'ilk-davet', 'ilk-sifre'].indexOf(adim)
-  const baslik = adim === 'giris' ? 'Tekrar hoş geldin' : ilk ? 'Takıma katıl' : 'Şifreni sıfırla'
+  const kodAdimi = adim === 'giris-kod' || adim === 'ilk-kod' || adim === 'unut-kod'
+  const baslik = adim === 'giris-kod' ? 'Mailine gelen kodu gir' : adim === 'giris' ? 'Tekrar hoş geldin' : ilk ? 'Takıma katıl' : 'Şifreni sıfırla'
   const aciklama: Record<Adim, React.ReactNode> = {
     giris: 'Mailin ve şifrenle giriş yap.',
+    'giris-kod': <><b>{mail}</b> <span>adresine 6 haneli bir kod gönderdik. Gelmediyse istenmeyen klasörüne bak.</span>{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</>,
     'ilk-mail': 'İlk girişin mi? Davet edildiğin maili yaz, sana bir doğrulama kodu gönderelim.',
     'ilk-kod': <>{mail} adresine 6 haneli bir kod gönderdik.{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</>,
     'ilk-davet': <>Kaptanının sana verdiği kişiye özel davet kodunu gir.{!ONLINE && <b> Demo: AE-7K4P-92QX</b>}</>,
@@ -221,7 +247,7 @@ export default function Giris() {
     'unut-kod': <>{mail} adresine 6 haneli bir kod gönderdik. Gelmediyse istenmeyen klasörüne bak.{!ONLINE && <b> Demo: herhangi 6 rakam.</b>}</>,
     'unut-sifre': 'Yeni şifreni belirle.',
   }
-  const buton: Record<Adim, string> = { giris: 'Giriş yap', 'ilk-mail': 'Kod gönder', 'ilk-kod': 'Doğrula', 'ilk-davet': 'Devam', 'ilk-sifre': 'Takıma katıl', 'unut-mail': 'Kod gönder', 'unut-kod': 'Doğrula', 'unut-sifre': 'Şifreyi kaydet' }
+  const buton: Record<Adim, string> = { giris: 'Giriş yap', 'giris-kod': 'Giriş yap', 'ilk-mail': 'Kod gönder', 'ilk-kod': 'Doğrula', 'ilk-davet': 'Devam', 'ilk-sifre': 'Takıma katıl', 'unut-mail': 'Kod gönder', 'unut-kod': 'Doğrula', 'unut-sifre': 'Şifreyi kaydet' }
 
   return (
     <div className="giris-ekran">
@@ -251,7 +277,7 @@ export default function Giris() {
               <SifreAlan deger={sifre} degis={setSifre} yer="Şifren" autoFocus={!!mail} enter={ileri} />
             </div>
           )}
-          {(adim === 'ilk-kod' || adim === 'unut-kod') && <input className="alan" placeholder="000000" inputMode="numeric" maxLength={8} value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus style={{ letterSpacing: '.3em', fontSize: 18 }} />}
+          {kodAdimi && <input className="alan" aria-label="Kod" autoComplete="one-time-code" placeholder="000000" inputMode="numeric" maxLength={8} value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus style={{ letterSpacing: '.3em', fontSize: 18 }} />}
           {adim === 'ilk-davet' && <input className="alan" placeholder="AE-XXXX-XXXX" value={davet} onChange={(e) => setDavet(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && ileri()} autoFocus style={{ letterSpacing: '.08em', fontSize: 17 }} />}
           {(adim === 'ilk-sifre' || adim === 'unut-sifre') && <>
             <div className="form-satir" style={{ marginBottom: 8 }}><label>{unut ? 'Yeni şifre' : 'Şifre'}</label><SifreAlan deger={sifre} degis={setSifre} yer="En az 8 karakter" autoFocus enter={ileri} /></div>
@@ -260,11 +286,11 @@ export default function Giris() {
           </>}
           {hata && <div className="giris-hata" style={{ fontSize: 12.5, marginTop: 6 }}>{hata}</div>}
           <button className="btn" style={{ marginTop: 12, padding: '10px 13px' }} onClick={ileri} disabled={bekle}>{bekle ? 'Bekle…' : buton[adim]} <I n="arrow-right" s={15} /></button>
-          {(adim === 'ilk-kod' || adim === 'unut-kod') && <button className="etk giris-link" style={{ marginTop: 10 }} onClick={() => { if (!ONLINE) return s.tost('Kod yeniden gönderildi'); void sb!.auth.signInWithOtp({ email: mail.trim().toLowerCase(), options: { shouldCreateUser: adim === 'ilk-kod' } }).then(({ error }) => (error ? setHata('Çok sık denedin. Biraz bekleyip tekrar dene.') : s.tost('Kod yeniden gönderildi'))) }}>Kodu tekrar gönder</button>}
+          {kodAdimi && <button className="etk giris-link" style={{ marginTop: 10 }} onClick={() => { if (!ONLINE) return s.tost('Kod yeniden gönderildi'); void sb!.auth.signInWithOtp({ email: mail.trim().toLowerCase(), options: { shouldCreateUser: adim === 'ilk-kod' } }).then(({ error }) => (error ? setHata('Çok sık denedin. Biraz bekleyip tekrar dene.') : s.tost('Kod yeniden gönderildi'))) }}>Kodu tekrar gönder</button>}
           <div className="etk" style={{ marginTop: 12, fontSize: 13, textAlign: 'center' }}>
             {adim === 'giris' && <>İlk kez mi giriyorsun? <button className="giris-link" onClick={() => git('ilk-mail')}>Takıma katıl</button></>}
             {ilk && <>Hesabın var mı? <button className="giris-link" onClick={() => git('giris')}>Giriş yap</button></>}
-            {unut && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
+            {(unut || adim === 'giris-kod') && <button className="giris-link" onClick={() => git('giris')}>Girişe dön</button>}
           </div>
           <AydinlatmaOku />
           {DEMO && <button className="btn ince" style={{ width: '100%', marginTop: 14 }} onClick={() => {

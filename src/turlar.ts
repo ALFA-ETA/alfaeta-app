@@ -41,7 +41,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Gönderdiğin raporlar'), baslik: 'Gönderdiğin raporlar', metin: 'Eski raporların ve ekleri. Kaptanların raporları Kaptan Paneli > Raporlar\'da görür.' },
   ] },
   takvim: { ad: 'Takvim', adimlar: [
-    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Sadece senin birimini ve genel etkinlikleri görürsün.' },
+    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Diğer birimlerin çalışmaları daha sönük durur; bildirim yalnız genel ve kendi birimindekiler için gelir.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Görünüm', metin: 'Ay, hafta ya da liste görünümü. "Bugün" düğmesi bugüne döner, oklarla aylar arasında gezersin.' },
     { hedef: { s: '.ana .takvim-hucre, .ana .gun' }, baslik: 'Günler', metin: 'Renkli kutular etkinliklerdir: kırmızı genel, yeşil Elektronik, mavi Mekanik, turuncu Kompozit, mor toplantı. Bir güne tıklayınca sağda o günün ayrıntısı açılır.' },
     { hedef: dugme('Ekle'), baslik: 'Etkinlik ekle', metin: 'Kaptanlar çalışma ya da online toplantı ekler: tarih, saat, yer ya da Meet/Zoom bağlantısı ve kimlerin katılacağı.', kaptan: true },
@@ -78,6 +78,10 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ana input' }, baslik: 'Ara', metin: 'İsimle ya da alanla (BMS, şasi, kalıp…) arayabilirsin.' },
     { hedef: { s: '.ana .agac-kart' }, baslik: 'Profil kartı', metin: 'Bir kişiye tıklayınca profil kartı açılır: bölümü, alanları, kaç sezondur takımda olduğu ve şu an hangi programı kullandığı.' },
   ] },
+  kartlar: { ad: 'Üye Kartları', adimlar: [
+    { baslik: 'Üye Kartları', metin: 'Birim birim takım. Bir karta basınca bölümü, tanıtımı ve bağlantıları açılır. Takımın web sitesi de bilgiyi buradan alır.' },
+    { hedef: { s: '.uye-kart-duzenle' }, baslik: 'Senin kartın', metin: 'Bölümünü, tanıtımını ve LinkedIn gibi bağlantılarını buradan düzenle. Sen açmadıkça kartın web sitesinde görünmez.' },
+  ] },
   arsiv: { ad: 'Dosya Arşivi', adimlar: [
     { baslik: 'Dosya Arşivi', metin: 'Takımın bütün dosyaları: raporlara eklenenler, TTR sürümleri, çizimler, fotoğraflar. Geçmiş sezonlar da burada.' },
     { hedef: { s: '.ana .izgara > :first-child' }, baslik: 'Klasör ağacı', metin: 'Sezon > Birim > Alan diye ayrılır. Raporuna eklediğin dosya otomatik olarak birimine ve alanına düşer.' },
@@ -93,7 +97,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Galeri'), baslik: 'Galeri', metin: 'Bütün sezonların fotoğrafları. Sezona göre süzebilirsin.' },
   ] },
   kaptan: { ad: 'Kaptan Paneli', adimlar: [
-    { baslik: 'Kaptan Paneli', metin: 'Takımı yönettiğin yer. Birim kaptanları kendi birimini, takım kaptanı herkesi görür. Üyeler bu sayfayı hiç görmez.' },
+    { baslik: 'Kaptan Paneli', metin: 'Takımı yönettiğin yer. Kaptanlar her şeyi, yetki verilen üyeler yalnız kendi yetkisindeki bölümleri görür.' },
     { hedef: { s: '.ana .ust .secici, .ana .secici' }, baslik: 'Birim seçici', metin: 'Hangi birimi gördüğünü seçersin. "Tüm takım" herkesi gösterir.', ana: true },
     { hedef: sekme('Yoklama'), baslik: 'Yoklama', metin: 'Soldan çalışmayı seç, herkes için Geldi / Geç / Gelmedi işaretle. Geç gelene kaç dakika, gelmeyene neden yazılır. Önceden "Gelemem" diyenler nedenleriyle işaretli gelir. Kendi yazdığın süre ya da neden Enter\'a basınca baloncuk olur, sonra tek tıkla seçersin.' },
     { hedef: dugme('Excel\'e aktar'), baslik: 'Excel\'e aktar', metin: 'Seçtiğin çalışmaların ya da tarih aralığının yoklamasını Excel dosyası olarak indirir. Her birim ayrı sayfada, geç kalma ve gelmeme nedenleriyle.' },
