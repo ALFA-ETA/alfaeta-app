@@ -50,7 +50,8 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
     1. Sitenin SQL'i (web projesi): `canli-site-verisi.sql`; kaptan ve Enes onaylarsa `eski-kadrolar.sql`.
     2. `site_verisi()` içinde `0018`'deki ad onayı koşulları (`site_kadro_onayli`, `site_kaptan_onayli`) duruyor mu bak; yoksa `0018`'in son bloğunu yeniden çalıştır.
     3. `0014_uye_karti.sql`, `0028_takvim_ve_calisma_bildirimi.sql`, `0029_test_galeri_rozet_yetkileri.sql`, `0030_basvuru_bildirimi.sql` (site SQL'inden sonra).
-    4. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
+    4. Azure açılacaksa (PR #185) sunucu adımları ve gerçek deneme burada, birleştirmeden önce; geçmezse Azure'suz çıkar.
+    5. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
     - Site ile uygulama birlikte çıkacak (Enes, 29.12).
 - 22.12.2026 (üye verileri ve gizlilik, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - `src/gizlilik.tsx`: girişten sonra bir kez gösterilen aydınlatma metni ("Okudum, anladım" kaydı `uye.aydinlatma`), Ayarlar > Gizlilik ve verilerim, "Verilerimi indir". Metnin anlamı değişirse `AYDINLATMA_SURUM` artırılır. Metin bilgilendirmedir, onay değildir; site onayı ayrı kalır, taahhütnameye KVKK onayı eklenmez.
