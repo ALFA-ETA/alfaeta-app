@@ -446,7 +446,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                           {m.duzenlendi && <span className="mesaj-duzenlendi"> (düzenlendi)</span>}
                         </div>
                       )}
-                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
+                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} kimden={{ yukleyen: m.yazar, tarih: m.zaman.slice(0, 10), saat: m.zaman.slice(11, 16) }} /></div>}
                       {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
                       {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}
                       {m.dogumGunu && <DogumKarti id={m.dogumGunu} tepki={m.tepki ?? 0} kisiTik={setKart} />}

@@ -108,7 +108,7 @@ export const gorevAsama = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev):
   gorevBittiMi(v, g) ? 'bitti' : g.asama ?? 'bekliyor'
 export const gorevBitisTarihi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): string | undefined =>
   g.bitis ?? (g.grup ? v.gorevler.find((x) => x.grup === g.grup && x.bitis)?.bitis : undefined) ?? gorevTesti(v, g)?.tarih
-export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Resim ve videoların küçük görseli (depo referansı) */ kucuk?: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Resim ve videoların küçük görseli (depo referansı) */ kucuk?: string; /** Ekleyen üye ve an (YYYY-AA-GGTSS:DD), görüntüleyicide gösterilir */ yukleyen?: string; yuklendi?: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean

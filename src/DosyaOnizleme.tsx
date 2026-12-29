@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom'
 import type { Ek } from './data/demo'
 import { dosyaIndirRef, dosyaUrl } from './depo'
 import { useS } from './store'
-import { dosyaIkonu, I, useTarih } from './ui'
+import { Av, dosyaIkonu, I } from './ui'
+import VideoOynatici from './VideoOynatici'
 import GorselGoruntuleyici from './GorselGoruntuleyici'
 import BelgeOnizleme from './BelgeOnizleme'
 import { videoMu } from './medya'
@@ -17,7 +18,6 @@ export type Onizlenen = Ek & { yukleyen?: string; yukleyenAd?: string; tarih?: s
 /** liste verilirse ok tuşları ve kenardaki düğmelerle komşu dosyalara geçilir */
 export default function DosyaOnizleme({ d: ilk, liste = [], kapat }: { d: Onizlenen; liste?: Onizlenen[]; kapat: () => void }) {
   const s = useS()
-  const tr = useTarih()
   const [sira, setSira] = useState(() => liste.findIndex((x) => x.ref === ilk.ref))
   const d = liste[sira] ?? ilk
   const git = (n: number) => { if (sira >= 0 && liste[sira + n]) setSira(sira + n) }
@@ -51,16 +51,19 @@ export default function DosyaOnizleme({ d: ilk, liste = [], kapat }: { d: Onizle
     const r = await dosyaIndirRef(d.ref, d.ad)
     s.tost(r === 'yok' ? `${d.ad} bulunamadı` : r === 'tamam' ? `${d.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
   }
-  const kim = d.yukleyenAd ?? (d.yukleyen ? s.uye(d.yukleyen)?.ad : undefined)
+  const uye = d.yukleyen ? s.uye(d.yukleyen) : undefined
+  const kim = uye?.ad ?? d.yukleyenAd
+  const gun = d.tarih ?? d.yuklendi?.slice(0, 10), saat = d.saat ?? (d.tarih ? undefined : d.yuklendi?.slice(11, 16))
+  const zaman = gun && `${gun.split('-').reverse().join('.')}${saat ? ` ${saat}` : ''}`
 
   // Sohbet balonu gibi dönüşümlü kutuların içinden açılınca da ekranı kaplasın; tıklama alttaki satıra geçmesin
   return createPortal(
     <div className="oz" role="dialog" aria-label={d.ad} onClick={(e) => e.stopPropagation()}>
       <header className="oz-ust">
-        <I n={ik} s={18} c={c} />
+        {uye ? <Av u={uye} s={40} /> : <I n={ik} s={18} c={c} />}
         <div className="oz-ad">
-          <b>{d.ad}</b>
-          <span>{[kim, d.tarih && `${tr.kisa(d.tarih)}${d.saat ? ` ${d.saat}` : ''}`, d.boyut].filter(Boolean).join(' · ')}</span>
+          <b>{kim ?? d.ad}</b>
+          <span>{[zaman, kim && d.ad, d.boyut].filter(Boolean).join(' · ')}</span>
         </div>
         {sira >= 0 && liste.length > 1 && <span className="oz-sira">{sira + 1} / {liste.length}</span>}
         <button type="button" className="oz-btn" title="İndir" aria-label="İndir" onClick={() => void indir()}><I n="download" s={18} /></button>
@@ -74,7 +77,7 @@ export default function DosyaOnizleme({ d: ilk, liste = [], kapat }: { d: Onizle
             <PdfGoruntuleyici kaynak={url} />
           </Suspense>
         )}
-        {!hata && url && video && <video src={url} controls autoPlay playsInline onError={() => setHataRef(d.ref)} />}
+        {!hata && url && video && <VideoOynatici src={url} onError={() => setHataRef(d.ref)} />}
         {!hata && url && d.tur === 'gorsel' && (
           <>
             {yuklenenRef !== d.ref && <div className="oz-bilgi">Önizleme yükleniyor…</div>}

@@ -293,7 +293,7 @@ export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: 
       </>}
       <div className="form-satir"><label>Dosya ve fotoğraf</label>
         <div className="etiket-satir">{ekler.map((x, i) => <EkKart key={i} e={x} />)}
-          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; const l = await ekleriYukle(f, 'test', s.tost); setEkler((x) => [...x, ...l]) }} /></label>
+          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; const l = await ekleriYukle(f, 'test', s.tost, s.ben!.id); setEkler((x) => [...x, ...l]) }} /></label>
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Kaydet</button></div>

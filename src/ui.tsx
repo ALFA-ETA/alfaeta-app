@@ -17,7 +17,7 @@ const IKON: Record<string, L.LucideIcon> = { gauge: L.Gauge, cpu: L.Cpu, package
   clock: L.Clock, shield: L.Shield, 'log-out': L.LogOut, moon: L.Moon, monitor: L.Monitor, image: L.Image, sheet: L.FileSpreadsheet,
   box: L.Box, file: L.File, folder: L.Folder, 'folder-open': L.FolderOpen, 'file-check': L.FileCheck, archive: L.Archive, grid: L.LayoutGrid, list: L.List, download: L.Download, alert: L.TriangleAlert,
   'user-plus': L.UserPlus, pencil: L.Pencil, 'square-pen': L.SquarePen, menu: L.Menu, 'arrow-up-right': L.ArrowUpRight, 'rotate': L.RotateCcw, 'rotate-cw': L.RotateCw, 'zoom-in': L.ZoomIn, 'zoom-out': L.ZoomOut, maximize: L.Maximize2, minimize: L.Minimize2, sparkles: L.Sparkles, globe: L.Globe, wrench: L.Wrench, 'git-branch': L.GitBranch, 'git-pull-request': L.GitPullRequest, 'external-link': L.ExternalLink,
-  'circle-check': L.CircleCheck, 'calendar-plus': L.CalendarPlus, key: L.KeyRound, keyboard: L.Keyboard, crown: L.Crown, volume: L.Volume2, smile: L.Smile,
+  'circle-check': L.CircleCheck, 'calendar-plus': L.CalendarPlus, key: L.KeyRound, keyboard: L.Keyboard, crown: L.Crown, volume: L.Volume2, 'volume-x': L.VolumeX, pause: L.Pause, smile: L.Smile,
   car: L.Car, filter: L.Filter, 'chevron-up': L.ChevronUp, pin: L.Pin, help: L.CircleHelp, palette: L.Palette, languages: L.Languages,
   power: L.Power, 'bell-off': L.BellOff, grip: L.GripVertical, 'smile-plus': L.SmilePlus, reply: L.Reply, 'more': L.Ellipsis, 'bar-chart': L.ChartBar, 'clock-send': L.CalendarClock, 'eye-off': L.EyeOff, trash: L.Trash2, 'battery': L.BatteryCharging, 'mail-check': L.MailCheck, laptop: L.Laptop, 'user-x': L.UserX, link: L.Link, 'check-check': L.CheckCheck, 'pin-off': L.PinOff, play: L.Play, square: L.Square, smartphone: L.Smartphone, cake: L.Cake, activity: L.Activity, headphones: L.Headphones, 'graduation-cap': L.GraduationCap, 'panel-left': L.PanelLeft, 'thumbs-up': L.ThumbsUp, 'thumbs-down': L.ThumbsDown, 'panel-left-open': L.PanelLeftOpen,
 }
@@ -155,8 +155,9 @@ export function KucukGorsel({ e }: { e: Ek }) {
 }
 
 /** Mesaj, rapor ve test ekleri: resim, PDF ve video önizlenir, diğerleri indirilir */
-/** liste: aynı kayıttaki bütün ekler; görüntüleyicide aralarında gezilir */
-export function EkKart({ e, liste }: { e: Ek; liste?: Ek[] }) {
+/** liste: aynı kayıttaki bütün ekler; görüntüleyicide aralarında gezilir.
+ *  kimden: ekin içinde yazmayan (eski) kayıtlarda yükleyen ve zaman kaydın kendisinden gelir */
+export function EkKart({ e, liste, kimden }: { e: Ek; liste?: Ek[]; kimden?: { yukleyen: string; tarih: string; saat?: string } }) {
   const s = useS()
   const [acik, setAcik] = useState(false)
   const [ik, c] = dosyaIkonu(e)
@@ -175,7 +176,7 @@ export function EkKart({ e, liste }: { e: Ek; liste?: Ek[] }) {
         {gorselVar ? <span className="ek-kucuk"><I n={ik} s={14} c={c} /><KucukGorsel e={e} /></span> : <I n={ik} s={14} c={c} />}
         {e.ad}<span className="etk">{e.boyut}</span>
       </button>
-      {acik && <Suspense fallback={null}><DosyaOnizleme d={e} liste={liste?.filter((x) => x.ref && onizlenir(x))} kapat={() => setAcik(false)} /></Suspense>}
+      {acik && <Suspense fallback={null}><DosyaOnizleme d={{ ...kimden, ...e }} liste={liste?.filter((x) => x.ref && onizlenir(x)).map((x) => ({ ...kimden, ...x }))} kapat={() => setAcik(false)} /></Suspense>}
     </>
   )
 }
@@ -193,6 +194,7 @@ async function kucult(f: File): Promise<Blob> {
     return b && b.size < f.size ? b : f
   } catch { return f }
 }
+const simdiYerel = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) }
 /** Küçük görseli yükler; olmazsa dosya yine de eklenir */
 export async function kucukYukle(b: Blob, ad: string, klasor: string): Promise<string | undefined> {
   const k = await kucukResim(b, ad)
@@ -201,7 +203,7 @@ export async function kucukYukle(b: Blob, ad: string, klasor: string): Promise<s
   return dosyaYukle(k, 'kucuk.jpg', klasor).catch(() => undefined)
 }
 /** Seçilen dosyaları depoya yükler (fotoğraflar küçültülerek) ve ek listesi döndürür. Yüklenemeyen dosya için hata() çağrılır. */
-export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: string) => void): Promise<Ek[]> {
+export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: string) => void, yukleyen?: string): Promise<Ek[]> {
   const { dosyaYukle } = await import('./depo')
   const l: Ek[] = []
   for (const f of dosyalar) {
@@ -210,7 +212,7 @@ export async function ekleriYukle(dosyalar: File[], klasor: string, hata: (m: st
       const b = await kucult(x)
       const ad = b !== x && !/\.jpe?g$/i.test(x.name) ? x.name.replace(/\.[^.]+$/, '') + '.jpg' : x.name
       const ref = await dosyaYukle(b, ad, klasor)
-      l.push({ ad, tur: dosyaTuru(ad), boyut: boyutYaz(b.size), ref, kucuk: await kucukYukle(b, ad, klasor) })
+      l.push({ ad, tur: dosyaTuru(ad), boyut: boyutYaz(b.size), ref, kucuk: await kucukYukle(b, ad, klasor), yukleyen, yuklendi: simdiYerel() })
     } catch (e) { hata(`${f.name}: ${e instanceof Error ? e.message : String(e)}`) }
   }
   return l
