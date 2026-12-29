@@ -41,7 +41,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Gönderdiğin raporlar'), baslik: 'Gönderdiğin raporlar', metin: 'Eski raporların ve ekleri. Kaptanların raporları Kaptan Paneli > Raporlar\'da görür.' },
   ] },
   takvim: { ad: 'Takvim', adimlar: [
-    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Sadece senin birimini ve genel etkinlikleri görürsün.' },
+    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Diğer birimlerin çalışmaları daha sönük durur; bildirim yalnız genel ve kendi birimindekiler için gelir.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Görünüm', metin: 'Ay, hafta ya da liste görünümü. "Bugün" düğmesi bugüne döner, oklarla aylar arasında gezersin.' },
     { hedef: { s: '.ana .takvim-hucre, .ana .gun' }, baslik: 'Günler', metin: 'Renkli kutular etkinliklerdir: kırmızı genel, yeşil Elektronik, mavi Mekanik, turuncu Kompozit, mor toplantı. Bir güne tıklayınca sağda o günün ayrıntısı açılır.' },
     { hedef: dugme('Ekle'), baslik: 'Etkinlik ekle', metin: 'Kaptanlar çalışma ya da online toplantı ekler: tarih, saat, yer ya da Meet/Zoom bağlantısı ve kimlerin katılacağı.', kaptan: true },

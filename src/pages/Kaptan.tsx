@@ -755,7 +755,7 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
         ))}
       </div>
       {takvimYetki && <div className="izgara" style={{ gap: 10 }}>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Birimin takviminde görünür.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvimde herkes görür, bildirim yalnız seçtiğin birime gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Canlı toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('etkinlik')}><h3><I n="party-popper" s={17} c={ETKINLIK_RENK} /> Etkinlik ekle</h3><div className="etk">Takım yemeği, gezi, kutlama gibi etkinlikler. Yoklamaya girmez.</div></button>
       </div>}

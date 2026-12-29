@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev, type Test } from '../data/demo'
 import { TTR_DURUM, ttrHiz, ttrListesi, ttrTeslim } from '../data/ttr'
-import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
+import { duyuruGorur, etkinlikBenim, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
@@ -47,13 +47,13 @@ export default function Bugun() {
     ...(bt.gorev ? onaylar : []).map((g) => ({ id: `kon-${gorevAnahtar(g)}-${g.asamaZaman ?? ''}`, ik: 'check', u: s.uye(g.atanan), baslik: `Onayını bekliyor: ${g.baslik}`, alt: s.uye(g.atanan)?.ad ?? '', zaman: yerelZaman(g.asamaZaman ?? `${b}T00:00`), git: () => gorevAc(g) })),
     // Kritik arıza: arızanın birimi ve bütün kaptanlar (sunucudaki ariza_bildirim ile aynı kural)
     ...veri.testler.filter((x) => x.tur === 'ariza' && x.onem === 'kritik' && x.sonuc !== 'cozuldu' && x.gecmis?.[0]?.kisi !== ben!.id && (s.kaptan || x.birim === 'genel' || x.birim === ben!.birim)).map((x) => ({ id: `a-${x.id}`, ik: 'alert', u: s.uye(x.gecmis?.[0]?.kisi ?? ''), baslik: `Kritik arıza: ${x.baslik}`, alt: [birim(x.birim).kisa, x.altSistem].filter(Boolean).join(' · '), zaman: `${x.tarih}T${x.saat || '00:00'}`, git: () => s.git({ sayfa: 'test', sekme: x.id }) })),
-    // Gelemeyenler bütün kaptanlara nedeniyle düşer
+    // Gelemeyenler nedeniyle düşer: genel çalışmada bütün kaptanlara, birim çalışmasında o birimin kaptanına ve takım kaptanına (0028, yanit_bildirim)
     ...(s.kaptan ? veri.yanitlar ?? [] : []).filter((y) => y.yanit === 'gelmez' && y.uye !== ben!.id).flatMap((y) => {
       const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
-      return e && u && e.tarih >= b ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
+      return e && u && e.tarih >= b && (ben!.rol === 'ana' || etkinlikBenim(e, ben!)) ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
     }),
-    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı: haftalık toplantı diğerlerini gizlemesin
-    ...siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!))).slice(0, 2).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
+    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı ve iki çalışma: haftalık kayıtlar diğerlerini gizlemesin
+    ...[true, false].flatMap((top) => siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && !e.etkinlik && !!e.toplanti === top && (top || e.duzenleyen !== ben!.id) && e.tarih >= b && etkinlikBenim(e, ben!))).slice(0, 2).map((e) => ({ id: `${top ? 't' : 'c'}-${e.id}`, ik: top ? 'users' : 'calendar', u: s.uye(e.duzenleyen), baslik: `${top ? 'Toplantı' : 'Çalışma'}: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }))),
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
