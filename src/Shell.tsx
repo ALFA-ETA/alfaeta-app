@@ -25,6 +25,7 @@ import Sezonlar, { SezonSayfasi } from './pages/Sezonlar'
 import Kanal from './pages/Kanal'
 import Kaptan from './pages/Kaptan'
 import AyarlarPenceresi from './pages/Ayarlar'
+import { panelGorur } from './roller'
 import SezonAyar from './pages/SezonAyar'
 import AracAyar from './pages/AracAyar'
 import Votol from './pages/Votol'
@@ -154,7 +155,7 @@ function Icerik() {
     case 'arsiv': return <Arsiv />
     case 'sezonlar': return <Sezonlar />
     case 'kanal': return <Kanal key={konum.kanal} />
-    case 'kaptan': return <Kaptan />
+    case 'kaptan': return panelGorur(ben) ? <Kaptan /> : <Bugun />
     case 'sezon': return <SezonSayfasi />
     default: return <Bugun />
   }
@@ -162,7 +163,7 @@ function Icerik() {
 
 function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerinde?: () => void; ayrildi?: () => void }) {
   const s = useS()
-  const { ben, t, konum, git, kaptan, veri, sezon, katmanAc } = s
+  const { ben, t, konum, git, veri, sezon, katmanAc } = s
   const [sezonAcik, setSezonAcik] = useState(false)
   const [kanalEkle, setKanalEkle] = useState(false)
   const [durumAcik, setDurumAcik] = useState(false)
@@ -249,7 +250,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
       <div className="yan-kaydir">
-        {aktif && !mezun && kaptan && (
+        {aktif && !mezun && panelGorur(ben) && (
           <button className={`oge kaptan ${konum.sayfa === 'kaptan' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kaptan' })} data-tur="kaptan"><I n="crown" s={17} />{t('Kaptan Paneli')}</button>
         )}
         {gruplar.map(([g, l]) => (

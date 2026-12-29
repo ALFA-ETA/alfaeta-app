@@ -7,8 +7,9 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 ## Kod
 - Asıl repo: ALFA-ETA/alfaeta-app. En güncel kod `online-gecis` dalında (PR #1, ana dala alınacak; Enes onayladı 15.12).
 - Tauri 2 + React 19 + TS + Vite. Typecheck: `npx tsc --noEmit -p tsconfig.app.json`.
-- 24.12.2026 (Azure dosya deposu, Enes istedi, Claude yazdı; KAPALI, v0.7.0'a girmez):
+- 24.12.2026 (Azure dosya deposu, Enes istedi, Claude yazdı; KAPALI, gerçek denemeden sonra açılacak):
   - `src/depo.ts` büyük dosyaları `az:<yol>` referansıyla Azure Blob'a yollar; adresi `az-imza` işlevi imzalar, yetki ve kota `0027_azure_depo.sql` içinde. `VITE_AZURE=0` iken hiçbir şey değişmez.
+  - Video sınırı (25 MB) yalnız Supabase'e giden dosyalara uygulanır; Azure'da dosya başı 500 MB.
   - Hesap silinince kişinin Azure'daki dosyalarını da `dosya-temizle` siler.
   - İmza Azure SDK'sıyla karşılaştırıldı, veritabanı kuralları yerel Postgres'te denendi. Gerçek Azure hesabıyla denenmedi, hiçbir sunucu adımı canlıda değil. Açma adımları: `supabase/KURULUM.md` bölüm 6.
 - 22.12.2026 (iki adımlı giriş, Enes istedi, Claude yazdı; sürüm numarası değişmedi, Enes 23.12'de v0.7.0'a aldı):
@@ -16,10 +17,31 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Kuralı veritabanı uygular (`0024_iki_adimli_giris.sql`): açıksa yalnız mail koduyla kurulan oturum veriye ulaşır. YENİ TABLO ekleyen migration'a `iki_adim_siniri` politikasını da ekle.
   - Sunucu tarafı CANLIDA (23.12, Enes onayladı): `0024` ve `mail-degistir` (v2). Uygulama v0.7.0 ile çıkar. İki adımı açan üye eski sürümle giremez: bütün cihazları güncellendikten sonra açsın.
   - Ekranlar demo modunda, veritabanı kuralı yerel Postgres'te denendi; gerçek mailli uçtan uca giriş denenmedi.
+- 29.12.2026 (dosya ve önizlemeler, Enes istedi, Claude yazdı; 0.7.0 dalının üstünde, sürüm numarası değişmedi):
+  - Tam ekran görüntüleyici `src/DosyaOnizleme.tsx` (Enes eski pencereyi beğenmedi): arşiv, bütün ekler (rapor, sohbet, test) ve TTR dosyaları indirilmeden açılır: resim, video, PDF, Word (yalnız metin), Excel/CSV (tablo) ve düz metin. Ok tuşlarıyla komşu dosyalara geçilir. Üstte yükleyenin fotoğrafı, adı ve tarihi görünür (eski test eklerinde kayıt olmadığı için yalnız dosya adı). Video `src/VideoOynatici.tsx`: 10 sn geri ve ileri, ses, hız, tam ekran. TTR'deki uydurma örnek önizleme kaldırıldı. Galeri penceresi ve taahhütname önizlemesi aynı kaldı.
+  - Küçük görsel: yüklemede üretilir (`src/medya.ts`, kayıtta `kucuk`). Eski resimler kartta asıl dosyayla, eski videolar simgeyle görünür.
+  - iPhone fotoğrafı (HEIC) yüklenirken JPEG'e çevrilir (`heic-to`, LGPL-3.0, yalnız gerekince iner).
+  - Video sınırı 25 MB (`VIDEO_SINIR`, rakamı Claude seçti: ücretsiz depo toplam 1 GB).
+  - Arşivde "Fotoğraflar" klasörü: dosyalar çekim (dosya değiştirme) gününe göre alt klasöre düşer. Yalnız takım kaptanı yükler. Drive'daki takım fotoğrafları yayından sonra aktarılacak; videoların yeri (Azure PR #185 ya da Drive) Enes'e soruldu.
+  - Arşiv listesinde uzun adların sütunları itmesi ve profil fotoğrafında iki parmakla/tekerlekle yakınlaştırma düzeltildi.
+  - Demo modunda Chromium'da denendi. Gerçek Supabase, gerçek telefon ve Safari ile denenmedi.
+- 29.12.2026 (takvimde bütün birimler, çalışma bildirimi; Enes istedi, Claude yazdı; v0.7.0 dalına dayanır, sürüm numarası değişmedi):
+  - Takvim'de çalışma ve etkinlikleri bütün üyeler görür, başka birimlerinki sönük durur. Toplantı eskisi gibi yalnız katılımcılarına ve kaptanlara görünür. "Bu hafta" şeridi, rapor formu ve yanıt düğmeleri kendi birimi + genel ile sınırlı kalır. Kime ait kuralı: `etkinlikBenim` (`src/hesap.ts`), sunucudaki karşılığı `0028`.
+  - Bildirim: yeni çalışma ve saat değişikliği genelse herkese, birimse yalnız o birime. Serinin yalnız ilk kaydı bildirir.
+  - "Gelemem": genel çalışmada bütün kaptanlara, birim çalışmasında o birimin kaptanına, takım kaptanına ve düzenleyen kaptana bildirim gider. Neden bildirime yazılmaz (kilit ekranı), uygulamada okunur.
+  - KALAN: `0028_takvim_ve_calisma_bildirimi.sql` canlıya uygulanmalı (Enes'in onayıyla; uygulamadan önce ya da sonra olabilir). Uygulanmadan üyeler başka birimleri görmez ve yeni bildirimler gitmez.
+- 29.12.2026 (Enes istedi): rapor takviminde güne tek tık tarihi seçer; Görevlerim'de "Sonra" → "İleri tarihli"; Test Günlüğü'ndeki CSV analizi ve `TelemetriAnalizModal.tsx` kaldırıldı.
+- 29.12.2026 (Kaptan Paneli, yetkiler, sezonluk rozetler; Enes istedi, Claude yazdı; 0.7.0 dalının üstünde, sürüm numarası değişmedi):
+  - Test kaydını yalnız testi yapanlar ve kaptanlar düzenler ya da siler, diğerleri yalnız not ekler. Mezun olmayan her üye galeriye ve geçmiş sezonlara fotoğraf ekler, yalnız kendi fotoğrafını düzenler ya da siler; "galeri" izni başkasınınkini de yönetir.
+  - Kıdem dışındaki rozetler sezonluktur (`src/rozet.tsx`). Sezon kapanırken kazanılanlar `uye.sezonRozetler[sezon adı]` alanına yazılır, kişi kartında sezon adıyla görünür. Yeni sezon `sezon.baslangic` anından itibaren sayar.
+  - Rolüne izin verilen, kaptan olmayan üye Kaptan Paneli'nde yalnız izinli sekmeleri görür (`panelGorur`, `src/roller.ts`). Kaptan rollerinin izinleri kilitli gösterilir, çünkü kaptanlar zaten tam yetkilidir.
+  - Kaptan Paneli'nde taşan ve sıkışan alanlar, renk seçici ve eski metinler düzeltildi. Sezonu kapatan kaptanın kendi rolü sıfırlanmaz (sıfırlansaydı kalan kayıtlar yetkisiz kalırdı).
+  - KALAN: `0029_test_galeri_rozet_yetkileri.sql` 0.7.0 yayınlanırken canlıya uygulanmalı (0028'den sonra). Uygulanmadan üyeler fotoğraf ekleyemez. Kurallar yerel Postgres'te bütün migration'larla, ekranlar demo modunda denendi; gerçek hesapla denenmedi.
+  - PR #181 ve #183 ile `Kaptan.tsx` içinde sekme listesi (`type Sk`, `secenek`) çakışır: iki tarafın sekmeleri de kalır.
 - v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
   - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon), #178 (ZETA), #179 ve #180 (gizlilik, mail değiştirme, ZETA izni), #177 (canlıdaki 0017'nin kaydı). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
   - ZETA (22.12, Enes istedi): kaynak bağlantıları, 👍/👎, onaylı arıza/görev/malzeme taslağı (`src/ZetaKayit.tsx`), fotoğraf ve uzun PDF, adların Google'a kodla gitmesi (`functions/zeta/gizlilik.ts`), kural kitapçığı özetlerinin otomatik dolması. Sunucu kısmı CANLIDA (22.12, Enes onayladı): `0021`, `zeta` (v9), `teknofest-kural-takip` (v3); yedi kitapçığın özeti gerçek Gemini ile doldu. ZETA sohbeti gerçek Gemini ile henüz bir üye sorusuyla denenmedi. İki işlevin canlıdaki `index.ts`'i repodaki dosyayı commit numarasıyla (`a32e9c5`) içe aktarır: bu commit geçmişte kalmalı (squash ya da dal geçmişini yeniden yazma yok); işlev kodu değişirse numara güncellenip yeniden yayınlanır.
-  - Yayın sırası (Enes'in onayıyla): 1) toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), 2) aynı commit'e `v0.7.0` etiketi. Sunucu adımları tamam (0022 dahil canlıda). Üç derleme geçerse masaüstü kendiliğinden yayınlanır. Otomatik yayının ilk gerçek denemesi bu sürüm: `yayinla` işini izle.
+  - Yayın sırası (Enes'in onayıyla): 0) `0028_takvim_ve_calisma_bildirimi.sql`, sonra `0029_test_galeri_rozet_yetkileri.sql` canlıya uygula (Enes: 0.7.0 ile birlikte), 1) toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), 2) aynı commit'e `v0.7.0` etiketi. Sunucu adımları tamam (0022 dahil canlıda). Üç derleme geçerse masaüstü kendiliğinden yayınlanır. Otomatik yayının ilk gerçek denemesi bu sürüm: `yayinla` işini izle.
 - 22.12.2026 (üye verileri ve gizlilik, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - `src/gizlilik.tsx`: girişten sonra bir kez gösterilen aydınlatma metni ("Okudum, anladım" kaydı `uye.aydinlatma`), Ayarlar > Gizlilik ve verilerim, "Verilerimi indir". Metnin anlamı değişirse `AYDINLATMA_SURUM` artırılır. Metin bilgilendirmedir, onay değildir; site onayı ayrı kalır, taahhütnameye KVKK onayı eklenmez.
   - Ayrılan üye: Sezon ayarları > Üyeler'de "Verilerini sil" 14 gün sonrası için silme başlatır, "Geri al" iptal eder.

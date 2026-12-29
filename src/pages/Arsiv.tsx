@@ -1,18 +1,17 @@
 // Dosya Arşivi: sezon seçicisine bağlı değil, tek arşiv. Ağaç: Sezon > Birim (ve TTR) > Çalışma alanı.
 // Rapor ekleri yükleyenin birimine ve (etiketi varsa) çalışma alanına kendiliğinden düşer.
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, type BirimId, type DemoVeri, type Dosya } from '../data/demo'
-
-const PdfGoruntuleyici = lazy(() => import('../PdfGoruntuleyici'))
 import { yeniId } from '../hesap'
-import { depoDurum, dosyaIndirRef, dosyaOku, dosyaYukle } from '../depo'
+import { depoDurum, depoOnHazirla, dosyaIndirRef, dosyaYukle } from '../depo'
 import { useS } from '../store'
-import { Av, boyutYaz, DOSYA_IKON, dosyaTuru, I, Pencere, Secici, Sekme, Ust, useTarih } from '../ui'
-import GorselGoruntuleyici from '../GorselGoruntuleyici'
+import { Av, boyutYaz, dosyaIkonu, dosyaTuru, I, KucukGorsel, kucukYukle, onizlenir, Pencere, Secici, Sekme, Ust, useTarih } from '../ui'
+import DosyaOnizleme from '../DosyaOnizleme'
+import { heicCevir } from '../medya'
 import TaahhutnameArsiv from '../TaahhutnameArsiv'
 
 const BIRIM_SIRA: BirimId[] = ['genel', 'elektronik', 'mekanik', 'kompozit', 'sosyal']
-const KISA: Record<string, string> = { genel: 'Genel', elektronik: 'Elektronik', mekanik: 'Mekanik', kompozit: 'Kompozit', sosyal: 'Sosyal Medya', ttr: 'TTR ve resmi belgeler' }
+const KISA: Record<string, string> = { genel: 'Genel', elektronik: 'Elektronik', mekanik: 'Mekanik', kompozit: 'Kompozit', sosyal: 'Sosyal Medya', foto: 'Fotoğraflar', ttr: 'TTR ve resmi belgeler' }
 interface Yol { sezon: string | null; birim: string | null; alan: string | null; kisi: string | null }
 
 /** Dosyanın arşivdeki yeri */
@@ -62,7 +61,11 @@ export default function Arsiv() {
   const say = (y: Yol) => veri.dosyalar.filter((d) => uyar(d, y)).length
   const q = ara.trim().toLocaleLowerCase('tr')
   const liste = veri.dosyalar.filter((d) => (q ? d.ad.toLocaleLowerCase('tr').includes(q) : uyar(d, yol))).sort((a, b) => b.tarih.localeCompare(a.tarih))
-  const alanlar = (bi: string) => (bi === 'ttr' || bi === 'genel' ? [] : (veri.alanlar ?? ALT_SISTEMLER)[bi] ?? [])
+  // Fotoğraflar klasörünün alt klasörleri çekim günleridir, dosyalardan çıkar
+  const alanlar = (bi: string) => (bi === 'foto'
+    ? [...new Set(veri.dosyalar.filter((d) => d.klasor === 'foto' && d.alan).map((d) => d.alan!))].sort().reverse()
+    : bi === 'ttr' || bi === 'genel' ? [] : (veri.alanlar ?? ALT_SISTEMLER)[bi] ?? [])
+  const alanAdi = (a: string) => (/^\d{4}-\d\d-\d\d$/.test(a) ? a.split('-').reverse().join('.') : a)
   const alanKisileri = (sezonId: string, bi: string, alan: string): { id: string; ad: string }[] => {
     const harita = new Map<string, string>()
     // 1) Bu birimde ve alt sistemde sorumlu olan üyeler (ayrılanlar dahil, klasörü silinmez)
@@ -78,8 +81,9 @@ export default function Arsiv() {
     }
     return [...harita.entries()].map(([id, ad]) => ({ id, ad })).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'))
   }
+  useEffect(() => { void depoOnHazirla(liste.map((d) => d.kucuk ?? (d.tur === 'gorsel' ? d.ref : undefined))) }, [veri.dosyalar, q, yol])
   const sezonAd = (id: string) => veri.sezonlar.find((z) => z.id === id)?.ad ?? id
-  const yolYazi = (d: Dosya) => { const w = yerler.get(d.id)!; return [sezonAd(w.sezon), KISA[w.birim] ?? w.birim, w.alan, w.kisi ? kisiAdi(w.kisi, d).split(' ')[0] : ''].filter(Boolean).join(' › ') }
+  const yolYazi = (d: Dosya) => { const w = yerler.get(d.id)!; return [sezonAd(w.sezon), KISA[w.birim] ?? w.birim, w.alan && alanAdi(w.alan), w.kisi ? kisiAdi(w.kisi, d).split(' ')[0] : ''].filter(Boolean).join(' › ') }
   // Yükleme: bir birim (ya da alan/kişi) klasörü seçiliyken. Geçmiş sezonlara sadece takım kaptanı yükler.
   const yuklenebilir = !!yol.sezon && !!yol.birim && yol.birim !== 'taahhutname' && (ana || ((yol.birim === ben!.birim || yol.birim === 'genel') && yol.sezon === aktif.id))
   const tasiyabilir = (d: Dosya) => {
@@ -120,9 +124,14 @@ export default function Arsiv() {
     const y = { ...yol }
     setYukleniyor(dosyalar.length)
     const l: Dosya[] = []
-    for (const [i, x] of dosyalar.entries()) {
+    for (const [i, asil] of dosyalar.entries()) {
       try {
-        const ref = await dosyaYukle(x, x.name, ['arsiv', y.sezon, y.birim, y.alan].filter(Boolean).join('/'))
+        const x = await heicCevir(asil)
+        const g = new Date(asil.lastModified)
+        const alan = y.alan ?? (y.birim === 'foto' ? `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}` : undefined)
+        const klasor = ['arsiv', y.sezon, y.birim, alan].filter(Boolean).join('/')
+        const ref = await dosyaYukle(x, x.name, klasor)
+        const kucuk = await kucukYukle(x, x.name, klasor)
         let ozet: string | undefined
         if (/\.(txt|md|csv|json|c|h|cpp|py|ts|tsx|js|ino)$/i.test(x.name) && x.size <= 512_000) {
           try { ozet = (await x.text()).replace(/\s+/g, ' ').trim().slice(0, 1200) || undefined } catch { /* okunamadı */ }
@@ -130,8 +139,8 @@ export default function Arsiv() {
         const kisiId = kaptan && y.kisi ? y.kisi : ben!.id
         const simdiN = new Date()
         const simdiSaat = `${String(simdiN.getHours()).padStart(2, '0')}:${String(simdiN.getMinutes()).padStart(2, '0')}`
-        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, yukleyen: kisiId, yukleyenAd: kisiAdi(kisiId), tarih: bugunStr(), saat: simdiSaat, sezon: y.sezon!, alan: y.alan ?? undefined, ...(ozet ? { ozet } : {}) })
-      } catch (e) { s.tost(`${x.name}: ${e instanceof Error ? e.message : String(e)}`) }
+        l.push({ id: yeniId('f') + i, ad: x.name, klasor: y.birim!, tur: dosyaTuru(x.name), boyut: boyutYaz(x.size), ref, kucuk, yukleyen: kisiId, yukleyenAd: kisiAdi(kisiId), tarih: bugunStr(), saat: simdiSaat, sezon: y.sezon!, alan, ...(ozet ? { ozet } : {}) })
+      } catch (e) { s.tost(`${asil.name}: ${e instanceof Error ? e.message : String(e)}`) }
       setYukleniyor(dosyalar.length - i - 1)
     }
     setYukleniyor(0)
@@ -140,24 +149,11 @@ export default function Arsiv() {
     s.kaydet('dosya', `Dosya Arşivi'ne ${l.length} dosya yükledi`, [sezonAd(y.sezon!), KISA[y.birim!], y.alan].filter(Boolean).join(' › '))
     s.tost(`${l.length} dosya yüklendi`)
   }
-  const dosyaIndir_ = async (d: Dosya, hazirBlob?: Blob | null) => {
-    if (hazirBlob) {
-      const { dosyaIndir } = await import('../xlsx')
-      const yol = await dosyaIndir(d.ad, hazirBlob)
-      s.tost(yol ? `Kaydedildi: İndirilenler/${yol.split(/[\\/]/).pop()}` : `${d.ad} indirildi`)
-      return
-    }
+  const dosyaAc = async (d: Dosya) => {
+    if (onizlenir(d) && d.ref) return setOnizle(d)
     const r = await dosyaIndirRef(d.ref, d.ad)
     if (r === 'yok') s.tost(d.ref ? `${d.ad} bulunamadı` : `${d.ad} örnek kayıt, dosyası yok`)
     else s.tost(r === 'tamam' ? `${d.ad} indirildi` : `Kaydedildi: İndirilenler/${r.split(/[\\/]/).pop()}`)
-  }
-  const dosyaAc = async (d: Dosya) => {
-    if (d.tur === 'pdf' || d.tur === 'gorsel') {
-      if (!d.ref) { s.tost(`${d.ad} örnek kayıt, dosyası yok`); return }
-      setOnizle(d)
-      return
-    }
-    await dosyaIndir_(d)
   }
   const ac = (k: string) => setAcik((a) => (a.includes(k) ? a : [...a, k]))
   const katla = (k: string) => setAcik((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]))
@@ -196,7 +192,7 @@ export default function Arsiv() {
   }
   const yolParca: [string, Yol][] = yol.sezon ? [[sezonAd(yol.sezon), { sezon: yol.sezon, birim: null, alan: null, kisi: null }]] : []
   if (yol.sezon && yol.birim) yolParca.push([yol.birim === 'taahhutname' ? 'Taahhütnameler' : (KISA[yol.birim] ?? yol.birim), { sezon: yol.sezon, birim: yol.birim, alan: null, kisi: null }])
-  if (yol.alan) yolParca.push([yol.alan, { sezon: yol.sezon, birim: yol.birim, alan: yol.alan, kisi: null }])
+  if (yol.alan) yolParca.push([alanAdi(yol.alan), { sezon: yol.sezon, birim: yol.birim, alan: yol.alan, kisi: null }])
   if (yol.kisi) yolParca.push([kisiAdi(yol.kisi), yol])
   return (
     <>
@@ -215,17 +211,17 @@ export default function Arsiv() {
               {sezonlar.map((z) => (
                 <div key={z.id}>
                   {dugum({ y: { sezon: z.id, birim: null, alan: null, kisi: null }, ad: z.ad, ikon: z.aktif ? 'folder-open' : 'archive', renk: z.aktif ? '#2E9E5B' : '#8E8E93', derinlik: 0, acKey: z.id, cocuk: true })}
-                  {acik.includes(z.id) && [...BIRIM_SIRA, 'ttr'].map((bi) => {
+                  {acik.includes(z.id) && [...BIRIM_SIRA, 'foto', 'ttr'].map((bi) => {
                     const al = alanlar(bi); const k = `${z.id}/${bi}`
                     return (
                       <div key={bi}>
-                        {dugum({ y: { sezon: z.id, birim: bi, alan: null, kisi: null }, ad: KISA[bi], ikon: bi === 'ttr' ? 'scroll-text' : 'folder', renk: bi === 'ttr' ? '#C9A227' : birim(bi as BirimId).renk, derinlik: 1, acKey: k, cocuk: al.length > 0 })}
+                        {dugum({ y: { sezon: z.id, birim: bi, alan: null, kisi: null }, ad: KISA[bi], ikon: bi === 'ttr' ? 'scroll-text' : bi === 'foto' ? 'image' : 'folder', renk: bi === 'ttr' ? '#C9A227' : bi === 'foto' ? '#3E7BE0' : birim(bi as BirimId).renk, derinlik: 1, acKey: k, cocuk: al.length > 0 })}
                         {acik.includes(k) && al.map((a) => {
                           const ak = `${k}/${a}`
                           const kisiler = alanKisileri(z.id, bi, a)
                           return (
                             <div key={a}>
-                              {dugum({ y: { sezon: z.id, birim: bi, alan: a, kisi: null }, ad: a, ikon: 'folder', renk: 'var(--soluk)', derinlik: 2, acKey: ak, cocuk: kisiler.length > 0 })}
+                              {dugum({ y: { sezon: z.id, birim: bi, alan: a, kisi: null }, ad: alanAdi(a), ikon: 'folder', renk: 'var(--soluk)', derinlik: 2, acKey: ak, cocuk: kisiler.length > 0 })}
                               {acik.includes(ak) && kisiler.map((ks) => (
                                 <Fragment key={ks.id}>{dugum({ y: { sezon: z.id, birim: bi, alan: a, kisi: ks.id }, ad: ks.ad, ikon: 'user', renk: 'var(--soluk)', derinlik: 3 })}</Fragment>
                               ))}
@@ -262,7 +258,7 @@ export default function Arsiv() {
             {gorunum === 'izgara' ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: 10 }}>
                 {liste.map((d) => {
-                  const [ik, c] = DOSYA_IKON[d.tur]
+                  const [ik, c] = dosyaIkonu(d)
                   const tasi = tasiyabilir(d)
                   return (
                     <div
@@ -277,8 +273,9 @@ export default function Arsiv() {
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void dosyaAc(d) } }}
                       style={{ cursor: 'pointer' }}
                     >
-                      <div style={{ height: 74, borderRadius: 9, display: 'grid', placeItems: 'center', position: 'relative', background: `color-mix(in srgb, ${c} 10%, var(--panel2))` }}>
+                      <div className="dosya-gorsel" style={{ background: `color-mix(in srgb, ${c} 10%, var(--panel2))` }}>
                         <I n={ik} s={30} c={c} w={1.6} />
+                        <KucukGorsel e={d} />
                         {d.etiket && <span className={`dosya-etiket ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}
                         {tasi && (
                           <button
@@ -301,9 +298,9 @@ export default function Arsiv() {
               </div>
             ) : liste.length > 0 && (
               <div className="blok" style={{ padding: '4px 14px' }}>
-                <table className="tablo"><thead><tr><th>Ad</th><th>Klasör</th><th>Yükleyen</th><th>Tarih</th><th>Boyut</th>{kaptan && <th />}</tr></thead>
+                <table className="tablo ar-liste"><thead><tr><th>Ad</th><th className="ar-s-klasor">Klasör</th><th className="ar-s-kisi">Yükleyen</th><th className="ar-s-tarih">Tarih</th><th className="ar-s-boyut">Boyut</th>{kaptan && <th className="ar-s-tasi" />}</tr></thead>
                   <tbody>{liste.map((d) => {
-                    const [ik, c] = DOSYA_IKON[d.tur]
+                    const [ik, c] = dosyaIkonu(d)
                     const tasi = tasiyabilir(d)
                     return (
                       <tr
@@ -314,13 +311,13 @@ export default function Arsiv() {
                         onClick={() => void dosyaAc(d)}
                         style={{ cursor: 'pointer' }}
                       >
-                        <td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} /><b style={{ fontWeight: 550 }}>{d.ad}</b>{d.etiket && <span className={`dosya-etiket-satir ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}</span></td>
-                        <td className="etk">{yolYazi(d)}</td>
-                        <td>{kisiAdi(d.yukleyen, d)}</td>
+                        <td title={d.ad}><span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><I n={ik} s={15} c={c} style={{ flexShrink: 0 }} /><b style={{ fontWeight: 550, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>{d.etiket && <span className={`dosya-etiket-satir ${d.etiket === 'Eski tasarım' ? 'eski' : d.etiket === 'Güncel' ? 'guncel' : ''}`}>{d.etiket}</span>}</span></td>
+                        <td className="etk ar-s-klasor" title={yolYazi(d)}>{yolYazi(d)}</td>
+                        <td className="ar-s-kisi">{kisiAdi(d.yukleyen, d)}</td>
                         <td className="etk">{tr.kisa(d.tarih)}{d.saat ? ` ${d.saat}` : ''}</td>
                         <td className="etk">{d.boyut}</td>
                         {kaptan && (
-                          <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                          <td className="ar-s-tasi" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                             {tasi && <button type="button" className="btn ince kucuk" onClick={() => setTasiDosya(d)}><I n="folder" s={12} /> Taşı</button>}
                           </td>
                         )}
@@ -334,7 +331,7 @@ export default function Arsiv() {
           </div>
         </div>
       </div>
-      {onizle && <DosyaOnizleme d={onizle} kapat={() => setOnizle(null)} indir={(b) => void dosyaIndir_(onizle, b)} />}
+      {onizle && <DosyaOnizleme d={{ ...onizle, yukleyenAd: kisiAdi(onizle.yukleyen, onizle) }} liste={liste.filter((x) => x.ref && onizlenir(x)).map((x) => ({ ...x, yukleyenAd: kisiAdi(x.yukleyen, x) }))} kapat={() => setOnizle(null)} />}
       {tasiDosya && (
         <DosyaTasiPencere
           d={tasiDosya}
@@ -377,7 +374,7 @@ function DosyaTasiPencere({
   const [bi, setBi] = useState(mevcut.birim)
   const [alan, setAlan] = useState(mevcut.alan ?? '')
   const [kisi, setKisi] = useState(mevcut.kisi ?? d.yukleyen)
-  const izinliBirimler = ana ? [...BIRIM_SIRA, 'ttr'] : [benBirim, 'genel']
+  const izinliBirimler = ana ? [...BIRIM_SIRA, 'foto', 'ttr'] : [benBirim, 'genel']
   const altListe = alanlar(bi)
   const kisiSecenekleri = uyeler
     .filter((u) => bi === 'genel' || bi === 'ttr' || u.birim === bi || u.id === kisi)
@@ -410,74 +407,6 @@ function DosyaTasiPencere({
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
         <button type="button" className="btn ince" onClick={kapat}>Vazgeç</button>
         <button type="button" className="btn" onClick={() => tasi({ sezon, birim: bi, alan: alan || null, kisi: kisi || null })}><I n="check" s={14} /> Taşı</button>
-      </div>
-    </Pencere>
-  )
-}
-
-function DosyaOnizleme({ d, kapat, indir }: { d: Dosya; kapat: () => void; indir: (blob?: Blob | null) => void }) {
-  const s = useS()
-  const tr = useTarih()
-  const [url, setUrl] = useState<string | null>(null)
-  const [blob, setBlob] = useState<Blob | null>(null)
-  const [durum, setDurum] = useState<'yukleniyor' | 'hazir' | 'hata'>('yukleniyor')
-  const [tamEkran, setTamEkran] = useState(false)
-  const [ik, c] = DOSYA_IKON[d.tur]
-
-  useEffect(() => {
-    let iptal = false
-    let nesneUrl: string | null = null
-    setDurum('yukleniyor')
-    setUrl(null)
-    setBlob(null)
-    ;(async () => {
-      if (!d.ref) { if (!iptal) setDurum('hata'); return }
-      const b = await dosyaOku(d.ref)
-      if (iptal) return
-      if (!b) { setDurum('hata'); return }
-      const tipli = d.tur === 'pdf' ? new Blob([b], { type: 'application/pdf' }) : b
-      nesneUrl = URL.createObjectURL(tipli)
-      setBlob(tipli)
-      setUrl(nesneUrl)
-      setDurum('hazir')
-    })()
-    return () => { iptal = true; if (nesneUrl) URL.revokeObjectURL(nesneUrl) }
-  }, [d.ref, d.tur])
-
-  return (
-    <Pencere kapat={kapat} sinif={`onizleme ${tamEkran ? 'tam' : ''}`} genislik={1020} style={{ width: undefined }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingRight: 36, flexShrink: 0 }}>
-        <span style={{ width: 34, height: 34, borderRadius: 9, display: 'grid', placeItems: 'center', flexShrink: 0, background: `color-mix(in srgb, ${c} 14%, var(--panel2))` }}>
-          <I n={ik} s={18} c={c} />
-        </span>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <b style={{ display: 'block', fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.ad}</b>
-          <div className="etk" style={{ fontSize: 12 }}>
-            {d.yukleyenAd ?? s.uye(d.yukleyen)?.ad ?? 'Üye'} · {tr.kisa(d.tarih)}{d.saat ? ` ${d.saat}` : ''} · {d.boyut}
-          </div>
-        </div>
-        {d.tur !== 'pdf' && (
-          <button type="button" className="btn ince kucuk tam-ekran-btn" title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'} onClick={() => setTamEkran((v) => !v)}>
-            <I n={tamEkran ? 'minimize' : 'maximize'} s={14} /> {tamEkran ? 'Küçült' : 'Tam ekran'}
-          </button>
-        )}
-        <button type="button" className="btn kucuk" disabled={durum === 'yukleniyor'} onClick={() => indir(blob)}>
-          <I n="download" s={14} /> İndir
-        </button>
-      </div>
-      <div className="onizleme-kutu">
-        {durum === 'yukleniyor' && <div className="etk">Önizleme yükleniyor…</div>}
-        {durum === 'hata' && <div className="etk">Dosya önizlenemedi. İstersen doğrudan indirebilirsin.</div>}
-        {durum === 'hazir' && blob && d.tur === 'pdf' && (
-          <Suspense fallback={<div className="etk">PDF görüntüleyici yükleniyor…</div>}>
-            <PdfGoruntuleyici blob={blob} tamEkran={tamEkran} tamEkranDegis={() => setTamEkran((v) => !v)} />
-          </Suspense>
-        )}
-        {durum === 'hazir' && url && d.tur === 'gorsel' && (
-          <GorselGoruntuleyici>
-            {(stil) => <img src={url} alt={d.ad} draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', ...stil }} />}
-          </GorselGoruntuleyici>
-        )}
       </div>
     </Pencere>
   )

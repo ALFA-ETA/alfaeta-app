@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aktifSezon, aktifSezonGuncelle, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gun, sezonTeslimleri, TOPLANTI_RENK, VARSAYILAN_TAKVIM_NOT, VARSAYILAN_YARISMA, type BirimId, type Ek, type Etkinlik, type Gorev, type Test } from '../data/demo'
 import { TTR_DURUM, ttrHiz, ttrListesi, ttrTeslim } from '../data/ttr'
-import { duyuruGorur, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
+import { duyuruGorur, etkinlikBenim, etkinlikGorur, siraliEtkinlik, yeniId } from '../hesap'
 import { beniEtiketliyor } from '../etiket'
 import { asamaYap, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitDugmeleri, yanitVerilir } from '../yanit'
@@ -47,13 +47,13 @@ export default function Bugun() {
     ...(bt.gorev ? onaylar : []).map((g) => ({ id: `kon-${gorevAnahtar(g)}-${g.asamaZaman ?? ''}`, ik: 'check', u: s.uye(g.atanan), baslik: `Onayını bekliyor: ${g.baslik}`, alt: s.uye(g.atanan)?.ad ?? '', zaman: yerelZaman(g.asamaZaman ?? `${b}T00:00`), git: () => gorevAc(g) })),
     // Kritik arıza: arızanın birimi ve bütün kaptanlar (sunucudaki ariza_bildirim ile aynı kural)
     ...veri.testler.filter((x) => x.tur === 'ariza' && x.onem === 'kritik' && x.sonuc !== 'cozuldu' && x.gecmis?.[0]?.kisi !== ben!.id && (s.kaptan || x.birim === 'genel' || x.birim === ben!.birim)).map((x) => ({ id: `a-${x.id}`, ik: 'alert', u: s.uye(x.gecmis?.[0]?.kisi ?? ''), baslik: `Kritik arıza: ${x.baslik}`, alt: [birim(x.birim).kisa, x.altSistem].filter(Boolean).join(' · '), zaman: `${x.tarih}T${x.saat || '00:00'}`, git: () => s.git({ sayfa: 'test', sekme: x.id }) })),
-    // Gelemeyenler bütün kaptanlara nedeniyle düşer
+    // Gelemeyenler nedeniyle düşer: genel çalışmada bütün kaptanlara, birim çalışmasında o birimin kaptanına ve takım kaptanına (0028, yanit_bildirim)
     ...(s.kaptan ? veri.yanitlar ?? [] : []).filter((y) => y.yanit === 'gelmez' && y.uye !== ben!.id).flatMap((y) => {
       const e = veri.etkinlikler.find((x) => x.id === y.etkinlik), u = s.uye(y.uye)
-      return e && u && e.tarih >= b ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
+      return e && u && e.tarih >= b && (ben!.rol === 'ana' || etkinlikBenim(e, ben!)) ? [{ id: `yan-${y.id}-${y.zaman}`, ik: 'calendar', u, baslik: `${u.ad} gelemiyor: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} · ${y.neden ?? ''}`, zaman: yerelZaman(y.zaman), git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }] : []
     }),
-    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı: haftalık toplantı diğerlerini gizlemesin
-    ...siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && e.toplanti && e.tarih >= b && etkinlikGorur(e, ben!))).slice(0, 2).map((e) => ({ id: `t-${e.id}`, ik: 'users', u: s.uye(e.duzenleyen), baslik: `Toplantı: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) })),
+    // Serinin sonraki toplantılarında "simdi" kapalıdır, onlar bir hafta kala görünür. En yakın iki toplantı ve iki çalışma: haftalık kayıtlar diğerlerini gizlemesin
+    ...[true, false].flatMap((top) => siraliEtkinlik(veri.etkinlikler.filter((e) => bt.toplanti && (e.hatirlat?.simdi !== false || (e.seri && e.tarih <= gun(7))) && !e.etkinlik && !!e.toplanti === top && (top || e.duzenleyen !== ben!.id) && e.tarih >= b && etkinlikBenim(e, ben!))).slice(0, 2).map((e) => ({ id: `${top ? 't' : 'c'}-${e.id}`, ik: top ? 'users' : 'calendar', u: s.uye(e.duzenleyen), baslik: `${top ? 'Toplantı' : 'Çalışma'}: ${e.baslik}`, alt: `${tr.kisa(e.tarih)} ${e.saat} · ${yerYazi(e)}`, zaman: `${e.tarih}T${e.saat}`, git: () => s.git({ sayfa: 'takvim', sekme: e.id }) }))),
   ]
   const gecTTR = ttrListesi(veri).filter((x) => x.durum !== 'bitti' && x.son < b && (x.sorumlu.includes(ben!.id) || ben!.rol !== 'uye'))
   tumBildirim.push(...gecTTR.map((x) => ({ id: `ttr-${x.id}-${x.son}`, ik: 'alert', u: undefined, baslik: `TTR: ${x.ad} bölümü gecikti`, alt: `Son gün ${tr.kisa(x.son)} · ${x.sorumlu.map((id) => s.uye(id)?.ad.split(' ')[0]).join(', ') || 'sorumlu yok'}`, zaman: `${x.son}T00:00`, git: () => s.git({ sayfa: 'ttr', sekme: x.id }) })))
@@ -229,6 +229,12 @@ function RaporTakvimPencere({
   const isoGun = (g: number) => `${yil}-${String(ayNo + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`
   const gunEtkinlikleri = (iso: string) => tumCalismalar.filter((e) => e.tarih === iso)
   const seciliGunCalismalari = gunEtkinlikleri(gunSec)
+  // Güne tıklamak yeter: tek çalışma (ya da hiç) varsa hemen seçilir, birden çoksa aşağıdan sorulur
+  const gunTikla = (iso: string) => {
+    const l = gunEtkinlikleri(iso)
+    if (l.length > 1) return setGunSec(iso)
+    sec(iso, l[0]?.id ?? ''); kapat()
+  }
 
   return (
     <Pencere kapat={kapat} genislik={600}>
@@ -238,7 +244,7 @@ function RaporTakvimPencere({
           <button type="button" className="ikon-btn" aria-label="Önceki ay" onClick={() => setAy(new Date(yil, ayNo - 1, 1))}><I n="chevron-left" s={16} /></button>
           <b style={{ minWidth: 118, textAlign: 'center', fontSize: 13.5 }}>{RAPOR_AYLAR[ayNo]} {yil}</b>
           <button type="button" className="ikon-btn" aria-label="Sonraki ay" onClick={() => setAy(new Date(yil, ayNo + 1, 1))}><I n="chevron-right" s={16} /></button>
-          <button type="button" className="btn ince kucuk" onClick={() => { const simdi = new Date(`${bugun}T12:00`); setAy(new Date(simdi.getFullYear(), simdi.getMonth(), 1)); setGunSec(bugun) }}>Bugün</button>
+          <button type="button" className="btn ince kucuk" onClick={() => { const simdi = new Date(`${bugun}T12:00`); setAy(new Date(simdi.getFullYear(), simdi.getMonth(), 1)); gunTikla(bugun) }}>Bugün</button>
         </div>
       </div>
 
@@ -257,8 +263,8 @@ function RaporTakvimPencere({
               role="button"
               tabIndex={gelecek ? -1 : 0}
               className={`rt-hucre ${secili ? 'secili' : ''} ${bugunMu ? 'bugun' : ''} ${gelecek ? 'pasif' : ''}`}
-              onClick={() => { if (!gelecek) setGunSec(iso) }}
-              onKeyDown={(e) => { if (!gelecek && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setGunSec(iso) } }}
+              onClick={() => { if (!gelecek) gunTikla(iso) }}
+              onKeyDown={(e) => { if (!gelecek && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gunTikla(iso) } }}
             >
               <span className="rt-no">{g}</span>
               {liste.slice(0, 2).map((ev) => {
@@ -282,7 +288,7 @@ function RaporTakvimPencere({
         })}
       </div>
 
-      <div className="rt-alt">
+      {seciliGunCalismalari.length > 1 && <div className="rt-alt">
         <div className="etk" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
           {tr.kisaGun(gunSec)} {tr.kisa(gunSec)} · Çalışma seç
         </div>
@@ -319,7 +325,7 @@ function RaporTakvimPencere({
             {seciliTarih === gunSec && !seciliCalisma && <I n="check" s={15} c="var(--ton-yazi)" />}
           </button>
         </div>
-      </div>
+      </div>}
     </Pencere>
   )
 }
@@ -365,7 +371,7 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
     s.guncelle((v) => ({
       ...v,
       raporlar: [{ id, uye: ben!.id, tarih: kayitTarih, calisma: calisma || undefined, metin: metin.trim(), ekler }, ...v.raporlar],
-      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, yukleyen: ben!.id, yukleyenAd: ben!.ad, tarih: kayitTarih, saat: kayitSaat, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
+      dosyalar: [...ekler.map((x, i) => ({ id: `${id}f${i}`, ad: x.ad, klasor: 'rapor', tur: x.tur, boyut: x.boyut, ref: x.ref, kucuk: x.kucuk, yukleyen: ben!.id, yukleyenAd: ben!.ad, tarih: kayitTarih, saat: kayitSaat, rapor: id, sezon: aktifSezon(v).id, ...(alan ? { alan } : {}) })), ...v.dosyalar],
     }))
     setMetin(''); setEkler([])
     s.kaydet('rapor', 'Haftalık rapor yazdı', `${metin.trim().slice(0, 80)}${ekler.length ? `, ${ekler.length} ek` : ''}`)
@@ -419,10 +425,10 @@ export function RaporFormu({ kapat }: { kapat?: () => void }) {
         />
       )}
       <textarea className="alan" placeholder="Bu hafta ne yaptın, ne kaldı? Bir iki cümle yeter." value={metin} onChange={(e) => setMetin(e.target.value)} />
-      {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
+      {ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 8 }}>{ekler.map((x, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><EkKart e={x} liste={ekler} /><button className="ikon-btn" style={{ width: 22, height: 22 }} onClick={() => setEkler(ekler.filter((_, j) => j !== i))}><I n="x" s={12} /></button></span>)}</div>}
       <div className="rapor-alt" style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
         <button className="btn ince" onClick={() => dosyaRef.current?.click()} title={t('Dosya ekle')}><I n="plus" s={15} /> {yukleniyor ? 'Yükleniyor…' : t('Dosya ekle')}</button>
-        <input ref={dosyaRef} type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setYukleniyor(true); const l = await ekleriYukle(f, `rapor/${ben!.id}`, s.tost); setYukleniyor(false); setEkler((x) => [...x, ...l]) }} />
+        <input ref={dosyaRef} type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setYukleniyor(true); const l = await ekleriYukle(f, `rapor/${ben!.id}`, s.tost, ben!.id); setYukleniyor(false); setEkler((x) => [...x, ...l]) }} />
         <span className="etk">Fotoğraflar küçültülerek saklanır</span>
         <button className="sag btn" onClick={gonder}><I n="send" s={14} /> {t('Gönder')}</button>
       </div>

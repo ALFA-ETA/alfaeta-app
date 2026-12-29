@@ -1,6 +1,7 @@
 // ZETA AI istemci katmanı: online modda Supabase Edge Function ('zeta') çağrılır,
 // API anahtarı henüz kurulmadıysa veya demo modundaysa yerel arama motoruna (botEnvanter + yerel indeks) düşer.
 import { botCevap } from './botEnvanter'
+import { etkinlikBenim } from './hesap'
 import { bugunStr, gorevBittiMi, type BirimId, type DemoVeri, type Uye } from './data/demo'
 import { ONLINE, sb } from './online'
 
@@ -40,7 +41,8 @@ function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, ben
   // Takvim / çalışma / görev soruları
   if (q.includes('görev') || q.includes('gorev') || q.includes('çalışma') || q.includes('calisma') || q.includes('takvim')) {
     const bugun = bugunStr()
-    const yaklasan = veri.etkinlikler.filter((e) => e.tarih >= bugun).sort((a, b) => a.tarih.localeCompare(b.tarih)).slice(0, 5)
+    const ben = veri.uyeler.find((u) => u.id === benId)
+    const yaklasan = veri.etkinlikler.filter((e) => e.tarih >= bugun && (!ben || etkinlikBenim(e, ben))).sort((a, b) => a.tarih.localeCompare(b.tarih)).slice(0, 5)
     const acikGorev = veri.gorevler.filter((g) => (!benId || g.atanan === benId) && !gorevBittiMi(veri, g))
     const parcalar: string[] = []
     if (yaklasan.length) parcalar.push(`Yaklaşan takvim (${yaklasan.length}):\n` + yaklasan.map((e) => `• ${e.tarih} ${e.saat} — ${e.baslik}${e.yer ? ` (${e.yer})` : ''}`).join('\n'))

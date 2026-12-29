@@ -54,9 +54,9 @@ export interface Uye {
   aydinlatma?: { surum: number; zaman: string }
   /** ZETA'ya yazdıklarının yurt dışındaki yapay zekâ hizmetlerine gitmesine açık rızası; geri alınca silinir */
   zetaIzin?: { surum: number; zaman: string }
-  /** Geçmiş sezonlarda kazanılan sezona özel (tek seferlik) rozetler: sezon adı -> rozet id listesi */
+  /** Geçmiş sezonların rozetleri: sezon adı -> rozet listesi. Kademeli rozet "gorev:3", tek seferlik "ilk-rapor" biçiminde */
   sezonRozetler?: Record<string, string[]>
-  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti */
+  /** Başka birimlerin de profil kartında rozetleri doğru görebilmesi için kendi hesapladığı rozet sayaç özeti. "sezon" anahtarı sayıların ait olduğu sezonun başlangıç yılıdır */
   rozetOzet?: Record<string, number>
   /** Kullanıcının cihazlar arası eşitlenen görünüm ve kişisel tercihleri */
   gorunum?: UyeGorunum
@@ -108,7 +108,7 @@ export const gorevAsama = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev):
   gorevBittiMi(v, g) ? 'bitti' : g.asama ?? 'bekliyor'
 export const gorevBitisTarihi = (v: { gorevler: Gorev[]; testler: Test[] }, g: Gorev): string | undefined =>
   g.bitis ?? (g.grup ? v.gorevler.find((x) => x.grup === g.grup && x.bitis)?.bitis : undefined) ?? gorevTesti(v, g)?.tarih
-export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
+export interface Ek { ad: string; tur: 'pdf' | 'gorsel' | 'tablo' | 'cad' | 'belge'; boyut: string; /** Resim ve videoların küçük görseli (depo referansı) */ kucuk?: string; /** Ekleyen üye ve an (YYYY-AA-GGTSS:DD), görüntüleyicide gösterilir */ yukleyen?: string; yuklendi?: string; /** Dosyanın depodaki yeri (depo.ts: idb: ya da sb:). Eski demo kayıtlarında yok. */ ref?: string }
 export interface Rapor { id: string; uye: string; tarih: string; calisma?: string; metin: string; ekler: Ek[] }
 export interface Etkinlik {
   id: string; tarih: string; saat: string; bitis: string; baslik: string; birim: BirimId; toplanti?: boolean
@@ -155,7 +155,7 @@ export interface Test {
   gecmis?: TestGecmis[]
 }
 /** klasor: birim id, 'rapor' (rapor eki, yükleyenin birimine düşer) ya da 'ttr'. sezon yoksa aktif sezon. */
-export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; yukleyen: string; /** Üye hesabı silinse bile arşivde kişi adı ve klasörü korunsun */ yukleyenAd?: string; tarih: string; /** Yüklenme saati (SS:DD) */ saat?: string; rapor?: string; sezon?: string; alan?: string; /** Arşiv durum etiketi (ör. Güncel, Eski tasarım, Referans) */ etiket?: string; /** Metin/kod/CSV/PDF dosyalarından çıkarılan kısa içerik özeti (ZETA araması için) */ ozet?: string }
+export interface Dosya { id: string; ad: string; klasor: string; tur: Ek['tur']; boyut: string; ref?: string; kucuk?: string; yukleyen: string; /** Üye hesabı silinse bile arşivde kişi adı ve klasörü korunsun */ yukleyenAd?: string; tarih: string; /** Yüklenme saati (SS:DD) */ saat?: string; rapor?: string; sezon?: string; alan?: string; /** Arşiv durum etiketi (ör. Güncel, Eski tasarım, Referans) */ etiket?: string; /** Metin/kod/CSV/PDF dosyalarından çıkarılan kısa içerik özeti (ZETA araması için) */ ozet?: string }
 /** Geçmiş sezon kadrosundaki kişi: hesabı varsa uye alanıyla hesaba bağlıdır, yoksa sadece isim kaydıdır. */
 export type KadroDurum = 'tam' | 'yari' | 'ayrildi'
 export const KADRO_DURUM: Record<KadroDurum, string> = { tam: 'Sezon boyu', yari: 'Yarı dönemde ayrıldı', ayrildi: 'Sezon içinde ayrıldı' }
@@ -176,7 +176,7 @@ export const VARSAYILAN_PIST_KONTROL: PistKontrolOge[] = [
   { id: 'pk-guv', ad: 'Yangın söndürücü, yalıtımlı eldiven ve pilot ekipmanı', birim: 'genel', tamam: false },
   { id: 'pk-ttr', ad: 'TTR, elektrik şeması ve teknik kontrol belgeleri hazır', birim: 'genel', tamam: false },
 ]
-export interface Sezon { id: string; ad: string; aktif: boolean; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
+export interface Sezon { id: string; ad: string; aktif: boolean; /** Bu sezona geçildiği an (YYYY-AA-GGTSS:DD): rozet sayaçları buradan başlar */ baslangic?: string; kaptan: string; arac?: string; sonuc?: string; uyeSayisi?: number; aciklama?: string; kadro?: KadroKisi[]; yarisma?: string; takvimNot?: string; teslimler?: Teslim[]; sinavlar?: SinavHaftasi[]; pistKontrol?: PistKontrolOge[]; aracModu?: AracKurulum; taahhutnameSablon?: TaahhutnameSablon; ozet?: { ad: string; deger: string }[] }
 /** Sezonun yarışma takvimi. yaris=true olan tarih Bugün'deki "Yarış haftasına" sayacını besler. */
 /** Takvimde görünen sınav dönemi (vize, final). bas ve son dahildir. */
 export interface SinavHaftasi { id: string; ad: string; bas: string; son: string }

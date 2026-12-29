@@ -8,6 +8,12 @@ export function etkinlikGorur(e: Etkinlik, u: Uye) {
   return e.birim === 'genel' || e.birim === u.birim
 }
 
+/** Kayıt kişiyi ilgilendiriyor mu: genel, kendi birimi ya da kendi düzenlediği. Bildirim yalnız buna gider (0028'deki kural ile aynı) */
+export function etkinlikBenim(e: Etkinlik, u: Uye) {
+  const k = e.toplanti ? e.katilimci : e.birim
+  return k === 'genel' || k === u.birim || (k === 'kaptanlar' && u.rol !== 'uye') || e.duzenleyen === u.id
+}
+
 export function katilim(v: DemoVeri, u: Uye) {
   const b = bugunStr()
   const gecmis = v.etkinlikler.filter((e) => e.tarih < b && !e.toplanti && !e.etkinlik && v.yoklama[e.id])
@@ -23,7 +29,7 @@ export const yeniId = (on: string) => `${on}${Date.now().toString(36)}${Math.flo
 
 export function davetKodu() {
   const h = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const p = () => Array.from({ length: 4 }, () => h[Math.floor(Math.random() * h.length)]).join('')
+  const p = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => h[x % h.length]).join('')
   return `AE-${p()}-${p()}`
 }
 

@@ -3,6 +3,7 @@
 //  - Online: Supabase Storage, özel "dosyalar" kovası → "sb:<yol>" (takım üyeleri imzalı, süreli adresle açar)
 //  - Online, büyük dosyalar: Azure Blob → "az:<yol>" (VITE_AZURE=1 iken; adresi az-imza işlevi verir, kurallar 0027'de)
 // Eski kayıtlarda data: ya da http adresi olabilir, olduğu gibi kullanılır.
+import { videoMu } from './medya'
 import { ONLINE, sb } from './online'
 
 const DB = 'alfaeta-ses', DEPO = 'kayitlar' // sesli mesajlar için açılan veritabanı, tüm dosyalar için kullanılır
@@ -12,6 +13,7 @@ export const AZ_ACIK = ONLINE && import.meta.env.VITE_AZURE === '1'
 const AZ_SINIR = 500 * 1024 * 1024 // 0027'deki sınırla aynı; indirirken dosyanın tamamı belleğe alınır
 /** Arşiv, rapor ve TTR dosyaları hep Azure'a; sohbet ve test ekleri 5 MB'tan büyükse. Kalanlar Supabase'de. */
 const azureMi = (klasor: string, boyut: number) => AZ_ACIK && boyut > 0 && (/^(arsiv|rapor|ttr)\//.test(klasor) || (/^(kanal|test)(\/|$)/.test(klasor) && boyut > 5 * 1024 * 1024))
+export const VIDEO_SINIR = 25 * 1024 * 1024 // yalnız Supabase'e gidenlere: ücretsiz depo toplam 1 GB, videolar onu hızla doldurur
 
 function ac(): Promise<IDBDatabase> {
   return new Promise((ok, hata) => {
@@ -40,6 +42,7 @@ async function azImza(islem: 'oku' | 'yukle', yol: string, boyut?: number): Prom
 export async function dosyaYukle(blob: Blob, ad: string, klasor: string): Promise<string> {
   const azure = azureMi(klasor, blob.size), sinir = azure ? AZ_SINIR : DOSYA_SINIR
   if (blob.size > sinir) throw new Error(`Dosya ${Math.round(sinir / 1048576)} MB sınırını aşıyor`)
+  if (!azure && videoMu(ad) && blob.size > VIDEO_SINIR) throw new Error(`Video ${VIDEO_SINIR / 1048576} MB sınırını aşıyor. Kısaltıp ya da düşük kalitede tekrar dene.`)
   const id = yeniAnahtar()
   if (ONLINE && sb) {
     const yol = `${guvenliKlasor(klasor)}/${id}-${guvenliAd(ad)}`
@@ -49,7 +52,7 @@ export async function dosyaYukle(blob: Blob, ad: string, klasor: string): Promis
       if (!r.ok) throw new Error(`Dosya yüklenemedi: Azure ${r.status}`)
       return `az:${yol}`
     }
-    const { error } = await sb.storage.from(KOVA).upload(yol, blob, { contentType: blob.type || undefined, upsert: false })
+    const { error } = await sb.storage.from(KOVA).upload(yol, blob, { contentType: blob.type || undefined, upsert: false, cacheControl: '31536000' })
     if (error) throw new Error(`Dosya yüklenemedi: ${error.message}`)
     return `sb:${yol}`
   }

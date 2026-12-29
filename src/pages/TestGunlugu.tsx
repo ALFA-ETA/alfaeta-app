@@ -4,11 +4,10 @@ import { useState, type ReactNode } from 'react'
 import { ALT_SISTEMLER, bugunStr, type BirimId, type Ek, type Olcum, type Test } from '../data/demo'
 import { ttrListesi } from '../data/ttr'
 import { yeniId } from '../hesap'
-import GorselGoruntuleyici from '../GorselGoruntuleyici'
+import DosyaOnizleme from '../DosyaOnizleme'
 import HizliAriza from '../hizliAriza'
 import { useS } from '../store'
 import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
-import TelemetriAnalizModal from '../TelemetriAnalizModal'
 
 export const SONUC: Record<Test['sonuc'], [string, string]> = {
   basarili: ['Başarılı', '#2E9E5B'], sorunlu: ['Sorunlu', '#E0782E'], acik: ['Açık arıza', '#D93838'], inceleniyor: ['İnceleniyor', '#E5A11B'], cozuldu: ['Çözüldü', '#3E7BE0'],
@@ -42,7 +41,6 @@ export default function TestGunlugu() {
   const [ara, setAra] = useState('')
   const [sec, setSec] = useState<string | null>(s.konum.sayfa === 'test' && s.konum.sekme !== 'yeni' ? s.konum.sekme ?? null : null)
   const [yeni, setYeni] = useState<{ ilk: Partial<Test>; duzenle?: Test } | null>(s.konum.sekme === 'yeni' ? { ilk: {} } : null)
-  const [logAnalizAcik, setLogAnalizAcik] = useState(false)
   const [hizli, setHizli] = useState(false)
   const [foto, setFoto] = useState<Ek | null>(null)
   const [silOnay, setSilOnay] = useState<Test | null>(null)
@@ -58,7 +56,8 @@ export default function TestGunlugu() {
     s.guncelle((v) => ({ ...v, testler: v.testler.map((x) => (x.id === id ? { ...x, ...p, gecmis: [...(x.gecmis ?? []), { zaman: simdi(), kisi: ben!.id, metin, durum: p.sonuc }] } : x)) }))
   }
   const durumDegis = (x: Test, sonuc: Test['sonuc']) => { guncelle(x.id, { sonuc }, `durumu "${SONUC[sonuc][0]}" yaptı`); s.kaydet('test', `${x.baslik} kaydının durumunu ${SONUC[sonuc][0]} yaptı`); s.tost(`Durum: ${SONUC[sonuc][0]}`) }
-  const duzenleyebilir = (x: Test) => kaptan || x.birim === ben!.birim || x.yapanlar.includes(ben!.id)
+  // Veritabanında da aynı kural var (0029); diğer üyeler yalnız not ekler
+  const duzenleyebilir = (x: Test) => kaptan || x.yapanlar.includes(ben!.id)
   const sil = (x: Test) => {
     s.guncelle((v) => ({ ...v, testler: v.testler.filter((y) => y.id !== x.id) }))
     s.kaydet('test', `${x.tur === 'ariza' ? 'Arıza' : 'Test'} kaydını sildi: ${x.baslik}`)
@@ -72,7 +71,6 @@ export default function TestGunlugu() {
       <Ust baslik={t('Test Günlüğü')} alt={`${veri.testler.filter((x) => x.tur === 'test').length} test · ${acikAriza ? `${acikAriza} açık arıza` : 'açık arıza yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <Sekme secenek={[['hepsi', t('Tümü')], ['test', t('Testler')], ['ariza', t('Arızalar')]]} deger={tur} degis={setTur} />
-          <button type="button" className="btn ince" onClick={() => setLogAnalizAcik(true)}><I n="activity" s={15} /> CSV Analiz</button>
           <button type="button" className="btn ince" onClick={() => setHizli(true)}><I n="camera" s={15} /> Arıza bildir</button>
           <button className="btn" onClick={() => setYeni({ ilk: {} })}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
         </div>
@@ -172,8 +170,7 @@ export default function TestGunlugu() {
       </div>
       {yeni && <TestKayitFormu ilk={yeni.ilk} duzenle={yeni.duzenle} kapat={() => setYeni(null)} sec={setSec} />}
       {hizli && <HizliAriza kapat={() => setHizli(false)} kaydedildi={setSec} />}
-      {foto && <Pencere kapat={() => setFoto(null)} sinif="onizleme" genislik={1020} style={{ width: undefined }}><div><EkKart e={foto} /></div><div className="onizleme-kutu"><GorselGoruntuleyici>{(stil) => <DepoImg src={foto.ref} alt={foto.ad} draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', ...stil }} />}</GorselGoruntuleyici></div></Pencere>}
-      {logAnalizAcik && <TelemetriAnalizModal kapat={() => setLogAnalizAcik(false)} testeAktar={(ilk) => setYeni({ ilk })} />}
+      {foto && <DosyaOnizleme d={foto} liste={secili?.ekler.filter(fotoMu)} kapat={() => setFoto(null)} />}
       {silOnay && (
         <Pencere kapat={() => setSilOnay(null)} genislik={420}>
           <h2>Kaydı sil</h2>
@@ -293,7 +290,7 @@ export function TestKayitFormu({ ilk, duzenle, kapat, sec, gorevKilit }: { ilk: 
       </>}
       <div className="form-satir"><label>Dosya ve fotoğraf</label>
         <div className="etiket-satir">{ekler.map((x, i) => <EkKart key={i} e={x} />)}
-          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; const l = await ekleriYukle(f, 'test', s.tost); setEkler((x) => [...x, ...l]) }} /></label>
+          <label className="btn ince kucuk"><I n="paperclip" s={13} /> Ekle<input type="file" multiple hidden onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; const l = await ekleriYukle(f, 'test', s.tost, s.ben!.id); setEkler((x) => [...x, ...l]) }} /></label>
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={kaydet}>Kaydet</button></div>
