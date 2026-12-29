@@ -67,13 +67,17 @@ const LISTELER: Liste[] = [
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
   { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
   { anahtar: 'yanitlar', tablo: 'calisma_yanitlari', dizi: 'sona', id: ID, sil: true, yeni: true },
+  { anahtar: 'sponsorAdaylari', tablo: 'sponsor_adaylari', dizi: 'basa', id: ID, yeni: true },
+  { anahtar: 'sponsorYazilari', tablo: 'sponsor_yazilari', dizi: 'sona', id: ID, yeni: true },
+  // Adaylardan ve yazılardan sonra: sunucu sıraya giren metni onlardaki onaylı metinle karşılaştırır
+  { anahtar: 'sponsorGonderimleri', tablo: 'sponsor_gonderimleri', dizi: 'sona', id: ID, yeni: true },
 ]
 /** Son okumada sunucuda bulunamayan tablolar (migration uygulanmamış): dinlenmez, yazılmaz */
 const olmayan = new Set<string>()
 class TabloYok extends Error {}
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
-const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'site_haberler', 'site_hero', 'site_araclar', 'site_adres', 'site_iletisim', 'site_sponsor_sayfasi', 'site_sorular', 'site_gecmis', 'site_birimler', 'site_galeri', 'site_yarisma'] as const
+const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'site_haberler', 'site_hero', 'site_araclar', 'site_adres', 'site_iletisim', 'site_sponsor_sayfasi', 'site_sorular', 'site_gecmis', 'site_birimler', 'site_galeri', 'site_yarisma', 'sponsorKaliplari', 'sponsorGonderim', 'sponsorTanitim'] as const
 
 /** Sunucuda var olduğunu bildiğimiz kayıtlar: bunlar UPDATE ile, yeniler INSERT ile yazılır (RLS ekleme kuralı başkasının kaydına tepki vermeyi engellemesin) */
 const bilinen = new Set<string>()

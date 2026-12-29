@@ -20,8 +20,9 @@ import { yanitBul, YanitOzeti } from '../yanit'
 import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
 import { useBasvurular } from './SitePaneli'
 import { WebSitesi } from './WebSitesi'
+import { BirimSunumlari } from '../SponsorTanitim'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar' | 'sponsor'
 
 export default function Kaptan() {
   const s = useS()
@@ -31,7 +32,7 @@ export default function Kaptan() {
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
   const basvurular = useBasvurular()
   const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ...(s.veri.sponsorAdaylari ? [['sponsor', t('Sponsor mailleri')] as [Sk, string]] : []), ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
   if (ana) secenek.splice(-3, 3) // kaptanlarda yönetim Sezon ayarları'nda
   else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
     secenek.push(['emoji', t('Emojiler')])
@@ -60,6 +61,7 @@ export default function Kaptan() {
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
         {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
         {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
+        {sekme === 'sponsor' && <BirimSunumlari />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
