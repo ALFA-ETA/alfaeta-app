@@ -1,3 +1,4 @@
+import { ONLINE } from '../online'
 // Malzeme Listesi (Enes 03.12.2026): atölyedeki malzemeler, her birimin kendi listesi.
 // Herkes tüm birimlerin listesini görür. Bir birimin listesini SADECE o birimin üyeleri değiştirir (Enes 11.12.2026; takım kaptanı da yalnız okur).
 // Excel'den içe aktarma (MalzemeIceAktar) ve AlfaEta bot (kod/takma ad tanıma, "Bota sor") 11.12.2026.
@@ -7,9 +8,10 @@ import MalzemeIceAktar from './MalzemeIceAktar'
 import { birim, bugunStr, MALZEME_KATEGORI, malzemeDurum, type BirimId, type Malzeme, type MalzemeBirim } from '../data/demo'
 import { yeniId } from '../hesap'
 import { useS } from '../store'
-import { Av, I, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
+import { Av, DepoImg, EkKart, ekleriYukle, I, KucukGorsel, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
 import Siparisler, { MalzemeIste, miktarYaz, OLCU, siparisAsama, SiparisEylem, type Talep } from './MalzemeSiparis'
-import { zetaSor } from '../zeta'
+import { zetaFotoTani, zetaSor } from '../zeta'
+import { fotoKucult, ZetaSorDugme } from '../ZetaMetin'
 
 const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
 const DURUM: Record<'bitti' | 'az' | 'yeterli' | 'siparis' | 'talep', [string, string]> = {
@@ -93,11 +95,31 @@ export default function MalzemeSayfasi() {
     if (!duzenler(b) || seciliIdler.length === 0) return
     const silSet = new Set(seciliIdler)
     const silinenAdlar = birimin.filter((m) => silSet.has(m.id)).map((m) => m.ad)
-    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).filter((m) => !silSet.has(m.id)) }))
+    // Silme yok: seçilenler tek tek "Listeden kaldır" gibi arşive düşer, geçmişleri kayıtlarda kalır
+    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => silSet.has(m.id) ? { ...m, arsiv: true, gecmis: [...m.gecmis, { zaman: simdi(), kisi: ben!.id, metin: 'listeden kaldırdı (toplu)' }] } : m) }))
     const ozet = silinenAdlar.slice(0, 5).join(', ') + (silinenAdlar.length > 5 ? ` (+${silinenAdlar.length - 5})` : '')
     s.kaydet('malzeme', `${birim(b).kisa} listesinden ${silSet.size} malzeme sildi`, ozet)
-    s.tost(`${silSet.size} malzeme silindi`)
+    s.tost(`${silSet.size} malzeme listeden kaldırıldı`)
     secimiKapat()
+  }
+  const [topluKat, setTopluKat] = useState(false)
+  const topluKategori = (k: string) => {
+    const set = new Set(seciliIdler)
+    if (!duzenler(b) || !set.size || !k.trim()) return
+    s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => set.has(m.id) && m.kategori !== k ? { ...m, kategori: k, gecmis: [...m.gecmis, { zaman: simdi(), kisi: ben!.id, metin: `kategorisini "${k}" yaptı` }] } : m) }))
+    s.kaydet('malzeme', `${birim(b).kisa} listesinde ${set.size} malzemenin kategorisini değiştirdi`, k)
+    s.tost(`${set.size} malzeme "${k}" kategorisine taşındı`)
+    setTopluKat(false)
+  }
+  // Shift ile tıklayınca son tıklanan satırla arası seçilir (Excel'deki gibi)
+  const [sonTik, setSonTik] = useState<string | null>(null)
+  const satirTik = (id: string, shift: boolean) => {
+    const a = sonTik ? liste.findIndex((m) => m.id === sonTik) : -1, z = liste.findIndex((m) => m.id === id)
+    if (shift && a >= 0 && z >= 0) {
+      const ac = !secilenler.has(id)
+      setSecilenler((once) => { const y = new Set(once); liste.slice(Math.min(a, z), Math.max(a, z) + 1).forEach((m) => { if (ac) y.add(m.id); else y.delete(m.id) }); return y })
+    } else satirSecToggle(id)
+    setSonTik(id)
   }
 
   const guncelle = (id: string, p: Partial<Malzeme>, metin: string, degisim?: number) => s.guncelle((v) => ({ ...v, malzemeler: (v.malzemeler ?? []).map((m) => {
@@ -129,12 +151,13 @@ export default function MalzemeSayfasi() {
   }
   const excel = async () => {
     const { xlsxOlustur, dosyaIndir } = await import('../xlsx')
-    const bas = ['Malzeme', 'Kod', 'Takma ad', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Yer', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
+    // İlk üç sütun takımın envanter dosyasıyla aynı: çıktı olduğu gibi geri içe aktarılabilir
+    const bas = ['Parça adı', 'Parça kodu', 'Hangi kutuda', 'Takma ad', 'Kategori', 'Miktar', 'Ölçü', 'Eşik', 'Durum', 'Tedarikçi', 'Not'].map((v) => ({ v, stil: 'baslik' as const }))
     const stil = { bitti: 'kirmizi', az: 'sari', yeterli: 'yesil', siparis: 'sari', talep: 'sari' } as const
-    const satir = (m: Malzeme) => [m.ad, m.kod ?? '', m.takmaAd ?? '', m.kategori, m.miktar, m.olcu, m.min, { v: DURUM[gorunenDurum(m)][0], stil: stil[gorunenDurum(m)] }, m.yer ?? '', m.tedarikci ?? '', m.not ?? '']
-    const gen = [38, 12, 14, 20, 9, 8, 7, 16, 22, 18, 40]
+    const satir = (m: Malzeme) => [m.ad, m.kod ?? '', m.yer ?? '', m.takmaAd ?? '', m.kategori, m.miktar, m.olcu, m.min, { v: DURUM[gorunenDurum(m)][0], stil: stil[gorunenDurum(m)] }, m.tedarikci ?? '', m.not ?? '']
+    const gen = [38, 18, 14, 14, 20, 9, 8, 7, 16, 18, 40]
     const sayfalar = [
-      { ad: 'Alınacaklar', satirlar: [[...bas.slice(0, 1), { v: 'Birim', stil: 'baslik' as const }, ...bas.slice(1)], ...tum.filter(alinacak).map((m) => { const r = satir(m); return [r[0], birim(m.birim).kisa, ...r.slice(1)] })], genislik: [38, 12, ...gen.slice(1)] },
+      { ad: 'Alınacaklar', satirlar: [[...bas.slice(0, 3), { v: 'Birim', stil: 'baslik' as const }, ...bas.slice(3)], ...tum.filter(alinacak).map((m) => { const r = satir(m); return [...r.slice(0, 3), birim(m.birim).kisa, ...r.slice(3)] })], genislik: [...gen.slice(0, 3), 12, ...gen.slice(3)] },
       ...BIRIMLER_M.map((bi) => ({ ad: birim(bi).kisa, satirlar: [bas, ...tum.filter((m) => m.birim === bi).sort((x, y) => x.kategori.localeCompare(y.kategori, 'tr')).map(satir)], genislik: gen })),
     ]
     const ad = `Malzeme listesi ${tr.kisa(bugunStr())}.xlsx`
@@ -173,6 +196,7 @@ export default function MalzemeSayfasi() {
       <Ust baslik={t('Malzeme Listesi')} alt={sekme === 'siparis' ? (sipBirim === 'hepsi' ? 'Tüm birimler' : birim(sipBirim).ad) : `${birimin.length} kalem · ${say_(alinacak) ? `${say_(alinacak)} alınacak` : 'eksik yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn ince" aria-label="Diğer işlemler" title="Diğer işlemler" aria-haspopup="menu" onClick={(e) => { const k = e.currentTarget.getBoundingClientRect(); setMenu({ x: k.right - 250, y: k.bottom + 6 }) }}><I n="more" s={17} /></button>
+          <ZetaSorDugme soru="Malzeme listesinde eksik ve az kalan kalemler neler?" />
           {sekme === 'stok' && duzenler(b) && <button className="btn ince" onClick={() => setYeni(true)}>Malzeme ekle</button>}
           {BIRIMLER_M.includes(ben!.birim) && <button className="btn" onClick={() => setIste(true)}><I n="plus" s={15} /> Malzeme iste</button>}
         </div>
@@ -208,7 +232,8 @@ export default function MalzemeSayfasi() {
         <div className="tg-filtre">
           <div className="yazma" style={{ padding: '3px 10px', width: 240 }}><I n="search" s={14} c="var(--soluk)" /><input placeholder="Malzeme, kod, takma ad, yer ara" value={ara} onChange={(e) => setAra(e.target.value)} /></div>
           <Secici<string> kucuk genislik={190} deger={kat} degis={setKat} secenekler={[{ id: 'hepsi', ad: 'Tüm kategoriler' }, ...kategoriler.map((k) => ({ id: k, ad: k }))]} />
-          <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? 'Miktarı − / + ile ya da sayıya tıklayıp güncelle' : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
+          <span className="etk" style={{ marginLeft: 'auto' }}>{duzenler(b) ? (secimModu ? 'Satırlara tıklayıp seç · Shift ile aralık seçilir' : 'Miktarı − / + ile ya da sayıya tıklayıp güncelle') : `Sadece okuma · ${birim(b).kisa} birimi düzenler`}</span>
+          {duzenler(b) && birimin.length > 0 && <button type="button" className={`btn ince kucuk${secimModu ? ' ml-sec-aktif' : ''}`} onClick={() => { if (secimModu) secimiKapat(); else setSecimModu(true) }}><I n="list-checks" s={14} /> {secimModu ? 'Seçimi kapat' : 'Seç'}</button>}
         </div>
         {secimModu && duzenler(b) && (
           <div className="ml-secim-cubuk">
@@ -216,10 +241,12 @@ export default function MalzemeSayfasi() {
               <I n="check-check" s={14} /> {tumGorunenSecili ? 'Seçimi temizle' : 'Tümünü seç'}
             </button>
             <span className="ml-secim-say">
-              {seciliIdler.length > 0 ? <><b>{seciliIdler.length}</b> malzeme seçildi</> : 'Silmek istediğin malzemeleri seç'}
+              {seciliIdler.length > 0 ? <><b>{seciliIdler.length}</b> malzeme seçildi</> : 'Malzemeleri seç: silebilir, kategorisini değiştirebilir ya da QR etiketi yazdırabilirsin'}
             </span>
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+            <div style={{ marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button type="button" className="btn ince kucuk" onClick={secimiKapat}>Vazgeç</button>
+              <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => qrYazdir()}><I n="tag" s={14} /> QR etiketi</button>
+              <button type="button" className="btn ince kucuk" disabled={seciliIdler.length === 0} onClick={() => setTopluKat(true)}><I n="folder" s={14} /> Kategori değiştir</button>
               <button type="button" className="btn kirmizi kucuk" disabled={seciliIdler.length === 0} onClick={() => setTopluSilOnay(true)}>
                 <I n="trash" s={14} /> Seçilenleri sil{seciliIdler.length > 0 ? ` (${seciliIdler.length})` : ''}
               </button>
@@ -242,13 +269,13 @@ export default function MalzemeSayfasi() {
                 </tr>
               </thead>
               <tbody>{liste.map((m) => { const d = gorunenDurum(m), son = m.gecmis[m.gecmis.length - 1], isSecili = secimModu && secilenler.has(m.id); return (
-                <tr key={m.id} onClick={() => secimModu ? satirSecToggle(m.id) : setSec(m.id)} className={[malzemeDurum(m) === 'bitti' ? 'bitti' : '', isSecili ? 'secili' : ''].filter(Boolean).join(' ')}>
+                <tr key={m.id} onClick={(e) => secimModu ? satirTik(m.id, e.shiftKey) : setSec(m.id)} className={[malzemeDurum(m) === 'bitti' ? 'bitti' : '', isSecili ? 'secili' : ''].filter(Boolean).join(' ')}>
                   {secimModu && duzenler(b) && (
                     <td className="ml-tik-h">
                       <span className={`ml-tik${isSecili ? ' secili' : ''}`}>{isSecili && <I n="check" s={12} />}</span>
                     </td>
                   )}
-                  <td className="ml-ad-h"><b>{m.ad}</b>{m.kod && <span className="ml-kod">{m.kod}</span>}<div className="etk">{[m.takmaAd && `"${m.takmaAd}"`, m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
+                  <td className="ml-ad-h">{m.foto && <span className="ml-mini"><KucukGorsel e={m.foto} /></span>}<b>{m.ad}</b>{m.kod && <span className="ml-kod">{m.kod}</span>}<div className="etk">{[m.takmaAd && `"${m.takmaAd}"`, m.yer, m.not].filter(Boolean).join(' · ')}</div></td>
                   <td className="etk ml-gizle">{m.kategori}</td>
                   <td className="ml-sayi" onClick={(e) => { if (!secimModu) e.stopPropagation() }}><Miktar m={m} duzen={!secimModu && duzenler(m.birim)} degis={(n) => miktarDegis(m, n)} /></td>
                   <td className="etk ml-gizle">{say(m.min)} {m.olcu}</td>
@@ -264,7 +291,7 @@ export default function MalzemeSayfasi() {
         <Pencere kapat={() => setTopluSilOnay(false)} genislik={440}>
           <h2 style={{ margin: '0 0 8px' }}>Seçilen malzemeleri sil</h2>
           <p className="etk" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
-            <b>{seciliIdler.length}</b> malzeme {birim(b).kisa} listesinden kaldırılacak. Devam etmek istiyor musun?
+            <b>{seciliIdler.length}</b> malzeme {birim(b).kisa} listesinden kaldırılacak. Geçmişleri kayıtlarda kalır. Devam etmek istiyor musun?
           </p>
           <div className="ml-sil-liste">
             {birimin.filter((m) => secilenler.has(m.id)).slice(0, 6).map((m) => <div key={m.id}>{m.ad}</div>)}
@@ -276,6 +303,7 @@ export default function MalzemeSayfasi() {
           </div>
         </Pencere>
       )}
+      {topluKat && <TopluKategori n={seciliIdler.length} kategoriler={kategoriler} kapat={() => setTopluKat(false)} sec={topluKategori} />}
       {secili && <Detay m={secili} duzen={duzenler(secili.birim)} kaptan={kaptanMi(secili.birim)} kapat={() => setSec(null)} guncelle={guncelle} miktarDegis={(n) => miktarDegis(secili, n)} iste={() => { setSec(null); setIste(secili) }} />}
       {iste && <MalzemeIste b={ben!.birim} ilk={iste === true ? undefined : iste} liste={tum} kapat={() => setIste(null)} gonder={talepGonder} />}
       {ice && <MalzemeIceAktar b={b} kapat={() => setIce(false)} />}
@@ -315,6 +343,7 @@ function Detay({ m, duzen, kaptan, kapat, guncelle, miktarDegis, iste }: { m: Ma
     <Pencere kapat={kapat} genislik={560}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}><Rozet c={birim(m.birim).renk}>{birim(m.birim).kisa}</Rozet><span className="etk">{m.kategori}</span></div>
       <h2 style={{ margin: '0 0 12px', paddingRight: 30 }}>{m.ad}</h2>
+      {m.foto && <div className="ml-foto"><div><KucukGorsel e={m.foto} /></div><EkKart e={m.foto} /></div>}
       <div className="ml-detay-ust">
         <div><span className="etk">Miktar</span><Miktar m={m} duzen={duzen} degis={miktarDegis} /></div>
         <div><span className="etk">Eşik</span><b>{say(m.min)} {m.olcu}</b></div>
@@ -365,7 +394,32 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
   const [f, setF] = useState<Omit<Malzeme, 'id' | 'gecmis'>>(() => ilk ? { ...ilk } : { birim: b, ad: '', kategori: kategoriler[0] ?? 'Sarf', miktar: 0, olcu: 'adet', min: 1 })
   const set = (p: Partial<Malzeme>) => setF((x) => ({ ...x, ...p }))
   const [yeniKat, setYeniKat] = useState('')
+  const [yukluyor, setYukluyor] = useState(false)
+  const fotoSec = async (dosya?: File) => {
+    if (!dosya) return
+    setYukluyor(true)
+    const [e] = await ekleriYukle([dosya], 'malzeme', s.tost, s.ben!.id)
+    if (e) set({ foto: e })
+    setYukluyor(false)
+  }
   const katlar = useMemo(() => [...new Set([...kategoriler, f.kategori])], [kategoriler, f.kategori])
+  /** Fotoğraftan taslak: yalnız boş alanları doldurur, kayıt "Ekle" denince açılır */
+  const [taniyor, setTaniyor] = useState(false)
+  const fototanDoldur = async (dosya?: File) => {
+    if (!dosya) return
+    setTaniyor(true)
+    try {
+      const resim = await fotoKucult(dosya)
+      if (!resim) { s.tost('Fotoğraf açılamadı. JPG ya da PNG dene.'); return }
+      const yukleme = fotoSec(dosya)
+      const r = await zetaFotoTani(resim, kategoriler, s.veri, b, s.ben!.id)
+      await yukleme
+      if (!r.ok) { s.tost(r.hata); return }
+      const t = r.taslak
+      setF((x) => ({ ...x, ad: x.ad || t.ad, kategori: x.kategori === (kategoriler[0] ?? 'Sarf') && kategoriler.includes(t.kategori) ? t.kategori : x.kategori, kod: x.kod || t.kod, takmaAd: x.takmaAd || t.takmaAd, not: x.not || t.not }))
+    } catch { s.tost('ZETA fotoğrafa bakamadı. Bilgileri elle yazabilirsin.') }
+    finally { setTaniyor(false) }
+  }
   const tamam = () => {
     if (!f.ad.trim()) { s.tost('Malzeme adı yaz'); return }
     kaydet({ ...f, ad: f.ad.trim(), kategori: yeniKat.trim() || f.kategori, yer: f.yer?.trim() || undefined, not: f.not?.trim() || undefined, tedarikci: f.tedarikci?.trim() || undefined, kod: f.kod?.trim() || undefined, takmaAd: f.takmaAd?.trim() || undefined })
@@ -375,6 +429,12 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
     <Pencere kapat={kapat} genislik={520}>
       <h2 style={{ margin: '0 0 4px' }}>{ilk ? 'Malzemeyi düzenle' : 'Malzeme ekle'}</h2>
       <div className="etk" style={{ marginBottom: 14 }}>{birim(b).ad} listesi</div>
+      {!ilk && ONLINE && (
+        <div className="form-satir">
+          <label className="btn ince" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}><I n="camera" s={14} /> {taniyor ? 'ZETA bakıyor…' : 'Fotoğraftan doldur (ZETA)'}<input type="file" accept="image/*,.heic,.heif" hidden disabled={taniyor || yukluyor} onChange={(e) => { void fototanDoldur(e.target.files?.[0]); e.target.value = '' }} /></label>
+          <div className="etk" style={{ fontSize: 11.5 }}>Fotoğraf yapay zekâ sağlayıcısına gönderilir; yüz ya da kişisel bilgi girmesin. Bilgileri kontrol edip Ekle'ye basmadan kayıt açılmaz.</div>
+        </div>
+      )}
       <div className="form-satir"><label>Malzeme adı *</label><input className="alan" autoFocus value={f.ad} onChange={(e) => set({ ad: e.target.value })} placeholder="Ör. XT90 konnektör, M6 × 20 cıvata, epoksi reçine" /></div>
       <div className="yan-yana">
         <div className="form-satir"><label>Kod</label><input className="alan" value={f.kod ?? ''} onChange={(e) => set({ kod: e.target.value })} placeholder="İsteğe bağlı, ör. E-ALT-01" /></div>
@@ -395,7 +455,32 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
         <div className="form-satir"><label>Tedarikçi</label><input className="alan" value={f.tedarikci ?? ''} onChange={(e) => set({ tedarikci: e.target.value })} placeholder="İsteğe bağlı" /></div>
       </div>
       <div className="form-satir"><label>Not</label><input className="alan" value={f.not ?? ''} onChange={(e) => set({ not: e.target.value })} placeholder="Ör. sadece yarış aracı için, açık paket kullanılmasın" /></div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+      <div className="form-satir"><label>Fotoğraf</label>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {f.foto && <span className="ml-mini"><DepoImg src={f.foto.kucuk ?? f.foto.ref} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></span>}
+          <label className="btn ince" style={{ cursor: 'pointer' }}><I n="image" s={14} /> {yukluyor ? 'Yükleniyor…' : f.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}<input type="file" accept="image/*,.heic,.heif" hidden disabled={yukluyor} onChange={(e) => { const d = e.target.files?.[0]; e.target.value = ''; void fotoSec(d) }} /></label>
+          {f.foto && <button type="button" className="btn ince" onClick={() => set({ foto: undefined })}>Fotoğrafı kaldır</button>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={yukluyor || taniyor} onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+    </Pencere>
+  )
+}
+
+function TopluKategori({ n, kategoriler, kapat, sec }: { n: number; kategoriler: string[]; kapat: () => void; sec: (k: string) => void }) {
+  const [k, setK] = useState(kategoriler[0] ?? '')
+  const [yeni, setYeni] = useState('')
+  const hedef = yeni.trim() || k
+  return (
+    <Pencere kapat={kapat} genislik={420}>
+      <h2 style={{ margin: '0 0 8px' }}>Kategori değiştir</h2>
+      <p className="etk" style={{ margin: '0 0 12px' }}><b>{n}</b> malzeme seçilen kategoriye taşınır.</p>
+      <div className="form-satir"><label>Kategori</label><Secici<string> genislik="100%" deger={k} degis={(x) => { setK(x); setYeni('') }} secenekler={kategoriler.map((x) => ({ id: x, ad: x }))} /></div>
+      <div className="form-satir"><label>ya da yeni kategori</label><input className="alan" value={yeni} placeholder="Yeni kategori adı" onChange={(e) => setYeni(e.target.value)} /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+        <button type="button" className="btn ince" onClick={kapat}>Vazgeç</button>
+        <button type="button" className="btn" disabled={!hedef} onClick={() => sec(hedef)}>Taşı</button>
+      </div>
     </Pencere>
   )
 }

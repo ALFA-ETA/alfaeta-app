@@ -12,6 +12,19 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const ONLINE = !!(URL && KEY)
 export const sb: SupabaseClient | null = ONLINE ? createClient(URL!, KEY!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'alfaeta-oturum' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } }) : null
 
+/** Yeni maile kod yollayıp doğrulamak için ayrı istemci: açık oturuma dokunmaz, cihaza bir şey yazmaz */
+export const geciciIstemci = (): SupabaseClient => createClient(URL!, KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'alfaeta-gecici' }, global: { headers: { 'x-alfaeta-surum': __SURUM__ } } })
+
+/** İki adımlı giriş (0024): açık mı, bu oturum mail koduyla mı kuruldu */
+export interface IkiAdimDurum { acik: boolean; kodlu: boolean }
+
+/** Okunamazsa (bağlantı yok ya da 0024 uygulanmamış) null */
+export async function ikiAdimDurum(): Promise<IkiAdimDurum | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('iki_adim_durum')
+  return error ? null : (data as IkiAdimDurum)
+}
+
 /** Sürüm karşılaştırma: a<b ise negatif */
 export function surumKarsilastir(a: string, b: string): number {
   const p = (v: string) => v.split('-')[0].split('.').map((x) => parseInt(x, 10) || 0)
@@ -54,13 +67,18 @@ const LISTELER: Liste[] = [
   { anahtar: 'ttr', tablo: 'ttr', dizi: 'sira', id: ID },
   { anahtar: 'davetler', tablo: 'davetler', dizi: 'basa', id: (x) => String(x.kod).toUpperCase(), sil: true },
   { anahtar: 'yanitlar', tablo: 'calisma_yanitlari', dizi: 'sona', id: ID, sil: true, yeni: true },
+  { anahtar: 'hataBildirimleri', tablo: 'hata_bildirimleri', dizi: 'basa', id: ID, yeni: true },
+  { anahtar: 'sponsorAdaylari', tablo: 'sponsor_adaylari', dizi: 'basa', id: ID, yeni: true },
+  { anahtar: 'sponsorYazilari', tablo: 'sponsor_yazilari', dizi: 'sona', id: ID, yeni: true },
+  // Adaylardan ve yazılardan sonra: sunucu sıraya giren metni onlardaki onaylı metinle karşılaştırır
+  { anahtar: 'sponsorGonderimleri', tablo: 'sponsor_gonderimleri', dizi: 'sona', id: ID, yeni: true },
 ]
 /** Son okumada sunucuda bulunamayan tablolar (migration uygulanmamış): dinlenmez, yazılmaz */
 const olmayan = new Set<string>()
 class TabloYok extends Error {}
 /** İsteğe bağlı listeler: sunucuda hiç kayıt yoksa undefined kalır, uygulama kendi varsayılanını kullanır */
 const ISTEGE_BAGLI = new Set<keyof DemoVeri>(['kanallar', 'roller', 'ttr', 'malzemeler'])
-const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan'] as const
+const TEKIL = ['kurallar', 'takim', 'sabitKanallar', 'alanlar', 'kurulum', 'kurallarOkuyan', 'site_sponsorlar', 'site_basvuru_ayar', 'site_haberler', 'site_hero', 'site_araclar', 'site_adres', 'site_iletisim', 'site_sponsor_sayfasi', 'site_sorular', 'site_gecmis', 'site_birimler', 'site_galeri', 'site_yarisma', 'sponsorKaliplari', 'sponsorGonderim', 'sponsorTanitim'] as const
 
 /** Sunucuda var olduğunu bildiğimiz kayıtlar: bunlar UPDATE ile, yeniler INSERT ile yazılır (RLS ekleme kuralı başkasının kaydına tepki vermeyi engellemesin) */
 const bilinen = new Set<string>()
@@ -360,3 +378,13 @@ export function varlikGuncelle(bosta: boolean, gorunur: boolean, zorla = false) 
   else void varlik.track({ bosta, mobil: mobilCihazMi(), ts: Date.now() })
 }
 export function varlikBirak() { if (varlik && sb) void sb.removeChannel(varlik); varlik = null }
+
+/** Kaptan depo doluluğu (0034): veritabanı ve dosya toplamı, ücretsiz sınırlarla birlikte. Demoda ya da yetkisizse null. */
+export interface DepoDurumu { veritabani: number; dosya: number; veritabaniSiniri: number; dosyaSiniri: number }
+export async function depoDurumu(): Promise<DepoDurumu | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('depo_durumu')
+  if (error || !data) return null
+  const d = data as { veritabani: number; dosya: number; veritabani_siniri: number; dosya_siniri: number }
+  return { veritabani: Number(d.veritabani), dosya: Number(d.dosya), veritabaniSiniri: Number(d.veritabani_siniri), dosyaSiniri: Number(d.dosya_siniri) }
+}

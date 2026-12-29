@@ -1,31 +1,49 @@
 import { izinVar } from '../roller'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gorevBitisTarihi, gorevBittiMi, gun, KADRO_DURUM, KURALLAR, mezunMu, sezonBasYil, sezonKimlik, sezonYili, type Gorev, type GorevAsama, type KadroDurum, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
 import { useS } from '../store'
+import { EtkinlikSil } from '../tekrar'
 import { Anahtar, Av, DepoImg, BirimRozet, birimSecenek, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, TarihSecici, TurRozet, useTarih, Ust, yerYazi } from '../ui'
-import { resimYukle } from '../depo'
+import { resimYukle, dosyaUrl } from '../depo'
+import { ONLINE, sb } from '../online'
 import { rolAdi } from '../Shell'
 import { EtkinlikEkle } from './Takvim'
 import { DuyuruYaz } from './Kanal'
 import { UyeKarti } from './Ekip'
 import { SezonFormu } from './Sezonlar'
+import { Emojiler } from './SezonAyar'
 import { aktifSezonRozetleri } from '../rozet'
+import { HaftalikOzet, NottanGorev } from '../KaptanAraclar'
+import { DepoDurumuKarti } from '../DepoDurumu'
 import { asamaYap, ASAMA_AD, ASAMALAR, beklenenIs, GorevPencere, onayYetkisi, SonGunRozet, tekilGorevler } from '../gorev'
 import { yanitBul, YanitOzeti } from '../yanit'
+import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
+import { useBasvurular } from './SitePaneli'
+import { WebSitesi } from './WebSitesi'
+import { BirimSunumlari } from '../SponsorTanitim'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar' | 'sponsor' | 'hatalar'
 
 export default function Kaptan() {
   const s = useS()
   const { ben, ana, t, konum } = s
-  const [sekme, setSekme] = useState<Sk>((konum.sekme as Sk) ?? 'yoklama')
+  const [secim, setSekme] = useState<Sk>((konum.sekme as Sk) ?? 'yoklama')
   useEffect(() => { if (konum.sekme) setSekme(konum.sekme as Sk) }, [konum.sekme])
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
-  if (ana) secenek.splice(-3, 3) // takım kaptanında yönetim Sezon ayarları'nda
+  const basvurular = useBasvurular()
+  const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ...(s.veri.sponsorAdaylari ? [['sponsor', t('Sponsor mailleri')] as [Sk, string]] : []), ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  if (ana) secenek.splice(-3, 3, ['hatalar', 'Hata bildirimleri']) // kaptanlarda yönetim Sezon ayarları'nda
+  else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
+    secenek.push(['emoji', t('Emojiler')])
+    const gerek: Partial<Record<Sk, string>> = { yoklama: 'yoklama', gorevler: 'gorev', raporlar: 'rapor', takvim: 'takvim', duyuru: 'duyuru', uyeler: 'uye', emoji: 'emoji' }
+    secenek.splice(0, secenek.length, ...secenek.filter(([k]) => gerek[k] && izinVar(ben, gerek[k])))
+  }
+  const sekme = ana || secenek.some(([k]) => k === secim) ? secim : secenek[0]?.[0]
   const birimde = (u: Uye) => kap === 'hepsi' || u.birim === kap || (kap === 'genel')
+  if (!sekme) return null
   return (
     <>
       <Ust baslik={t('Kaptan Paneli')} alt={kap === 'hepsi' ? 'Tüm takım' : birim(kap).ad} ikon={<I n="crown" s={19} c="var(--ton-yazi)" />}>
@@ -33,16 +51,26 @@ export default function Kaptan() {
       </Ust>
       <div style={{ padding: '10px 26px 0', borderBottom: '1px solid var(--cizgi)', paddingBottom: 10, overflowX: 'auto' }}><Sekme secenek={secenek} deger={sekme} degis={setSekme} /></div>
       <div className="icerik">
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>
+          {sekme === 'gorevler' && <NottanGorev />}
+          {(ana || ben!.rol === 'kaptan') && <HaftalikOzet kap={kap} />}
+        </div>
+        {(ana || ben!.rol === 'kaptan') && <DepoDurumuKarti />}
         {sekme === 'yoklama' && <Yoklama kap={kap} />}
         {sekme === 'gorevler' && <Gorevler birimde={birimde} />}
         {sekme === 'raporlar' && <Raporlar birimde={birimde} />}
         {sekme === 'aktiflik' && <Aktiflik birimde={birimde} />}
         {sekme === 'takvim' && <TakvimSekme kap={kap} />}
         {sekme === 'duyuru' && <div style={{ maxWidth: 720 }}><DuyuruYaz /><SonDuyurular /></div>}
+        {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
+        {sekme === 'hatalar' && <HataListesi />}
+        {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
+        {sekme === 'sponsor' && <BirimSunumlari />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
         {sekme === 'sezon' && <SezonSekme />}
+        {sekme === 'emoji' && <Emojiler />}
       </div>
     </>
   )
@@ -119,7 +147,7 @@ function YoklamaAktar({ ilk, kapat }: { ilk: string; kapat: () => void }) {
           </label>
         ))}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
+      <div className="pencere-alt" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <span className="etk" style={{ flex: 1, fontSize: 12 }}>{secili.length} çalışma seçildi · dosya İndirilenler klasörüne kaydedilir</span>
         <button className="btn ince" onClick={kapat}>Vazgeç</button>
         <button className="btn" disabled={!secili.length || hazir} onClick={() => void olustur()}><I n="download" s={14} /> Excel dosyası oluştur</button>
@@ -313,23 +341,24 @@ export function KurallarDuzenle() {
   }
   return (
     <div style={{ maxWidth: 760 }}>
-      <div className="etk" style={{ marginBottom: 12 }}>Kuralları buradan düzenle. Kaydedince #takım-kuralları kanalında görünür.</div>
+      <TaahhutnameSablonKarti />
+      <TaahhutnameMetinKarti />
+      <div className="etk" style={{ marginBottom: 12 }}>Üyeler artık yalnız yüklenen PDF'i görür. Aşağıdaki maddeler onlara gösterilmez.</div>
       {l.map((b, i) => (
         <div key={i} className="blok" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5, flexShrink: 0 }}>{i + 1}</span>
             <input className="alan" style={{ fontWeight: 650 }} value={b.baslik} placeholder="Bölüm başlığı" onChange={(e) => bolumDegis(i, (x) => ({ ...x, baslik: e.target.value }))} />
             <button className="ikon-btn" title="Yukarı" disabled={i === 0} onClick={() => { const k = [...l]; [k[i - 1], k[i]] = [k[i], k[i - 1]]; setL(k) }}><I n="chevron-up" s={15} /></button>
             <button className="ikon-btn" title="Bölümü sil" onClick={() => setL(l.filter((_, j) => j !== i))}><I n="x" s={15} /></button>
           </div>
           {b.maddeler.map((m, j) => (
-            <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, paddingLeft: 32 }}>
-              <I n="check" s={14} c="var(--ton-yazi)" />
+            <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, paddingLeft: 4 }}>
+              <span aria-hidden style={{ color: 'var(--soluk)' }}>•</span>
               <input className="alan" value={m} placeholder="Kural maddesi" onChange={(e) => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.map((y, k) => (k === j ? e.target.value : y)) }))} />
               <button className="ikon-btn" title="Maddeyi sil" onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: x.maddeler.filter((_, k) => k !== j) }))}><I n="x" s={14} /></button>
             </div>
           ))}
-          <button className="etk" style={{ paddingLeft: 32 }} onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: [...x.maddeler, ''] }))}>+ madde ekle</button>
+          <button className="etk" style={{ paddingLeft: 4 }} onClick={() => bolumDegis(i, (x) => ({ ...x, maddeler: [...x.maddeler, ''] }))}>+ madde ekle</button>
         </div>
       ))}
       <button className="btn ince" onClick={() => setL([...l, { baslik: '', maddeler: [''] }])}><I n="plus" s={14} /> Bölüm ekle</button>
@@ -362,11 +391,11 @@ export function TakimDuzenle() {
     <div className="form-satir"><label>{a}</label>{uzun ? <textarea className="alan" style={{ minHeight: 60 }} value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })} /> : <input className="alan" value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })} />}</div>
   )
   return (
-    <div className="izgara" style={{ gridTemplateColumns: '1fr 380px' }}>
+    <div className="izgara" style={{ gridTemplateColumns: 'minmax(0, 1fr) 280px' }}>
       <div className="blok">
         <h3>Takım bilgi kartı <span className="a">Sol üstteki logoya tıklayınca açılır</span></h3>
-        {alan('ad', 'Takım adı')}{alan('alt', 'Alt başlık')}{alan('aciklama', 'Hakkımızda', true)}
-        {alan('araclar', 'Araçlar')}{alan('basarilar', 'Başarılar')}{alan('sponsorlar', 'Sponsorlar')}{alan('iletisim', 'İletişim')}
+        {alan('ad', 'Takım adı')}{alan('alt', 'Alt başlık', true)}{alan('aciklama', 'Hakkımızda', true)}
+        {alan('araclar', 'Araçlar')}{alan('basarilar', 'Başarılar', true)}{alan('sponsorlar', 'Sponsorlar', true)}{alan('iletisim', 'İletişim')}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button className="btn ince" onClick={() => setB({ ...TAKIM_BILGI })}><I n="rotate" s={13} /> Varsayılana dön</button>
           <button className="btn" onClick={() => { s.guncelle((v) => ({ ...v, takim: b })); s.kaydet('uye', 'Takım bilgilerini güncelledi'); s.tost('Takım bilgileri güncellendi') }}><I n="check" s={14} /> Kaydet</button>
@@ -621,7 +650,7 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
         </div>
         <div className="form-satir"><label>Görev</label><input className="alan" value={baslik} onChange={(e) => setBaslik(e.target.value)} placeholder={testMi ? 'Örn. İzolasyon izleme testi' : 'Örn. Hücre kapasite testi'} /></div>
         <div className="form-satir"><label>Son gün</label><TarihSecici deger={son} degis={setSon} /></div>
-        <div className="form-satir" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)' }}>
+        <div className="form-satir" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)' }}>
           <div>
             <b style={{ fontSize: 13 }}><I n="flask" s={13} /> Test görevi</b>
             <div className="etk" style={{ fontSize: 11.5 }}>Test Günlüğü'ne kayıt girilmeden tamamlanamaz</div>
@@ -665,9 +694,25 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
   )
 }
 
+/** Kaptan hatırlatması: çevrimiçide veritabanı (kaptan_hatirlat) bildirimi gönderir. Demoda gönderilmez. */
+async function hatirlatGonder(tur: 'rapor' | 'duyuru', kayit: string, baslik: string, metin: string, hedef: Record<string, string>, uyeler: string[]): Promise<number> {
+  if (!ONLINE || !sb) throw new Error('Hatırlatma yalnız çevrimiçi sürümde gönderilir')
+  const { data, error } = await sb.rpc('kaptan_hatirlat', { p_tur: tur, p_kayit: kayit, p_baslik: baslik, p_metin: metin, p_hedef: hedef, p_uyeler: uyeler })
+  if (error) throw new Error(error.message)
+  return data as number
+}
+
+const hatirlatSonuc = (n: number) => n ? `${n} kişiye hatırlatma gönderildi` : 'Yeni hatırlatma gitmedi: bugün zaten hatırlatıldı ya da bildirimleri kapalı'
+
 function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri } = s
+  const hatirlatRapor = async (liste: Uye[]) => {
+    try {
+      const n = await hatirlatGonder('rapor', '', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
+      s.tost(hatirlatSonuc(n))
+    } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
+  }
   const tr = useTarih()
   const liste = veri.raporlar.filter((r) => { const u = s.uye(r.uye); return u && birimde(u) }).sort((a, b) => b.tarih.localeCompare(a.tarih))
   const yazmayan = veri.uyeler.filter((u) => birimde(u) && !u.ayrildi && !mezunMu(u) && u.rol === 'uye' && !veri.raporlar.some((r) => r.uye === u.id && r.tarih >= gun(-7)))
@@ -684,7 +729,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
               <div style={{ minWidth: 0 }}>
                 <div><b>{s.uye(r.uye)?.ad}</b> <span className="etk">{tr.kisa(r.tarih)} · {e ? e.baslik : 'Çalışma dışı'}</span></div>
                 <div className="secilebilir" style={{ fontSize: 13.5 }}>{r.metin}</div>
-                {r.ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 6 }}>{r.ekler.map((x, i) => <EkKart key={i} e={x} />)}</div>}
+                {r.ekler.length > 0 && <div className="etiket-satir" style={{ marginTop: 6 }}>{r.ekler.map((x, i) => <EkKart key={i} e={x} liste={r.ekler} kimden={{ yukleyen: r.uye, tarih: r.tarih }} />)}</div>}
               </div>
             </div>
           )
@@ -694,6 +739,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
         <h3>Bu hafta yazmayanlar <span className="a">{yazmayan.length}</span></h3>
         {yazmayan.map((u) => <div key={u.id} className="satir"><Av u={u} s={24} /><span style={{ fontSize: 13 }}>{u.ad}</span></div>)}
         {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olanlara pazar 20.00'de bildirim gider.</div>}
+        {s.kaptan && yazmayan.length > 0 && <button type="button" className="btn ince kucuk" style={{ marginTop: 8 }} onClick={() => void hatirlatRapor(yazmayan)}><I n="bell" s={12} /> {yazmayan.length} kişiye şimdi hatırlat</button>}
       </div>
     </div>
   )
@@ -707,9 +753,9 @@ function Aktiflik({ birimde }: { birimde: (u: Uye) => boolean }) {
   const renk = (y: number) => (y >= 75 ? '#2E9E5B' : y >= 50 ? '#E5A11B' : '#D93838')
   return (
     <div className="blok">
-      <h3>Katılım sıralaması <span className="a">son 5 hafta · sadece kaptanlar görür</span></h3>
+      <h3>Katılım sıralaması <span className="a">bu sezon · sadece kaptanlar görür</span></h3>
       <table className="tablo">
-        <thead><tr><th>#</th><th>Üye</th><th data-ipucu="Son 5 haftadaki genel çalışmalardan kaçına geldi">Genel çalışma</th><th data-ipucu="Son 5 haftadaki kendi birim çalışmalarından kaçına geldi">Birim çalışması</th><th data-ipucu="Bu sezon yazdığı toplam rapor">Rapor</th><th data-ipucu="Bitirdiği görev sayısı">Tamamlanan görev</th><th data-ipucu="Henüz bitirmediği görev sayısı">Bekleyen görev</th></tr></thead>
+        <thead><tr><th>#</th><th>Üye</th><th data-ipucu="Bu sezonki genel çalışmalardan kaçına geldi">Genel çalışma</th><th data-ipucu="Bu sezonki kendi birim çalışmalarından kaçına geldi">Birim çalışması</th><th data-ipucu="Bu sezon yazdığı toplam rapor">Rapor</th><th data-ipucu="Bitirdiği görev sayısı">Tamamlanan görev</th><th data-ipucu="Henüz bitirmediği görev sayısı">Bekleyen görev</th></tr></thead>
         <tbody>{satirlar.map(({ u, k, rapor, gorev, biten }, i) => (
           <tr key={u.id}>
             <td className="etk">{i + 1}</td>
@@ -733,12 +779,6 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
   const b = bugunStr()
   const takvimYetki = izinVar(s.ben, 'takvim')
   const yetkili = (e: Etkinlik) => takvimYetki && (s.ana || e.duzenleyen === s.ben!.id || e.birim === s.ben!.birim)
-  const sil = (e: Etkinlik) => {
-    s.guncelle((v) => ({ ...v, etkinlikler: v.etkinlikler.filter((x) => x.id !== e.id), ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => y.etkinlik !== e.id) } : {}) }))
-    s.kaydet('takvim', `Takvimden sildi: ${e.baslik}`, `${e.tarih} ${e.saat}`)
-    s.tost('Takvim kaydı silindi')
-    setSilOnay(null)
-  }
   const l = siraliEtkinlik(s.veri.etkinlikler.filter((e) => e.tarih >= b && e.tarih <= gun(21) && (kap === 'hepsi' || e.birim === kap || e.katilimci === kap || e.katilimci === 'genel' || e.katilimci === 'kaptanlar' || (!e.toplanti && e.birim === 'genel'))))
   return (
     <div className="izgara" style={{ gridTemplateColumns: '1fr 300px' }}>
@@ -760,22 +800,13 @@ function TakvimSekme({ kap }: { kap: BirimId | 'hepsi' }) {
         ))}
       </div>
       {takvimYetki && <div className="izgara" style={{ gap: 10 }}>
-        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Birimin takviminde görünür.</div></button>
+        <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('calisma')}><h3><I n="calendar-plus" s={17} c="var(--ton-yazi)" /> Çalışma ekle</h3><div className="etk">Takvimde herkes görür, bildirim yalnız seçtiğin birime gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('toplanti')}><h3><I n="video" s={17} c="#7C5CE0" /> Canlı toplantı</h3><div className="etk">Takvime eklenir, toplantı linkiyle katılımcılara bildirim gider.</div></button>
         <button className="blok" style={{ textAlign: 'left' }} onClick={() => setEkle('etkinlik')}><h3><I n="party-popper" s={17} c={ETKINLIK_RENK} /> Etkinlik ekle</h3><div className="etk">Takım yemeği, gezi, kutlama gibi etkinlikler. Yoklamaya girmez.</div></button>
       </div>}
       {ekle && <EtkinlikEkle kapat={() => setEkle(null)} tur={ekle} />}
       {duzenle && <EtkinlikEkle duzenle={duzenle} kapat={() => setDuzenle(null)} />}
-      {silOnay && (
-        <Pencere kapat={() => setSilOnay(null)} genislik={400}>
-          <h2>Kaydı sil</h2>
-          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}><b>{silOnay.baslik}</b> ({tr.kisa(silOnay.tarih)} {silOnay.saat}) kaydını takvimden kaldırmak istediğine emin misin?</p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button className="btn ince" onClick={() => setSilOnay(null)}>Vazgeç</button>
-            <button className="btn kirmizi" onClick={() => sil(silOnay)}><I n="trash" s={14} /> Sil</button>
-          </div>
-        </Pencere>
-      )}
+      {silOnay && <EtkinlikSil e={silOnay} kapat={() => setSilOnay(null)} />}
     </div>
   )
 }
@@ -785,12 +816,61 @@ function SonDuyurular() {
   const tr = useTarih()
   const l = s.veri.duyurular.filter((d) => d.yazar === s.ben!.id).slice(0, 5)
   if (!l.length) return null
+  // Sunucudaki kuralla aynı: genel duyuru herkese, birim duyurusu o birimin üyelerine (kaptanlar her zaman)
+  const gormeyen = (d: DemoVeri['duyurular'][number]) => s.veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u) && u.id !== d.yazar && (d.hedef === 'genel' || u.rol !== 'uye' || u.birim === d.hedef) && !d.gordum.includes(u.id))
+  const hatirlat = async (d: DemoVeri['duyurular'][number], liste: Uye[]) => {
+    try {
+      const n = await hatirlatGonder('duyuru', d.id, `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
+      s.tost(hatirlatSonuc(n))
+    } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
+  }
   return (
     <div className="blok">
       <h3>Senin duyuruların</h3>
-      {l.map((d) => <div key={d.id} className="satir"><div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div><span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span></div>)}
+      {l.map((d) => {
+        const bekleyen = gormeyen(d)
+        return (
+          <Fragment key={d.id}>
+          <div className="satir">
+            <div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div>
+            <span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span>
+            {s.kaptan && bekleyen.length > 0 && <button type="button" className="btn ince kucuk" onClick={() => void hatirlat(d, bekleyen)}><I n="bell" s={12} /> {bekleyen.length} görmeyene hatırlat</button>}
+          </div>
+          {bekleyen.length > 0 && <div className="etk" style={{ fontSize: 12, marginTop: -4, marginBottom: 8 }}>Görmeyenler: {bekleyen.map((u) => u.ad).join(', ')}</div>}
+          </Fragment>
+        )
+      })}
     </div>
   )
+}
+
+/** Hata bildirimleri: yalnız kaptan ve ana. Ekran görüntüsü depodan okunur. */
+function HataListesi() {
+  const s = useS()
+  const tr = useTarih()
+  const [acik, setAcik] = useState<string | null>(null)
+  const liste = s.veri.hataBildirimleri ?? []
+  if (liste.length === 0) return <div className="bos">Hata bildirimi yok.</div>
+  return (
+    <div className="blok" style={{ maxWidth: 760 }}>
+      <h3>Hata bildirimleri <span className="a">{liste.length}</span></h3>
+      {liste.map((h) => (
+        <div key={h.id} className="satir" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 13 }}><b>{s.uye(h.yazar)?.ad ?? 'Bir üye'}</b> <span className="etk">{tr.goreli(h.zaman)} · {h.sayfa} · sürüm {h.surum}</span></div>
+          <div className="secilebilir" style={{ fontSize: 13.5, whiteSpace: 'pre-wrap' }}>{h.metin}</div>
+          {h.ekran && <button type="button" className="btn ince kucuk" onClick={() => setAcik(acik === h.id ? null : h.id)}><I n="image" s={12} /> {acik === h.id ? 'Görüntüyü gizle' : 'Ekran görüntüsünü göster'}</button>}
+          {h.ekran && acik === h.id && <HataEkran ref_={h.ekran} />}
+          <button type="button" className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, hataBildirimleri: v.hataBildirimleri?.filter((x) => x.id !== h.id) }))}><I n="check" s={12} /> Tamam, kapat</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function HataEkran({ ref_ }: { ref_: string }) {
+  const [adres, setAdres] = useState<string | null>(null)
+  useEffect(() => { let iptal = false; void dosyaUrl(ref_).then((u) => { if (!iptal) setAdres(u) }); return () => { iptal = true } }, [ref_])
+  return adres ? <DepoImg src={adres} alt="Hata ekran görüntüsü" style={{ width: '100%', maxWidth: 640, borderRadius: 8, border: '1px solid var(--cizgi)' }} /> : <div className="etk">Yükleniyor…</div>
 }
 
 export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
@@ -801,6 +881,7 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
   const [iptal, setIptal] = useState<Davet | null>(null)
   const [kart, setKart] = useState<Uye | null>(null)
   const [cikar, setCikar] = useState<Uye | null>(null)
+  const [silinen, setSilinen] = useState<Uye | null>(null)
   const tum = veri.uyeler.filter(birimde)
   const aktifler = tum.filter((u) => !u.ayrildi)
   const ayrilanlar = tum.filter((u) => !!u.ayrildi)
@@ -810,14 +891,14 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
     const buSezon = u.ayrildi === z.id   // bu sezon içinde çıkarıldıysa çıkarılırken yazılan "ayrıldı" izleri de kalkar
     s.guncelle((v) => ({
       ...v,
-      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, donduruldu: false, ...(buSezon ? { gecmis: x.gecmis?.filter((g) => g.sezon !== z.ad) } : {}) } : x)),
+      uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, ayrildi: undefined, ayrilisDurum: undefined, ayrilisNot: undefined, silinecek: undefined, donduruldu: false, ...(buSezon ? { gecmis: x.gecmis?.filter((g) => g.sezon !== z.ad) } : {}) } : x)),
       ...(buSezon ? { sezonlar: v.sezonlar.map((sz) => (sz.id === z.id && sz.kadro ? { ...sz, kadro: sz.kadro.map((k) => (k.uye === u.id ? { ...k, durum: undefined, not: undefined } : k)) } : sz)) } : {}),
     }))
     s.kaydet('uye', `${u.ad} üyesini takıma geri aldı`)
     s.tost(`${u.ad} takıma geri alındı`)
   }
   return (
-    <div className="izgara" style={{ gridTemplateColumns: '1fr 300px' }}>
+    <div className="izgara" style={{ gridTemplateColumns: 'minmax(0, 1fr) 220px' }}>
       <div className="izgara" style={{ gap: 12 }}>
         <div className="blok">
           <h3>Üyeler <span className="a">{aktifler.length} kişi{s.ana ? ' · profil için kişiye tıkla' : ''}</span></h3>
@@ -851,12 +932,17 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
                     <Rozet c="#E07B39">{u.ayrilisDurum && u.ayrilisDurum !== 'tam' ? KADRO_DURUM[u.ayrilisDurum] : 'Ayrıldı'}</Rozet>
                   </div>
                   <div className="etk" style={{ fontSize: 12 }}>
-                    {[u.birim !== 'genel' ? birim(u.birim).kisa : '', u.ayrildi ? `${u.ayrildi.replace('-', '–')} sezonu` : '', u.ayrilisNot ?? ''].filter(Boolean).join(' · ')}
+                    {[u.birim !== 'genel' ? birim(u.birim).kisa : '', u.ayrildi ? `${u.ayrildi.replace('-', '–')} sezonu` : '', u.ayrilisNot ?? '', u.silinecek ? `Verileri ${tr.uzun(u.silinecek)} tarihinde silinecek` : ''].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 {cikarabilir(u) && (
                   <button type="button" className="btn ince kucuk" onClick={(e) => { e.stopPropagation(); geriAl(u) }}>
                     <I n="rotate" s={12} /> Geri al
+                  </button>
+                )}
+                {cikarabilir(u) && !u.silinecek && (
+                  <button type="button" className="btn ince kucuk" onClick={(e) => { e.stopPropagation(); setSilinen(u) }}>
+                    <I n="trash" s={12} /> Verilerini sil
                   </button>
                 )}
               </div>
@@ -896,8 +982,34 @@ export function Uyeler({ birimde }: { birimde: (u: Uye) => boolean }) {
         </Pencere>
       )}
       {cikar && <UyeyiCikar u={cikar} kapat={() => setCikar(null)} />}
+      {silinen && <VeriSil u={silinen} kapat={() => setSilinen(null)} />}
       {kart && <UyeKarti u={kart} kapat={() => setKart(null)} />}
     </div>
+  )
+}
+
+/** Ayrılan kişi giriş yapamadığı için silme isteğini kaptan başlatır. Silmeyi 14 gün sonra sunucu yapar (0018). */
+function VeriSil({ u, kapat }: { u: Uye; kapat: () => void }) {
+  const s = useS()
+  const tr = useTarih()
+  const sil = () => {
+    const tarih = gun(14)
+    s.guncelle((v) => ({ ...v, uyeler: v.uyeler.map((x) => (x.id === u.id ? { ...x, silinecek: tarih } : x)) }))
+    s.kaydet('uye', `${u.ad} üyesinin verilerini silme listesine aldı`, `${tr.uzun(tarih)} tarihinde kalıcı olarak silinecek`)
+    s.tost(`Veriler ${tr.uzun(tarih)} tarihinde silinecek`)
+    kapat()
+  }
+  return (
+    <Pencere kapat={kapat} genislik={460}>
+      <h2>{u.ad} · verilerini sil</h2>
+      <div className="etk" style={{ margin: '4px 0 16px', lineHeight: 1.5 }}>
+        Kişi verilerinin silinmesini istediğinde kullan. Profili, mesajları, raporları, taahhütnamesi ve yüklediği dosyalar 14 gün sonra kalıcı olarak silinir, sezon arşivinde adı yerine “Eski üye” yazar. O güne kadar “Geri al” ile vazgeçebilirsin.
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <button type="button" className="btn ince" onClick={kapat}>Vazgeç</button>
+        <button type="button" className="btn kirmizi" onClick={sil}><I n="trash" s={14} /> 14 gün sonra sil</button>
+      </div>
+    </Pencere>
   )
 }
 
@@ -962,6 +1074,7 @@ function UyeyiCikar({ u, kapat }: { u: Uye; kapat: () => void }) {
       <div className="form-satir">
         <label>Kısa not <span className="etk">(isteğe bağlı)</span></label>
         <input className="alan" value={not} placeholder="Ör. Mart 2026'da ayrıldı" onChange={(e) => setNot(e.target.value)} />
+        <div className="etk" style={{ fontSize: 12, marginTop: 4 }}>Sezon arşivinde takım üyeleri de görebilir. Sağlık, aile gibi özel bir neden yazma.</div>
       </div>
       <div className="satir" style={{ margin: '4px 0 14px' }}>
         <div style={{ flex: 1 }}>
@@ -979,12 +1092,13 @@ function UyeyiCikar({ u, kapat }: { u: Uye; kapat: () => void }) {
 }
 
 type Davet = DemoVeri['davetler'][number]
-function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
+/** on: web sitesi başvurusundan açılınca alanlar dolu gelir */
+export function DavetPenceresi({ kapat, d, on }: { kapat: () => void; d?: Davet; on?: { ad: string; mail: string; birim?: string } }) {
   const s = useS()
   const { ana, ben } = s
-  const [mail, setMail] = useState(d?.mail ?? '')
-  const [ad, setAd] = useState(d?.ad ?? '')
-  const [b, setB] = useState<BirimId>(d?.birim ?? (ana ? 'elektronik' : ben!.birim))
+  const [mail, setMail] = useState(d?.mail ?? on?.mail ?? '')
+  const [ad, setAd] = useState(d?.ad ?? on?.ad ?? '')
+  const [b, setB] = useState<BirimId>(d?.birim ?? (['kompozit', 'mekanik', 'elektronik', 'sosyal'].includes(on?.birim ?? '') ? (on!.birim as BirimId) : ana ? 'elektronik' : ben!.birim))
   const [yil, setYil] = useState(d?.yil ?? sezonYili())
   const [mezun, setMezun] = useState(Boolean(d?.mezun || d?.etiketler?.includes('Mezun')))
   const [kod, setKod] = useState<string | null>(null)
@@ -1023,7 +1137,7 @@ function DavetPenceresi({ kapat, d }: { kapat: () => void; d?: Davet }) {
       ) : (
         <>
           {ana && (
-            <div className="form-satir" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)', marginBottom: 12 }}>
+            <div className="form-satir" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--dolgu)', marginBottom: 12 }}>
               <div>
                 <b style={{ fontSize: 13 }}><I n="graduation-cap" s={13} /> Eski üye / Mezun daveti</b>
                 <div className="etk" style={{ fontSize: 11.5 }}>Aktif ekibe ve kanallara düşmez, sadece arşiv ve profilini görür</div>
@@ -1080,20 +1194,23 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
     const KROL = { ana: 'kaptan', kaptan: 'birimKaptani', uye: 'uye' } as const
     const kadro: KadroKisi[] = aktifUyeler.map((u) => ({ id: `k-${u.id}`, ad: u.ad, birim: u.birim, rol: KROL[u.rol as keyof typeof KROL] ?? 'uye', uye: u.id }))
     const ben = s.ben!
+    const simdi = new Date()
+    const baslangic = `${bugun}T${String(simdi.getHours()).padStart(2, '0')}:${String(simdi.getMinutes()).padStart(2, '0')}`
     s.guncelle((v) => ({
       ...v,
       sezonlar: [
-        ...(arsivdeki ? [] : [{ id: yeniId, ad: yeniAd, aktif: true, kaptan: ben.ad, uyeSayisi: devam.length }]),
-        ...v.sezonlar.map((x) => (x.id === yeniId ? { ...x, aktif: true, uyeSayisi: devam.length } : x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: aktifUyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
+        ...(arsivdeki ? [] : [{ id: yeniId, ad: yeniAd, aktif: true, baslangic, kaptan: ben.ad, uyeSayisi: devam.length }]),
+        ...v.sezonlar.map((x) => (x.id === yeniId ? { ...x, aktif: true, baslangic, uyeSayisi: devam.length } : x.id === z.id ? { ...x, aktif: false, kadro: [...(x.kadro ?? []), ...kadro.filter((k) => !(x.kadro ?? []).some((o) => o.uye === k.uye))], uyeSayisi: aktifUyeler.length, ozet, sonuc: !x.sonuc || x.sonuc === 'Sezon devam ediyor' ? 'Sezon tamamlandı' : x.sonuc } : x)),
       ],
       uyeler: v.uyeler.map((u) => {
+        const kazanilanSezon = aktifSezonRozetleri(v, u)
+        const sezonRozetler = kazanilanSezon.length ? { ...(u.sezonRozetler ?? {}), [z.ad]: kazanilanSezon } : u.sezonRozetler
+        if (u.ayrildi === z.id) return { ...u, sezonRozetler, rozetOzet: undefined }   // bu sezon içinde ayrılanın rozetleri de arşive geçer
         if (mezunMu(u) || u.ayrildi) return u
         const birimKaptani = u.rol === 'kaptan'
         const gecmis = birimKaptani || u.rol === 'ana' ? [...(u.gecmis ?? []), { sezon: z.ad, birim: u.birim === 'genel' ? 'Genel' : birim(u.birim).kisa, rol: u.rol === 'ana' ? 'Takım Kaptanı' : 'Birim Kaptanı' }] : u.gecmis
-        const kazanilanSezon = aktifSezonRozetleri(v, u)
-        const sezonRozetler = kazanilanSezon.length ? { ...(u.sezonRozetler ?? {}), [z.ad]: [...new Set([...(u.sezonRozetler?.[z.ad] ?? []), ...kazanilanSezon])] } : u.sezonRozetler
         if (!devam.includes(u.id)) return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, donduruldu: true, ayrildi: z.id, durum: 'off' as const }
-        return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, ...(kaptanSifirla && birimKaptani ? { rol: 'uye' as const } : {}) }
+        return { ...u, gecmis, sezonRozetler, rozetOzet: undefined, ...(kaptanSifirla && birimKaptani && u.id !== ben.id ? { rol: 'uye' as const } : {}) }
       }),
       raporlar: [], gorevler: [], testler: [], duyurular: [], yoklama: {}, yoklamaDetay: {}, ...(v.yanitlar ? { yanitlar: [] } : {}),
       etkinlikler: v.etkinlikler.filter((e) => e.tarih >= bugun),
@@ -1111,6 +1228,7 @@ function SezonKapat({ kapat }: { kapat: () => void }) {
         <ul className="sk-liste">
           <li>Raporlar, görevler, yoklamalar, test kayıtları ve galeri <b>{z.ad}</b> arşivine geçer ve salt okunur olur.</li>
           <li>Dosya Arşivi'ndeki {z.ad} klasörü korunur.</li>
+          <li>Rozetler sıfırlanır. {z.ad} rozetleri kişi kartlarında bu sezonun altında kalır.</li>
           <li>Sonraki adımda kimlerin {yeniAd} sezonunda devam ettiğini seçeceksin.</li>
           <li>Bu işlem <b>geri alınamaz</b>.</li>
         </ul>
@@ -1174,7 +1292,7 @@ export function SezonSekme() {
       <div className="blok">
         <h3>Aktif sezon: {aktif.ad}</h3>
         <div className="satir"><span className="etk" style={{ width: 100 }}>Kaptan</span>{aktif.kaptan || '—'}</div>
-        <div className="satir"><span className="etk" style={{ width: 100 }}>Üye</span>{veri.uyeler.length}</div>
+        <div className="satir"><span className="etk" style={{ width: 100 }}>Üye</span>{veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u)).length}</div>
         <div className="satir"><span className="etk" style={{ width: 100 }}>Araç</span>{aktif.arac || '—'}</div>
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           <button className="btn ince" onClick={() => setDuzelt(true)}><I n="pencil" s={14} /> Sezon yılını düzelt</button>

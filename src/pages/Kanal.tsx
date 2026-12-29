@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, mezunMu, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, mezunMu, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
@@ -13,7 +13,7 @@ import { sessizMi, sessizYazi, useKanalTercih, type BildirimSecim } from '../kan
 import { AnketKart, ArtiMenu, MesajArac, MesajMenu, SeciciKatman, SesKart, SesKayit, simdiStr, Tepkiler, useMesajIslem } from '../mesaj'
 import TaahhutnameImza from '../TaahhutnameImza'
 import { KuralGuncellemeKarti, KuralKarsilastirmaModal } from '../KuralKarsilastirmaModal'
-import { zetaSor } from '../zeta'
+import { zetaPaylasimHatasi, zetaSor } from '../zeta'
 
 export const yazarRenk = (u?: Uye) => isimRengi(u)
 
@@ -41,25 +41,11 @@ function KanalUst({ id, children }: { id: string; children?: ReactNode }) {
 }
 
 function Kurallar() {
-  const s = useS()
-  const { veri } = s
-  const sablonVar = Boolean(aktifSezon(veri).taahhutnameSablon)
   return (
     <>
       <KanalUst id="kurallar" />
       <div className="icerik">
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
-          <div className="kural-giris">
-            <img src="/logo-k.png" alt="" />
-            <h2>Alfa Eta Elektrikli Araç Takımı Taahhütnamesi</h2>
-            <p>Dönem başı üyelik taahhütnamesini ve çalışma esaslarını oku, en altta dijital olarak imzala.</p>
-          </div>
-          {!sablonVar && (veri.kurallar ?? KURALLAR).map((b, i) => (
-            <div key={i} className="blok" style={{ marginBottom: 10 }}>
-              <h3><span style={{ width: 24, height: 24, borderRadius: 7, background: 'var(--ton)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12.5 }}>{i + 1}</span>{b.baslik}</h3>
-              {b.maddeler.map((m, j) => <div key={j} style={{ display: 'flex', gap: 8, padding: '4px 0' }}><I n="check" s={15} c="var(--ton-yazi)" style={{ marginTop: 2, flexShrink: 0 }} />{m}</div>)}
-            </div>
-          ))}
           <TaahhutnameImza />
         </div>
       </div>
@@ -132,6 +118,8 @@ export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
         [],
         ben?.id,
       )
+      const sorun = zetaPaylasimHatasi(r)
+      if (sorun) return s.tost(sorun)
       if (!baslik.trim()) setBaslik(`Haftalık Özet · ${bugunStr().split('-').reverse().join('.')}`)
       setMetin(r.cevap)
       s.tost('ZETA haftalık özet taslağını hazırladı, düzenleyip yayınlayabilirsin')
@@ -147,7 +135,7 @@ export function DuyuruYaz({ bitti }: { bitti?: () => void }) {
   }
   return (
     <div className="blok" style={{ marginBottom: 16, borderLeft: `4px solid ${c}` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+      <div className="duyuru-bas" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Av u={ben!} s={26} /><b>Yeni duyuru</b><Rozet c={c}>{rolAdi(ben!)} rengiyle görünür</Rozet>
         <Secici<BirimId> kucuk sagaYasla genislik={150} stil={{ marginLeft: 'auto' }} deger={hedef} degis={setHedef} secenekler={birimSecenek(hedefler)} />
       </div>
@@ -299,6 +287,8 @@ function Sohbet({ kanalId }: { kanalId: string }) {
         kanalGecmis,
         ben?.id,
       ).then((r) => {
+        const sorun = zetaPaylasimHatasi(r)   // hata metni kanala yazılmaz, yalnız sorana gösterilir
+        if (sorun) return s.tost(sorun)
         s.guncelle((v) => ({
           ...v,
           mesajlar: [
@@ -442,7 +432,7 @@ function Sohbet({ kanalId }: { kanalId: string }) {
                           {m.duzenlendi && <span className="mesaj-duzenlendi"> (düzenlendi)</span>}
                         </div>
                       )}
-                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} /></div>}
+                      {m.ek && <div style={{ marginTop: 5 }}><EkKart e={m.ek} kimden={{ yukleyen: m.yazar, tarih: m.zaman.slice(0, 10), saat: m.zaman.slice(11, 16) }} /></div>}
                       {m.anket && <AnketKart m={m as Mesaj & { anket: NonNullable<Mesaj['anket']> }} />}
                       {m.ses && <SesKart sure={m.ses} veri={m.sesVeri} dalga={m.sesDalga} />}
                       {m.dogumGunu && <DogumKarti id={m.dogumGunu} tepki={m.tepki ?? 0} kisiTik={setKart} />}

@@ -1,5 +1,5 @@
 // Görsel düzenleme (kırpma, sürükleyerek konumlama, yakınlaştırma, 90° döndürme) penceresi:
-// profil fotoğrafı (daire) ve profil bannerı (geniş dikdörtgen) için ortak kullanılır.
+// profil fotoğrafı (daire), üye kartı fotoğrafı (kare) ve profil bannerı (geniş dikdörtgen) için ortak kullanılır.
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { I, Pencere } from './ui'
@@ -9,23 +9,33 @@ import type { BannerKonum } from './data/demo'
 interface Props {
   /** Data URL veya nesne URL'i */
   kaynak: string
-  tur: 'foto' | 'banner'
+  tur: 'foto' | 'kart' | 'banner'
   /** true ise (ör. hareketli GIF banner) canvas'a basılmaz, orijinal animasyon korunur ve konum/yakınlaştırma döner */
   animasyonlu?: boolean
   kapat: () => void
-  /** Kırpılmış JPEG data URL veya animasyonlu modda orijinal kaynak + konum bilgisiyle çağrılır */
+  /** Kırpılmış görselin data URL'i (kartta saydamlık korunur) veya animasyonlu modda orijinal kaynak + konum bilgisiyle çağrılır */
   uygula: (dataUrl: string, konum?: BannerKonum) => void | Promise<void>
 }
 
 const SAHNE_G = 468
 const SAHNE_Y = 290
 
+/** Kart fotoğrafı WebP olur. WebP yazamayan tarayıcıda (Safari) saydam görsel PNG, dolu görsel JPEG kaydedilir. */
+function kartCiktisi(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D): string {
+  const webp = c.toDataURL('image/webp', 0.86)
+  if (webp.startsWith('data:image/webp')) return webp
+  const d = ctx.getImageData(0, 0, c.width, c.height).data
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return c.toDataURL('image/png')
+  return c.toDataURL('image/jpeg', 0.88)
+}
+
 export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uygula }: Props) {
-  const fotoMu = tur === 'foto'
+  const kartMi = tur === 'kart'
+  const fotoMu = tur !== 'banner'
   const kirpG = fotoMu ? 236 : 432
   const kirpY = fotoMu ? 236 : Math.round((432 * 390) / 1200) // 140 px (1200x390 oranı)
-  const ciktiG = fotoMu ? 1024 : 1600
-  const ciktiY = fotoMu ? 1024 : 520
+  const ciktiG = kartMi ? 640 : fotoMu ? 1024 : 1600
+  const ciktiY = kartMi ? 640 : fotoMu ? 1024 : 520
 
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [hata, setHata] = useState(false)
@@ -34,6 +44,9 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
   const [konum, setKonum] = useState({ x: 0, y: 0 })
   const [kaydediyor, setKaydediyor] = useState(false)
   const surukle = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const sahne = useRef<HTMLDivElement>(null)
+  const parmaklar = useRef(new Map<number, { x: number; y: number }>())
+  const aralik = () => { const [a, b] = [...parmaklar.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
 
   useEffect(() => {
     const g = new Image()
@@ -59,8 +72,10 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
     return { x: Math.max(-maxX, Math.min(maxX, x)), y: Math.max(-maxY, Math.min(maxY, y)) }
   }
 
+  const yakinSimdi = useRef(yakin); yakinSimdi.current = yakin
   const yakinAyarla = (yeni: number) => {
     const yk = Math.max(1, Math.min(3, yeni))
+    yakinSimdi.current = yk   // parmak olayları ekran yenilenmeden art arda gelir
     setYakin(yk)
     setKonum((k) => sinirla(k.x, k.y, yk, aci))
   }
@@ -77,23 +92,38 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
     setKonum({ x: 0, y: 0 })
   }
 
+  // Tek parmak ya da fare sürükler, iki parmak yakınlaştırır
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!img) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    surukle.current = { sx: e.clientX, sy: e.clientY, ox: konum.x, oy: konum.y }
+    parmaklar.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    surukle.current = parmaklar.current.size > 1 ? null : { sx: e.clientX, sy: e.clientY, ox: konum.x, oy: konum.y }
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!parmaklar.current.has(e.pointerId)) return
+    const once = parmaklar.current.size > 1 ? aralik() : 0
+    parmaklar.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (once) return yakinAyarla(yakinSimdi.current * (aralik() / once))
     if (!surukle.current) return
     const dx = e.clientX - surukle.current.sx
     const dy = e.clientY - surukle.current.sy
     setKonum(sinirla(surukle.current.ox + dx, surukle.current.oy + dy))
   }
-  const onPointerUp = () => { surukle.current = null }
-
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    yakinAyarla(yakin - e.deltaY * 0.0018)
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    parmaklar.current.delete(e.pointerId)
+    const kalan = [...parmaklar.current.values()][0]
+    surukle.current = kalan ? { sx: kalan.x, sy: kalan.y, ox: konum.x, oy: konum.y } : null
   }
+
+  // React'in onWheel'i sayfanın kaymasını durduramaz (passive): dinleyici elle eklenir
+  const tekerlek = useRef((_: WheelEvent) => {})
+  tekerlek.current = (e) => { e.preventDefault(); yakinAyarla(yakinSimdi.current - e.deltaY * 0.0018) }
+  useEffect(() => {
+    const el = sahne.current
+    const f = (e: WheelEvent) => tekerlek.current(e)
+    el?.addEventListener('wheel', f, { passive: false })
+    return () => el?.removeEventListener('wheel', f)
+  }, [hata])
 
   const onayla = async () => {
     if (!img || kaydediyor) return
@@ -118,14 +148,13 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
       const ctx = c.getContext('2d')!
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
-      ctx.fillStyle = '#111'
-      ctx.fillRect(0, 0, ciktiG, ciktiY)
+      if (!kartMi) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ciktiG, ciktiY) }
       const oran = ciktiG / kirpG
       ctx.translate(ciktiG / 2 + konum.x * oran, ciktiY / 2 + konum.y * oran)
       ctx.scale(olcek * oran, olcek * oran)
       ctx.rotate((aci * Math.PI) / 180)
       ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
-      await uygula(c.toDataURL('image/jpeg', fotoMu ? 0.92 : 0.9))
+      await uygula(kartMi ? kartCiktisi(c, ctx) : c.toDataURL('image/jpeg', fotoMu ? 0.92 : 0.9))
       kapat()
     } finally {
       setKaydediyor(false)
@@ -141,11 +170,11 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
       ) : (
         <>
           <div
+            ref={sahne}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            onWheel={onWheel}
             style={{
               position: 'relative',
               width: '100%',
@@ -186,7 +215,7 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
                 width: kirpG,
                 height: kirpY,
                 transform: 'translate(-50%, -50%)',
-                borderRadius: fotoMu ? '50%' : 10,
+                borderRadius: kartMi ? 0 : fotoMu ? '50%' : 10,
                 boxShadow: '0 0 0 9999px rgba(0, 0, 0, .58)',
                 border: '2px solid rgba(255, 255, 255, .92)',
                 pointerEvents: 'none',

@@ -1,38 +1,47 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { tembel } from './tembel'
 import { birim, gorevBittiMi, mezunMu, TAKIM_BILGI, type Kanal as KanalT, type Uye, aktifSezon } from './data/demo'
 import { duyuruGorur, kanalListesi } from './hesap'
-import KanalAyar from './pages/KanalAyar'
+import { simdiStr } from './mesaj'
+import { AydinlatmaPenceresi, aydinlatmaGerek, ZetaIzinPenceresi } from './gizlilik'
+const KanalAyar = tembel(() => import('./pages/KanalAyar'))
 import { useS, type SayfaId } from './store'
 import { Av, DepoImg, DURUM, I, Pencere } from './ui'
 import { DurumMenu } from './profil'
 import { MenuAyrac, MenuOge, SagMenu } from './ui'
 import { sessizMi, sessizYazi, SUSTUR, susturBitis, useKanalTercih } from './kanalTercih'
 import Giris from './pages/Giris'
+import { ekranAl, HataBildirPencere } from './hataBildir'
 import ZetaAsistan from './ZetaAsistan'
 import Acilis, { BaglantiUyarisi } from './Acilis'
 import Bugun from './pages/Bugun'
-import Gorevler from './pages/Gorevler'
-import Raporlar from './pages/Raporlar'
-import TestGunlugu from './pages/TestGunlugu'
-import TTR from './pages/TTR'
-import TeknikHazirlik from './pages/TeknikHazirlik'
+const Gorevler = tembel(() => import('./pages/Gorevler'))
+const Raporlar = tembel(() => import('./pages/Raporlar'))
+const TestGunlugu = tembel(() => import('./pages/TestGunlugu'))
+const TTR = tembel(() => import('./pages/TTR'))
+const TeknikHazirlik = tembel(() => import('./pages/TeknikHazirlik'))
 import Kurulum from './pages/Kurulum'
-import Takvim from './pages/Takvim'
-import Ekip from './pages/Ekip'
-import Arsiv from './pages/Arsiv'
-import Sezonlar, { SezonSayfasi } from './pages/Sezonlar'
-import Kanal from './pages/Kanal'
-import Kaptan from './pages/Kaptan'
-import AyarlarPenceresi from './pages/Ayarlar'
-import SezonAyar from './pages/SezonAyar'
-import AracAyar from './pages/AracAyar'
-import Votol from './pages/Votol'
+const Takvim = tembel(() => import('./pages/Takvim'))
+const Ekip = tembel(() => import('./pages/Ekip'))
+const UyeKartlari = tembel(() => import('./pages/UyeKartlari'))
+const Arsiv = tembel(() => import('./pages/Arsiv'))
+const Sezonlar = tembel(() => import('./pages/Sezonlar'))
+const SezonSayfasi = tembel(() => import('./pages/Sezonlar').then((m) => ({ default: m.SezonSayfasi })))
+const Kanal = tembel(() => import('./pages/Kanal'))
+const Kaptan = tembel(() => import('./pages/Kaptan'))
+const Sponsorlar = tembel(() => import('./pages/Sponsorlar'))
+import { sponsorBekleyen } from './sponsor'
+const AyarlarPenceresi = tembel(() => import('./pages/Ayarlar'))
+import { panelGorur } from './roller'
+const SezonAyar = tembel(() => import('./pages/SezonAyar'))
+const AracAyar = tembel(() => import('./pages/AracAyar'))
+const Votol = tembel(() => import('./pages/Votol'))
 import { ONLINE } from './online'
-import MalzemeSayfasi from './pages/Malzeme'
+const MalzemeSayfasi = tembel(() => import('./pages/Malzeme'))
 import { sesHazirla } from './ses'
 import Tur from './pages/Tur'
-import AracModu from './pages/AracModu'
-import PitDuvari from './pages/PitDuvari'
+const AracModu = tembel(() => import('./pages/AracModu'))
+const PitDuvari = tembel(() => import('./pages/PitDuvari'))
 import { GENEL_TUR, SAYFA_TURLARI, sayfaTurAnahtari } from './turlar'
 import Surukle from './pencere'
 import { pencereModu } from './pencereBoyut'
@@ -63,6 +72,7 @@ export default function Shell() {
   }, [katman, katmanAc, ben, ayar.kisayollar]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gizlenebilir kenar çubuğu: ⌘S ya da düğme; gizliyken ekranın kenarına gelince kayarak açılır
   const [kayan, setKayan] = useState(false)
+  const [hata, setHata] = useState<{ ekran: string | null } | null>(null)
   const [mobilMenu, setMobilMenu] = useState(false)
   const kayanZaman = useRef(0)
   const yanDegis = () => { s.ayarla({ yanGizli: !s.ayar.yanGizli }); setKayan(false) }
@@ -103,10 +113,12 @@ export default function Shell() {
         {mobilMenu && <div className="mobil-ortu" onClick={() => setMobilMenu(false)} />}
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
         {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={kisayolYazi(kisayolAl(ayar.kisayollar, 'yan')) ? `Kenar çubuğunu göster (${kisayolYazi(kisayolAl(ayar.kisayollar, 'yan'))})` : 'Kenar çubuğunu göster'}><I n="panel-left-open" s={17} /></button>}
-        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} />
-        <main className="ana"><Icerik /></main>
+        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} hataBaslat={() => { setMobilMenu(false); void ekranAl().then((ekran) => setHata({ ekran })) }} />
+        {hata && ben && <HataBildirPencere ilkEkran={hata.ekran} sayfa={s.konum.sayfa} kapat={() => setHata(null)} />}
+        <main className="ana"><Suspense fallback={<div className="bos">Yükleniyor…</div>}><Icerik /></Suspense></main>
         {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} zoom={zoom} />}
       </div>
+      <Suspense fallback={null}>
       {katman === 'ayarlar' || katman?.startsWith('ayarlar:') ? <AyarlarPenceresi /> : null}
       {katman === 'takim' && <TakimKarti />}
       {katman?.startsWith('sezon-ayar') && <SezonAyar />}
@@ -119,21 +131,26 @@ export default function Shell() {
       {(katman === 'arac' || katman === 'arac:geri') && <AracModu />}
       {katman?.startsWith('arac-ayar') && <AracAyar />}
       {!ONLINE && katman?.startsWith('votol') && <Votol />}
-      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && (!s.turGoruldu.includes(ben.id)
+      </Suspense>
+      {s.sezon === s.aktifSezonId && !katman && !mezunMu(ben) && !aydinlatmaGerek(ben) && (!s.turGoruldu.includes(ben.id)
         ? <Tur key="genel" genel anahtar={ben.id} adimlar={GENEL_TUR} />
         : sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar) && <Tur key={sayfaTur.anahtar} anahtar={sayfaTur.anahtar} ad={sayfaTur.ad} adimlar={sayfaTur.adimlar} />)}
+      {aydinlatmaGerek(ben) && !katman && <AydinlatmaPenceresi />}
+      <ZetaIzinPenceresi />
       <BaglantiUyarisi />
       <BildirimDinle />
-      <RozetKutlama bekle={!!katman || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
+      <RozetKutlama bekle={!!katman || aydinlatmaGerek(ben) || (s.sezon === s.aktifSezonId && (!s.turGoruldu.includes(ben.id) || (!!sayfaTur && !s.turGoruldu.includes(sayfaTur.anahtar))))} />
       <Tostlar />
     </>
   )
 }
 
 function Icerik() {
-  const { ben, konum, sezon, aktifSezonId } = useS()
+  const s = useS()
+  const { ben, konum, sezon, aktifSezonId } = s
   if (mezunMu(ben)) {
     if (konum.sayfa === 'ekip') return <Ekip />
+    if (konum.sayfa === 'kartlar') return <UyeKartlari />
     if (konum.sayfa === 'sezon' || sezon !== aktifSezonId) return <SezonSayfasi />
     return <Sezonlar />
   }
@@ -142,24 +159,26 @@ function Icerik() {
     case 'pit': return <PitDuvari />
     case 'gorevler': return <Gorevler />
     case 'raporlar': return <Raporlar />
-    case 'ttr': return <TTR />
+    case 'ttr': return <TTR key={konum.sekme} />
     case 'hazirlik': return <TeknikHazirlik />
     case 'test': return <TestGunlugu key={konum.sekme} />
     case 'malzeme': return <MalzemeSayfasi />
     case 'takvim': return <Takvim key={konum.sekme} />
     case 'ekip': return <Ekip />
+    case 'kartlar': return <UyeKartlari />
     case 'arsiv': return <Arsiv />
     case 'sezonlar': return <Sezonlar />
     case 'kanal': return <Kanal key={konum.kanal} />
-    case 'kaptan': return <Kaptan />
+    case 'kaptan': return panelGorur(ben) ? <Kaptan /> : <Bugun />
+    case 'sponsor': return s.veri.sponsorAdaylari ? <Sponsorlar key={konum.sekme} /> : <Bugun />
     case 'sezon': return <SezonSayfasi />
     default: return <Bugun />
   }
 }
 
-function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerinde?: () => void; ayrildi?: () => void }) {
+function Yan({ gizliDegis, uzerinde, ayrildi, hataBaslat }: { gizliDegis: () => void; uzerinde?: () => void; ayrildi?: () => void; hataBaslat: () => void }) {
   const s = useS()
-  const { ben, t, konum, git, kaptan, veri, sezon, katmanAc } = s
+  const { ben, t, konum, git, veri, sezon, katmanAc } = s
   const [sezonAcik, setSezonAcik] = useState(false)
   const [kanalEkle, setKanalEkle] = useState(false)
   const [durumAcik, setDurumAcik] = useState(false)
@@ -177,13 +196,13 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   // Kenar çubuğu grupları: başlık '' = başlıksız (Bugün). Başlıklar katlanabilir.
   const gruplar: [string, MOge[]][] = mezun
     ? [['Arşiv', aktif
-        ? [['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]
-        : [['sezon', 'flag', 'Sezon sayfası'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip']]]]
+        ? [['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları']]
+        : [['sezon', 'flag', 'Sezon sayfası'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları']]]]
     : aktif
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
         ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
-        ['Takım', [['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+        ['Takım', [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar', sponsorBekleyen(veri, ben!).length] as MOge] : [])]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
@@ -211,7 +230,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
   return (
     <aside className="yan" onMouseEnter={uzerinde} onMouseLeave={ayrildi}>
       <button className="yan-gizle-btn" onClick={gizliDegis} data-ipucu={s.ayar.yanGizli ? `Kenar çubuğunu sabitle${yanKisayol ? ` (${yanKisayol})` : ''}` : `Kenar çubuğunu gizle${yanKisayol ? ` (${yanKisayol})` : ''}`}><I n={s.ayar.yanGizli ? 'panel-left-open' : 'panel-left'} s={16} /></button>
-      {kanalEkle && <KanalAyar kapat={() => setKanalEkle(false)} />}
+      {kanalEkle && <Suspense fallback={null}><KanalAyar kapat={() => setKanalEkle(false)} /></Suspense>}
       <div className="tepe" data-tauri-drag-region>
         <button className="tepe-logo" onClick={() => katmanAc('takim')} title="Alfa Eta hakkında"><TakimLogo alt="Alfa Eta" /></button>
         <div style={{ minWidth: 0, position: 'relative' }}>
@@ -246,7 +265,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
         <div className="arsiv-not"><I n="lock" s={14} /><span style={{ flex: 1 }}>{sezonAd} · {t('salt okunur arşiv')}</span><button className="etk" style={{ textDecoration: 'underline' }} onClick={() => s.sezonSec(s.aktifSezonId)}>{t('Aktif sezona dön')}</button></div>
       )}
       <div className="yan-kaydir">
-        {aktif && !mezun && kaptan && (
+        {aktif && !mezun && panelGorur(ben) && (
           <button className={`oge kaptan ${konum.sayfa === 'kaptan' ? 'secili' : ''}`} onClick={() => git({ sayfa: 'kaptan' })} data-tur="kaptan"><I n="crown" s={17} />{t('Kaptan Paneli')}</button>
         )}
         {gruplar.map(([g, l]) => (
@@ -280,7 +299,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
                 )
               })}
               {sagTik && <KanalMenu id={sagTik.id} x={sagTik.x} y={sagTik.y} kapat={() => setSagTik(null)} duzenle={(k) => setDuzenle(k)} olustur={() => setKanalEkle(true)} />}
-              {duzenle && <KanalAyar kanal={duzenle} kapat={() => setDuzenle(null)} />}
+              {duzenle && <Suspense fallback={null}><KanalAyar kanal={duzenle} kapat={() => setDuzenle(null)} /></Suspense>}
             </div>
           </>
         )}
@@ -292,6 +311,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi }: { gizliDegis: () => void; uzerin
           <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}><b>{ben!.ad}</b><div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{DURUM[ben!.durum][0]}</div></div>
         </button>
         <button className="ikon-btn tur-yardim" data-ipucu="Bu sayfanın eğitimini başlat" onClick={() => { const k = sayfaTurAnahtari(konum.sayfa, konum.kanal); if (SAYFA_TURLARI[k]) s.turTekrar(`${ben!.id}:${k}`) }}><I n="help" s={16} /></button>
+        {!mezun && <button className="ikon-btn" data-ipucu="Hata bildir: ekran görüntüsü ve sürüm eklenir" onClick={hataBaslat} aria-label="Hata bildir"><I n="alert" s={16} /></button>}
         <button className="ikon-btn" onClick={() => katmanAc('ayarlar')} title={ayarKisayol ? `${t('Ayarlar')} (${ayarKisayol})` : t('Ayarlar')}><I n="settings" s={16} /></button>
       </div>
     </aside>
@@ -312,7 +332,7 @@ function TakimKarti() {
   return (
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.18)', zIndex: 95 }} onClick={() => katmanAc(null)} />
-      <div ref={ref} className="acilir" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
+      <div ref={ref} className="acilir takim-kart" style={{ position: 'fixed', left: 16, top: 'calc(84px + var(--ust-bosluk))', width: 480, padding: 0, overflow: 'hidden', zIndex: 96 }}>
         <DepoImg src={b.kapak ?? '/banner.jpg'} alt="Alfa Eta Elektrikli Araç Takımı" style={{ width: '100%', display: 'block' }} />
         <div style={{ padding: '14px 20px 18px' }}>
           <div style={{ fontWeight: 750, fontSize: 18 }}>{b.ad}</div>
@@ -339,8 +359,8 @@ function AraPenceresi() {
   const sonuc = useMemo(() => {
     const k = q.trim().toLocaleLowerCase('tr')
     const sayfalar: [SayfaId, string, string][] = mezun
-      ? [['ekip', 'users', 'Ekip'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
-      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      ? [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(s.veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar'] as [SayfaId, string, string]] : [])]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))
@@ -352,17 +372,41 @@ function AraPenceresi() {
       if (!mezun) {
         s.veri.dosyalar.filter((d) => uy(d.ad)).forEach((d) => l.push({ ik: 'file', ad: d.ad, alt: 'Dosya', git: () => s.git({ sayfa: 'arsiv' }) }))
         s.veri.testler.filter((d) => uy(d.baslik) || uy(d.altSistem)).forEach((d) => l.push({ ik: 'flask', ad: d.baslik, alt: 'Test kaydı', git: () => s.git({ sayfa: 'test', sekme: d.id }) }))
+        // Mesajlar: yalnız görebildiği kanallardan, en yeni 8 eşleşme (son 3000 mesaja bakılır)
+        const kanalOk = new Map<string, boolean>()
+        const gorunurMu = (id: string) => { if (!kanalOk.has(id)) kanalOk.set(id, s.kanalGorunur(id)); return kanalOk.get(id)! }
+        const mesajlar = s.veri.mesajlar
+        let bulunan = 0
+        for (let i = mesajlar.length - 1; i >= 0 && i >= mesajlar.length - 3000 && bulunan < 8; i--) {
+          const m = mesajlar[i]
+          if (!m.metin || !uy(m.metin) || !gorunurMu(m.kanal)) continue
+          if (m.zamanli && m.zamanli > simdiStr() && m.yazar !== s.ben?.id) continue   // zamanı gelmemiş mesaj yalnız yazarına
+          bulunan++
+          const kanalAd = kanalListesi(s.veri).find((c) => c.id === m.kanal)?.ad ?? 'kanal'
+          l.push({ ik: 'message-square', ad: `${s.uye(m.yazar)?.ad ?? m.yazar}: ${m.metin.slice(0, 70)}`, alt: `#${kanalAd}`, git: () => s.git({ sayfa: 'kanal', kanal: m.kanal }) })
+        }
+        // Görevler: üye yalnız kendi görevlerini, kaptan ve üst roller tümünü görür
+        const ben = s.ben
+        if (ben) {
+          s.veri.gorevler.filter((g) => (ben.rol !== 'uye' || g.atanan === ben.id || !!g.ekip?.includes(ben.id)) && uy(g.baslik))
+            .slice(0, 6).forEach((g) => l.push({ ik: 'list-checks', ad: g.baslik, alt: 'Görev', git: () => s.git({ sayfa: 'gorevler', sekme: g.id }) }))
+          s.veri.raporlar.filter((r) => (ben.rol !== 'uye' || r.uye === ben.id) && (uy(r.metin) || uy(r.calisma ?? '')))
+            .slice(0, 5).forEach((r) => l.push({ ik: 'file-text', ad: r.calisma || r.metin.slice(0, 70), alt: 'Rapor', git: () => s.git({ sayfa: 'raporlar' }) }))
+        }
+        // Malzemeler: herkes tüm birimlerin listesini görür
+        ;(s.veri.malzemeler ?? []).filter((m) => !m.arsiv && [m.ad, m.kod, m.takmaAd, m.kategori, m.yer].some((x) => !!x && uy(x)))
+          .slice(0, 8).forEach((m) => l.push({ ik: 'package', ad: m.ad, alt: `${birim(m.birim).kisa} · Malzeme`, git: () => s.git({ sayfa: 'malzeme' }) }))
       }
     }
-    return l.slice(0, 12)
+    return l.slice(0, 40)
   }, [q, s, mezun])
   const aktifSec = Math.min(sec, Math.max(0, sonuc.length - 1))
   return (
-    <Pencere kapat={() => s.katmanAc(null)} genislik={560} style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
+    <Pencere kapat={() => s.katmanAc(null)} genislik={560} sinif="ara-pencere" style={{ padding: 14, alignSelf: 'start', marginTop: 90 }}>
       <input
         autoFocus
         className="alan"
-        placeholder={mezun ? 'Sayfa veya kişi ara…' : 'Sayfa, kanal, kişi, dosya, test ara…'}
+        placeholder={mezun ? 'Sayfa veya kişi ara…' : 'Sayfa, kanal, mesaj, görev, rapor, malzeme, kişi ara…'}
         value={q}
         onChange={(e) => { setQ(e.target.value); setSec(0) }}
         style={{ width: 'calc(100% - 40px)' }}

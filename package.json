@@ -1,7 +1,7 @@
 {
   "name": "alfaeta-demo",
   "private": true,
-  "version": "0.6.5",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "heic-to": "^1.6.7",
     "lucide-react": "^1.77.0",
     "pdfjs-dist": "^6.5.438",
     "qrcode-generator": "^2.0.4",

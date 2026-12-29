@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, BIRIMLER, ESKI_UYELER, KADRO_DURUM, KADRO_ROL, mezunMu, type BirimId, type GaleriFoto, type KadroDurum, type KadroKisi, type Sezon, type Uye } from '../data/demo'
 import { yeniId } from '../hesap'
+import { izinVar } from '../roller'
 import { useS } from '../store'
-import { Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import { Anahtar, Av, DepoImg, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, Ust } from '../ui'
+import GorselGoruntuleyici from '../GorselGoruntuleyici'
 import { resimYukle } from '../depo'
 import { UyeKarti } from './Ekip'
 
+import { heicCevir } from '../medya'
 function kucult(f: File): Promise<string> {
   return new Promise((ok) => {
     const r = new FileReader()
@@ -27,7 +30,7 @@ async function fotolariYukle(dosyalar: File[], sezon: string, s: ReturnType<type
   const tarih = new Date().toISOString()
   const sonuc = await Promise.allSettled(dosyalar.map(async (x): Promise<GaleriFoto> => {
     const ad = x.name.replace(/\.[^.]+$/, '')
-    return { id: yeniId('g'), sezon, aciklama: ad, renk: '#444', resim: await resimYukle(await kucult(x), ad, 'galeri'), tarih, yukleyen: s.ben?.id }
+    return { id: yeniId('g'), sezon, aciklama: ad, renk: '#444', resim: await resimYukle(await kucult(await heicCevir(x)), ad, 'galeri'), tarih, yukleyen: s.ben?.id }
   }))
   const hatali = dosyalar.filter((_, i) => sonuc[i].status === 'rejected')
   if (hatali.length) s.tost(`Yüklenemedi: ${hatali.slice(0, 3).map((x) => x.name).join(', ')}${hatali.length > 3 ? ` (+${hatali.length - 3})` : ''}`)
@@ -110,6 +113,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
   const [gorev, setGorev] = useState(duzenle?.gorev ?? '')
   const [durum, setDurum] = useState<KadroDurum>(duzenle?.durum ?? 'tam')
   const [not, setNot] = useState(duzenle?.not ?? '')
+  const [siteOnay, setSiteOnay] = useState(!!duzenle?.siteOnay)
   const seciliUye = seciliUyeId ? s.uye(seciliUyeId) : undefined
   const oneriler = (s.veri.alanlar ?? ALT_SISTEMLER)[bi] ?? []
   const gorevParcalari = gorev.split(',').map((x) => x.trim()).filter(Boolean)
@@ -156,7 +160,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     const bagKaldirildi = !!duzenle?.uye && !seciliUyeId
     const tamEs = bagKaldirildi ? undefined : seciliUye ?? s.veri.uyeler.find((x) => !mevcutUyeIdler.has(x.id) && esAd(x.ad) === esAd(temizAd))
     if (duzenle) {
-      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
+      const guncel: KadroKisi = { ...duzenle, ad: tamEs?.ad ?? temizAd, birim: bi, rol, uye: tamEs?.id, gorev: temizGorev, durum: kayitDurum, not: temizNot, siteOnay: (!tamEs && siteOnay) || undefined }
       s.guncelle((v) => ({
         ...v,
         sezonlar: v.sezonlar.map((x) => {
@@ -175,7 +179,7 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
     }
     const k: KadroKisi = tamEs
       ? { id: yeniId('kd'), ad: tamEs.ad, birim: bi, rol, uye: tamEs.id, gorev: temizGorev, durum: kayitDurum, not: temizNot }
-      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev, durum: kayitDurum, not: temizNot }
+      : { id: yeniId('kd'), ad: temizAd, birim: bi, rol, gorev: temizGorev, durum: kayitDurum, not: temizNot, siteOnay: siteOnay || undefined }
     s.guncelle((v) => ({
       ...v,
       sezonlar: v.sezonlar.map((x) => {
@@ -262,6 +266,15 @@ function KadroEkle({ z, duzenle, ilkBirim, ilkRol, kapat }: { z: Sezon; duzenle?
           <input className="alan" value={not} placeholder="Ör. Bahar döneminde ayrıldı" onChange={(e) => setNot(e.target.value)} />
         </div>
       </div>
+      {!seciliUye && (
+        <div className="satir" style={{ margin: '0 0 12px' }}>
+          <div style={{ flex: 1 }}>
+            <b style={{ fontWeight: 550 }}>Adı web sitesinde görünsün</b>
+            <div className="etk">Yalnız kişi onay verdiyse aç ve onay mesajını sakla. Kapalıyken adı siteye hiç gönderilmez.</div>
+          </div>
+          <Anahtar acik={siteOnay} degis={setSiteOnay} />
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
         {duzenle && (
           <button type="button" className="btn kirmizi-cizgi" style={{ marginRight: 'auto' }} onClick={kaldir}>
@@ -296,6 +309,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const s = useS()
   const [buyukId, setBuyukId] = useState<string | null>(null)
   const [duzenle, setDuzenle] = useState(false)
+  const [silOnay, setSilOnay] = useState(false)
   const [aciklama, setAciklama] = useState('')
   const [tarihVal, setTarihVal] = useState('')
   const [sezonVal, setSezonVal] = useState('')
@@ -303,7 +317,7 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
   const src = (g: GaleriFoto) => (/^(data:|sb:|idb:|https?:|\/)/.test(g.resim ?? '') ? g.resim : `/${g.resim}`)
   const buyukYukleyen = buyuk?.yukleyen ? s.uye(buyuk.yukleyen) : undefined
   const buyukTarih = fotoTarih(buyuk?.tarih)
-  const duzenleyebilir = !!buyuk && !!s.ben && (buyuk.yukleyen === s.ben.id || s.kaptan)
+  const duzenleyebilir = !!buyuk && !!s.ben && (buyuk.yukleyen === s.ben.id || izinVar(s.ben, 'galeri'))
 
   const ac = (g: GaleriFoto) => {
     setBuyukId(g.id)
@@ -335,6 +349,13 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
     setDuzenle(false)
   }
 
+  const sil = () => {
+    if (!buyuk) return
+    s.guncelle((v) => ({ ...v, galeri: v.galeri.filter((x) => x.id !== buyuk.id) }))
+    s.tost('Fotoğraf silindi')
+    setSilOnay(false); setBuyukId(null)
+  }
+
   return (
     <>
       <div className="galeri">
@@ -358,9 +379,9 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
       </div>
       {liste.length === 0 && <div className="bos">Bu sezonda fotoğraf yok.</div>}
       {buyuk && (
-        <Pencere kapat={() => { setBuyukId(null); setDuzenle(false) }} genislik={760}>
-          <div style={{ borderRadius: 12, overflow: 'hidden', background: buyuk.renk, aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
-            {buyuk.resim ? <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111' }} /> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
+        <Pencere kapat={() => { setBuyukId(null); setDuzenle(false) }} genislik={760} sinif="galeri-pencere">
+          <div className="galeri-buyuk" style={{ background: buyuk.renk }}>
+            {buyuk.resim ? <GorselGoruntuleyici key={buyuk.id} fare={false}>{(stil) => <DepoImg src={src(buyuk)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#111', ...stil }} />}</GorselGoruntuleyici> : <I n="image" s={60} c="rgba(255,255,255,.6)" />}
           </div>
           {!duzenle ? (
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
@@ -373,9 +394,10 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
                 </span>
               )}
               {duzenleyebilir && (
-                <button type="button" className="btn ince kucuk" style={{ marginLeft: 'auto' }} onClick={duzenleAc}>
-                  <I n="pencil" s={12} /> Düzenle
-                </button>
+                <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                  <button type="button" className="btn ince kucuk" onClick={duzenleAc}><I n="pencil" s={12} /> Düzenle</button>
+                  <button type="button" className="btn kirmizi-cizgi kucuk" onClick={() => setSilOnay(true)}><I n="trash" s={12} /> Sil</button>
+                </span>
               )}
             </div>
           ) : (
@@ -400,6 +422,16 @@ function Galeri({ liste }: { liste: GaleriFoto[] }) {
               </div>
             </div>
           )}
+        </Pencere>
+      )}
+      {buyuk && silOnay && (
+        <Pencere kapat={() => setSilOnay(false)} genislik={420}>
+          <h2>Fotoğrafı sil</h2>
+          <p style={{ margin: '8px 0 16px', fontSize: 13.5, lineHeight: 1.5 }}>Fotoğraf galeriden herkes için kalıcı olarak silinir.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" className="btn ince" onClick={() => setSilOnay(false)}>Vazgeç</button>
+            <button type="button" className="btn kirmizi" onClick={sil}><I n="trash" s={14} /> Sil</button>
+          </div>
         </Pencere>
       )}
     </>
@@ -455,11 +487,12 @@ export default function Sezonlar() {
         </div>
         <div className="blok">
           <h3>Galeri
-            <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="galeri-arac">
               <Secici<string> kucuk sagaYasla genislik={150} deger={filtre} degis={setFiltre} secenekler={[{ id: 'hepsi', ad: 'Tüm sezonlar' }, ...veri.sezonlar.map((z) => ({ id: z.id, ad: z.ad }))]} />
-              {(ben!.birim === 'sosyal' || ben!.rol !== 'uye') && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
+              {!mezunMu(ben) && <label className="btn kucuk"><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void ekle(e.target.files); e.target.value = '' }} /></label>}
             </span>
           </h3>
+          <div className="etk" style={{ margin: '-4px 0 10px' }}>Fotoğraf eklemeden önce içindekilerin haberi olsun. Kaldırılmasını istediğin bir fotoğrafın varsa kaptanına yaz.</div>
           <Galeri liste={liste} />
         </div>
       </div>
@@ -543,13 +576,13 @@ export function SezonSayfasi() {
             </div>
             <div className="blok etk" style={{ fontSize: 12.5 }}><I n="info" s={13} /> Geçmiş sezonlar salt okunurdur. Raporlar, görevler ve yoklamalar sezon kapanınca burada arşivlenir.</div>
           </div>
-          <div className="blok"><h3>Galeri {ana && <label className="btn ince kucuk" style={{ marginLeft: 'auto' }}><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void fotoEkle(e.target.files); e.target.value = '' }} /></label>}</h3><Galeri liste={veri.galeri.filter((g) => g.sezon === z.id)} /></div>
+          <div className="blok"><h3>Galeri {!mezunMu(s.ben) && <label className="btn ince kucuk" style={{ marginLeft: 'auto' }}><I n="upload" s={13} /> Fotoğraf ekle<input type="file" accept="image/*" multiple hidden onChange={(e) => { void fotoEkle(e.target.files); e.target.value = '' }} /></label>}</h3><Galeri liste={veri.galeri.filter((g) => g.sezon === z.id)} /></div>
         </div>
 
         <div className="blok">
           <h3>
             Kadro
-            <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="galeri-arac">
               <Sekme secenek={[['agac', 'Ekip ağacı'], ['liste', 'Liste']]} deger={gorunum} degis={setGorunum} />
               {ana && !z.aktif && <button className="btn ince kucuk" onClick={() => setEkle({ acik: true })}><I n="user-plus" s={13} /> Kişi ekle</button>}
             </span>
@@ -611,7 +644,7 @@ export function SezonSayfasi() {
                     <div key={b}>
                       <div style={{ height: 14, width: 2, background: 'var(--cizgi)', margin: '0 auto' }} />
                       <div style={{ textAlign: 'center', marginBottom: 8 }}>
-                        <Rozet c={bBilgi.renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={bBilgi.ikon} s={12} /> {bBilgi.kisa} · {l.length}</Rozet>
+                        <Rozet c={bBilgi.renk} style={{ fontSize: 12.5, padding: '4px 11px' }}><I n={bBilgi.ikon} s={12} /> {b === 'elektronik' ? bBilgi.ad : bBilgi.kisa} · {l.length}</Rozet>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, padding: 8, background: `color-mix(in srgb, ${bBilgi.renk} 6%, var(--panel2))` }}>
                         {l.map((k) => {
