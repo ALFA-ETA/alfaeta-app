@@ -34,6 +34,9 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
   const [konum, setKonum] = useState({ x: 0, y: 0 })
   const [kaydediyor, setKaydediyor] = useState(false)
   const surukle = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const sahne = useRef<HTMLDivElement>(null)
+  const parmaklar = useRef(new Map<number, { x: number; y: number }>())
+  const aralik = () => { const [a, b] = [...parmaklar.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
 
   useEffect(() => {
     const g = new Image()
@@ -59,8 +62,10 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
     return { x: Math.max(-maxX, Math.min(maxX, x)), y: Math.max(-maxY, Math.min(maxY, y)) }
   }
 
+  const yakinSimdi = useRef(yakin); yakinSimdi.current = yakin
   const yakinAyarla = (yeni: number) => {
     const yk = Math.max(1, Math.min(3, yeni))
+    yakinSimdi.current = yk   // parmak olayları ekran yenilenmeden art arda gelir
     setYakin(yk)
     setKonum((k) => sinirla(k.x, k.y, yk, aci))
   }
@@ -77,23 +82,38 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
     setKonum({ x: 0, y: 0 })
   }
 
+  // Tek parmak ya da fare sürükler, iki parmak yakınlaştırır
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!img) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    surukle.current = { sx: e.clientX, sy: e.clientY, ox: konum.x, oy: konum.y }
+    parmaklar.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    surukle.current = parmaklar.current.size > 1 ? null : { sx: e.clientX, sy: e.clientY, ox: konum.x, oy: konum.y }
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!parmaklar.current.has(e.pointerId)) return
+    const once = parmaklar.current.size > 1 ? aralik() : 0
+    parmaklar.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (once) return yakinAyarla(yakinSimdi.current * (aralik() / once))
     if (!surukle.current) return
     const dx = e.clientX - surukle.current.sx
     const dy = e.clientY - surukle.current.sy
     setKonum(sinirla(surukle.current.ox + dx, surukle.current.oy + dy))
   }
-  const onPointerUp = () => { surukle.current = null }
-
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    yakinAyarla(yakin - e.deltaY * 0.0018)
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    parmaklar.current.delete(e.pointerId)
+    const kalan = [...parmaklar.current.values()][0]
+    surukle.current = kalan ? { sx: kalan.x, sy: kalan.y, ox: konum.x, oy: konum.y } : null
   }
+
+  // React'in onWheel'i sayfanın kaymasını durduramaz (passive): dinleyici elle eklenir
+  const tekerlek = useRef((_: WheelEvent) => {})
+  tekerlek.current = (e) => { e.preventDefault(); yakinAyarla(yakinSimdi.current - e.deltaY * 0.0018) }
+  useEffect(() => {
+    const el = sahne.current
+    const f = (e: WheelEvent) => tekerlek.current(e)
+    el?.addEventListener('wheel', f, { passive: false })
+    return () => el?.removeEventListener('wheel', f)
+  }, [hata])
 
   const onayla = async () => {
     if (!img || kaydediyor) return
@@ -141,11 +161,11 @@ export default function GorselKirp({ kaynak, tur, animasyonlu = false, kapat, uy
       ) : (
         <>
           <div
+            ref={sahne}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            onWheel={onWheel}
             style={{
               position: 'relative',
               width: '100%',

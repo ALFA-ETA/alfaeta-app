@@ -14,6 +14,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const TEKNOFEST_URL = 'https://teknofest.org/tr/yarismalar/uluslararasi-elektrikli-arac-yarislari/'
 const ELEKTRONIK_REPO = Deno.env.get('ZETA_ELEKTRONIK_REPO')?.trim() || 'ALFA-ETA/alfaeta-elektronik'
 const GEMINI_MODEL = Deno.env.get('ZETA_MODEL')?.trim() || 'gemini-3.5-flash-lite'
+const YEDEK_MODEL = 'gemini-3.6-flash'
 const MAKS_PDF_BAYT = 14 * 1024 * 1024
 
 const CORS = {
@@ -113,6 +114,9 @@ async function pdfIndirBase64(url: string): Promise<string | null> {
   }
 }
 
+/** ZETA soruya uygun satırları seçtiği için her satır tek başına anlaşılır olmalı ve madde numarasını taşımalı */
+const OZET_BICIMI = `"yeniOzet" biçimi: her satırda tek kural, satır başında kitapçıktaki madde numarası (ör. "Madde 4.e: Acil stop düğmesi en az 8 cm çaplı sarı daire içinde olmalı"). Satırları \\n ile ayır. Numara belgede yoksa uydurma, yalnız konu başlığını yaz. En fazla 12000 karakter.`
+
 async function geminiPdfAnaliz(
   apiKey: string,
   belge: BulunanBelge,
@@ -127,9 +131,10 @@ async function geminiPdfAnaliz(
 } | null> {
   const prompt = ilkKurulum
     ? `Bu PDF, TEKNOFEST Uluslararası Elektrikli Araç Yarışları "${belge.baslik}" (${belge.sezon}) belgesidir.
-Gelecek yıl yeni kitapçık yayınlandığında karşılaştırma yapabilmemiz için bu belgedeki tüm önemli teknik, elektriksel, mekanik, kompozit, güvenlik, ağırlık, boyut, sigorta, gerilim, akım, rapor ve takvim kurallarını somut sayısal değerleriyle Türkçe olarak özetle.
+Takım bu özeti hem kural sorularını yanıtlamak hem de gelecek yılın kitapçığıyla karşılaştırmak için kullanacak. Belgedeki tüm önemli teknik, elektriksel, mekanik, kompozit, güvenlik, ağırlık, boyut, sigorta, gerilim, akım, rapor, puan ve takvim kurallarını somut sayısal değerleriyle Türkçe yaz.
+${OZET_BICIMI}
 Yalnızca geçerli JSON döndür:
-{"yeniOzet":"... (en fazla 6000 karakter, madde madde somut kurallar)","genelOzet":"","degisiklikler":[]}`
+{"yeniOzet":"...","genelOzet":"","degisiklikler":[]}`
     : `Bu PDF, TEKNOFEST Uluslararası Elektrikli Araç Yarışları "${belge.baslik}" (${belge.sezon}) belgesinin YENİ sürümüdür.
 
 AŞAĞIDA ÖNCEKİ SÜRÜMÜN ÖZETİ VAR:
@@ -139,12 +144,12 @@ GÖREVİN:
 1. Yeni PDF ile önceki özeti karşılaştır. Gerçekten değişen, yeni eklenen veya kaldırılan önemli kuralları bul (yazım/biçim farklarını geç).
 2. Her değişikliği şu kategorilerden birine koy: "elektronik", "mekanik", "kompozit", "idari".
 3. Önem derecesini seç: "kritik" (araç teknik kontrolden kalabilir / donanım değişikliği gerekir), "orta" (tasarım/rapor ayarı gerekir), "bilgi" (takvim/idari güncelleme).
-4. Gelecek karşılaştırmalar için yeni PDF'in eksiksiz özetini (sayısal değerlerle) "yeniOzet" alanına yaz.
+4. Gelecek karşılaştırmalar için yeni PDF'in eksiksiz özetini (sayısal değerlerle) "yeniOzet" alanına yaz. ${OZET_BICIMI}
 5. Eğer Bölüm 2 veya Bölüm 3 ise ve elektrik/elektronik/batarya/BMS/motor/telemetri/acil stop/izolasyon maddeleri değiştiyse, "elektronikNot" alanına ALFA-ETA/alfaeta-elektronik reposundaki kurallar klasörü için kısa Markdown özeti yaz.
 
 Yalnızca geçerli JSON döndür:
 {
-  "yeniOzet": "... (en fazla 6000 karakter)",
+  "yeniOzet": "...",
   "genelOzet": "1-2 cümlelik kısa özet",
   "degisiklikler": [
     {
@@ -160,8 +165,7 @@ Yalnızca geçerli JSON döndür:
   "elektronikNot": "İsteğe bağlı Markdown özet"
 }`
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`
-  const r = await fetch(endpoint, {
+  const istek = (model: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },   // anahtar adreste değil başlıkta: günlüklere düşmez
     signal: AbortSignal.timeout(90_000),
@@ -179,19 +183,21 @@ Yalnızca geçerli JSON döndür:
       },
     }),
   })
+  let r = await istek(GEMINI_MODEL)
+  if (!r.ok && YEDEK_MODEL !== GEMINI_MODEL && (r.status === 404 || r.status === 429 || r.status >= 500)) r = await istek(YEDEK_MODEL)
   if (!r.ok) { console.error(`Gemini ${belge.id}: ${r.status} ${(await r.text().catch(() => '')).slice(0, 300)}`); return null }
   const d = await r.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
   const metin = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
   if (!metin) return null
   try {
     const parsed = JSON.parse(metin) as {
-      yeniOzet?: string
+      yeniOzet?: string | string[]
       genelOzet?: string
       degisiklikler?: KuralDegisiklik[]
       elektronikNot?: string
     }
     return {
-      yeniOzet: String(parsed.yeniOzet ?? '').slice(0, 8000),
+      yeniOzet: (Array.isArray(parsed.yeniOzet) ? parsed.yeniOzet.join('\n') : String(parsed.yeniOzet ?? '')).slice(0, 14_000),
       genelOzet: String(parsed.genelOzet ?? '').slice(0, 600),
       degisiklikler: Array.isArray(parsed.degisiklikler) ? parsed.degisiklikler.slice(0, 30) : [],
       elektronikNot: parsed.elektronikNot ? String(parsed.elektronikNot).slice(0, 8000) : undefined,
@@ -372,7 +378,26 @@ Deno.serve(async (req) => {
     })
 
   if (!degisenler.length) {
-    return json({ durum: 'guncel', mesaj: 'Yeni veya güncellenmiş TEKNOFEST kural belgesi yok.', belgeSayisi: bulunanlar.length })
+    // Özeti boş kalmış kitapçıklar sessizce tamamlanır (duyuru ve PR yok). Süre sınırı yüzünden her çalışmada en çok 3 kitapçık.
+    const ozetsiz = bulunanlar.filter((b) => !kayitMap.get(b.id)?.metin_ozeti?.trim())
+    const tamamlanan: string[] = []
+    await Promise.all(ozetsiz.slice(0, 3).map(async (belge) => {
+      try {
+        const pdfB64 = await pdfIndirBase64(belge.url)
+        if (!pdfB64) console.error(`${belge.id}: PDF indirilemedi ya da ${MAKS_PDF_BAYT} bayttan büyük`)
+        const analiz = pdfB64 && await geminiPdfAnaliz(apiKey, belge, pdfB64, '', true)
+        if (!analiz || !analiz.yeniOzet.trim()) return
+        const { error } = await sbAdmin.from('teknofest_kural_belgeleri').update({ metin_ozeti: analiz.yeniOzet, guncelleme: new Date().toISOString() }).eq('id', belge.id)
+        if (error) console.error(`${belge.id} özeti yazılamadı`, error.message)
+        else tamamlanan.push(belge.id)
+      } catch (e) { console.error(`${belge.id} özetlenemedi`, e) }
+    }))
+    return json({
+      durum: 'guncel',
+      mesaj: 'Yeni veya güncellenmiş TEKNOFEST kural belgesi yok.',
+      belgeSayisi: bulunanlar.length,
+      ...(ozetsiz.length ? { ozetTamamlanan: tamamlanan, ozetKalan: ozetsiz.length - tamamlanan.length } : {}),
+    })
   }
 
   // 3. Değişen PDF'leri indir ve Gemini ile analiz et

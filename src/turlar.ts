@@ -41,7 +41,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: blok('Gönderdiğin raporlar'), baslik: 'Gönderdiğin raporlar', metin: 'Eski raporların ve ekleri. Kaptanların raporları Kaptan Paneli > Raporlar\'da görür.' },
   ] },
   takvim: { ad: 'Takvim', adimlar: [
-    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Sadece senin birimini ve genel etkinlikleri görürsün.' },
+    { baslik: 'Takvim', metin: 'Takımın bütün çalışmaları, toplantıları ve teslim tarihleri. Diğer birimlerin çalışmaları daha sönük durur; bildirim yalnız genel ve kendi birimindekiler için gelir.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Görünüm', metin: 'Ay, hafta ya da liste görünümü. "Bugün" düğmesi bugüne döner, oklarla aylar arasında gezersin.' },
     { hedef: { s: '.ana .takvim-hucre, .ana .gun' }, baslik: 'Günler', metin: 'Renkli kutular etkinliklerdir: kırmızı genel, yeşil Elektronik, mavi Mekanik, turuncu Kompozit, mor toplantı. Bir güne tıklayınca sağda o günün ayrıntısı açılır.' },
     { hedef: dugme('Ekle'), baslik: 'Etkinlik ekle', metin: 'Kaptanlar çalışma ya da online toplantı ekler: tarih, saat, yer ya da Meet/Zoom bağlantısı ve kimlerin katılacağı.', kaptan: true },
@@ -61,15 +61,16 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: { s: '.ana .izgara > :first-child' }, baslik: 'Kayıt listesi', metin: 'Sağdaki renkli etiket durumu gösterir: başarılı, sorunlu, açık arıza, çözüldü. Bir kayda tıklayınca ayrıntısı sağda açılır.' },
     { hedef: { s: '.tg-icerik, .ana .izgara > :last-child' }, baslik: 'Ayrıntı', metin: 'Amaç, kullanılan cihazlar, koşullar, adımlar ve ölçümler. Ölçüm tablosu sınırların içinde mi diye "Uygun / Uygun değil" yazar. Sorunlu bir testten tek tıkla arıza kaydı açabilirsin.' },
     { hedef: { s: '.tg-gecmis, .tg-yorum' }, baslik: 'Güncellemeler', metin: 'Kayda not ve durum güncellemesi yazılır, kim ne zaman ne yaptı zaman çizelgesinde görünür.' },
+    { hedef: dugme('Arıza bildir'), baslik: 'Arıza bildir', metin: 'Telefondan fotoğraf çek, bir cümle yaz, kaydet. Ayrıntıları sonra tamamlarsın. Aynı düğme Bugün sayfasında da var.' },
     { hedef: dugme('Yeni kayıt'), baslik: 'Yeni kayıt', metin: 'Test ya da arıza kaydı aç. Sadece başlık ve birim zorunlu, gerisini bildiğin kadar doldur.' },
   ] },
   ttr: { ad: 'TTR İlerleyişi', adimlar: [
     { baslik: 'TTR İlerleyişi', metin: 'Teknik Tasarım Raporu\'nun bölüm bölüm durumu: kim yazıyor, ne kadar bitti, son gün ne zaman.' },
-    { hedef: { s: '.ttr-halka, .ttr-ust' }, baslik: 'Genel ilerleme', metin: 'Raporun ne kadarının bittiği ve teslime kalan gün.' },
+    { hedef: { s: '.ttr-halka, .ttr-ust' }, baslik: 'Genel ilerleme', metin: 'Raporun ne kadarının bittiği ve teslime kalan gün. Son haftaların hızı yetmiyorsa üstte uyarı çıkar.' },
     { hedef: { s: '.ana .sekme' }, baslik: 'Benim bölümlerim', metin: 'Sadece senin sorumlu olduğun bölümleri görmek için.' },
     { hedef: blok('Birimlere göre'), baslik: 'Birimlere göre', metin: 'Her birimin bölümlerinin ne kadar bittiği.' },
     { hedef: { s: '.ttr-sartname' }, baslik: 'Şartname ve yazım kuralları', metin: 'Tıklayınca açılır. Rapor formatı ve sayfa sınırı gibi kurallar. Uymayan madde kırmızıyla uyarır.' },
-    { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır.' },
+    { hedef: { s: '.ttr-satir' }, baslik: 'Bölümler', metin: 'Bir bölüme tıklayınca sağda açılır: sorumlular, durum, puan, son gün. Bölümün .docx ya da .pdf dosyasını yükleyince sayfa, kelime ve görsel sayısı otomatik okunur ve sürümler saklanır. Bölümü destekleyen test kayıtlarını ve dosyaları Kanıtlar altına bağlayabilirsin.' },
   ] },
   ekip: { ad: 'Ekip', adimlar: [
     { baslik: 'Ekip', metin: 'Takımdaki herkes, birimlerine göre. Takım kaptanı en üstte, her birimin kaptanı taç simgesiyle.' },

@@ -36,8 +36,13 @@ jobs:
             echo "SUPABASE_URL veya TEKNOFEST_TAKIP_SECRET tanımlı değil."
             exit 1
           fi
-          curl -fsS -X POST "${SUPABASE_URL%/}/functions/v1/teknofest-kural-takip" \
-            -H "Content-Type: application/json" \
-            -H "x-cron-secret: ${TEKNOFEST_TAKIP_SECRET}" \
-            -d "{\"zorla\": ${ZORLA}, \"duyur\": ${DUYUR}}"
-          echo ""
+          # Özeti eksik kitapçıklar üçer üçer tamamlanır; kalan varsa en çok 3 kez daha çağrılır
+          for i in 1 2 3 4; do
+            yanit=$(curl -fsS -X POST "${SUPABASE_URL%/}/functions/v1/teknofest-kural-takip" \
+              -H "Content-Type: application/json" \
+              -H "x-cron-secret: ${TEKNOFEST_TAKIP_SECRET}" \
+              -d "{\"zorla\": ${ZORLA}, \"duyur\": ${DUYUR}}")
+            echo "$yanit"
+            echo "$yanit" | grep -Eq '"ozetTamamlanan":\["' && echo "$yanit" | grep -Eq '"ozetKalan":[1-9]' || break
+            sleep 20
+          done

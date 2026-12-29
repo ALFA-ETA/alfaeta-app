@@ -13,13 +13,13 @@ import { I, Pencere, Rozet, Secici, Sekme } from '../ui'
 type Alan = 'ad' | 'kod' | 'takmaAd' | 'kategori' | 'miktar' | 'olcu' | 'min' | 'yer' | 'tedarikci' | 'not' | 'birim'
 const ALANLAR: [Alan, string, string[]][] = [
   ['ad', 'Malzeme adı', ['malzeme', 'malzemeadi', 'ad', 'adi', 'isim', 'ismi', 'urun', 'urunadi', 'parca', 'parcaadi', 'alet', 'aletadi', 'tanim', 'esya', 'malzemeler']],
-  ['kod', 'Kod', ['kod', 'kodu', 'stokkodu', 'malzemekodu', 'parcano', 'parcakodu', 'sku', 'no', 'demirbasno', 'demirbas']],
+  ['kod', 'Kod', ['kod', 'kodu', 'stokkodu', 'malzemekodu', 'parcano', 'parcakodu', 'sku', 'demirbasno', 'demirbas']],
   ['takmaAd', 'Takma ad', ['takmaad', 'takma', 'lakap', 'kisaad', 'digerad', 'nickname', 'halkarasi']],
   ['kategori', 'Kategori', ['kategori', 'tur', 'turu', 'tip', 'grup', 'cins', 'sinif']],
   ['miktar', 'Miktar', ['miktar', 'adet', 'sayi', 'stok', 'mevcut', 'mevcutadet', 'qty', 'eldeki', 'toplam']],
   ['olcu', 'Ölçü', ['olcu', 'olcubirimi', 'birimi', 'unit']],
   ['min', 'Eşik', ['esik', 'min', 'minimum', 'kritik', 'kritikstok', 'minstok', 'enaz']],
-  ['yer', 'Yer', ['yer', 'konum', 'raf', 'dolap', 'lokasyon', 'yeri', 'depo', 'nerede']],
+  ['yer', 'Yer', ['yer', 'konum', 'raf', 'dolap', 'lokasyon', 'yeri', 'depo', 'nerede', 'rafno', 'rafyeri', 'dolapno', 'kutuno']],
   ['tedarikci', 'Tedarikçi', ['tedarikci', 'firma', 'satici', 'nereden', 'magaza', 'link']],
   ['not', 'Not', ['not', 'notlar', 'aciklama', 'aciklamalar', 'yorum']],
   ['birim', 'Birim (takım)', ['takim', 'takimbirimi', 'ekip', 'altekip', 'bolum']],
@@ -39,28 +39,49 @@ interface Satir {
   bot: BotOneri | null; eslesen?: Malzeme; atla?: string
 }
 
+// Bu kelimeleri taşıyan sütunlar hiçbir alana eşlenmez (sıra no, fiyat, tutar gibi): yanlış yere düşmesinler
+const YOKSAY = ['sira', 'sirano', 'fiyat', 'tutar', 'ucret', 'toplamfiyat', 'kdv', 'tarih', 'resim', 'gorsel', 'foto']
+/** Başlık metninden alan tahmini: önce birebir, sonra başlığın içinde geçen anahtar kelime ("Stok Miktarı", "Malzeme Adı ve Özelliği") */
+function alanBul(h: Deger, dolu: (a: Alan) => boolean): Alan | undefined {
+  const n = norm(h)
+  if (!n || YOKSAY.some((k) => n === k || n.startsWith(k) || (k.length >= 5 && n.includes(k)))) return
+  const birebir = ALANLAR.find(([al, , k]) => !dolu(al) && k.includes(n))
+  if (birebir) return birebir[0]
+  // Birden çok anahtar geçiyorsa en uzunu kazanır ("Stok Kodu" kod olur, miktar değil)
+  let en: [Alan, number] | undefined
+  for (const [al, , k] of ALANLAR) if (!dolu(al)) for (const x of k) if (x.length >= 4 && n.includes(x) && (!en || x.length > en[1])) en = [al, x.length]
+  return en?.[0]
+}
+
 /** Başlık satırı: ilk 10 satırda bilinen sütun adlarından en çoğunu taşıyan satır */
 function baslikBul(s: OkunanSayfa): number {
   let en = 0, enPuan = -1
-  s.satirlar.slice(0, 10).forEach((r, i) => { const p = r.filter((h) => typeof h === 'string' && ALANLAR.some(([, , k]) => k.includes(norm(h)))).length; if (p > enPuan) { en = i; enPuan = p } })
+  s.satirlar.slice(0, 10).forEach((r, i) => { const p = r.filter((h) => typeof h === 'string' && alanBul(h, () => false)).length; if (p > enPuan) { en = i; enPuan = p } })
   return en
 }
+/** Sayfadaki en geniş satır kadar sütun (başlığı boş sütunlar da seçilebilsin) */
+const sutunSay = (s: OkunanSayfa) => s.satirlar.reduce((m, r) => Math.max(m, r.length), 0)
 function eslestirmeTahmin(s: OkunanSayfa, bas: number): Partial<Record<Alan, number>> {
   const e: Partial<Record<Alan, number>> = {}
   const baslik = s.satirlar[bas] ?? []
+  const genis = sutunSay(s)
   const ornek = (c: number) => s.satirlar.slice(bas + 1, bas + 12).map((r) => r[c]).filter((x) => yazi(x) !== '')
+  const bos = (i: number) => Object.values(e).every((x) => x !== i)
+  // 1, 2, 3… diye giden sütun sıra numarasıdır, miktar sanılmasın
+  const siraMi = (c: number) => { const o = ornek(c); return o.length > 2 && o.every((x, k) => typeof x === 'number' && (k === 0 || x === (o[k - 1] as number) + 1)) }
   baslik.forEach((h, c) => {
     const n = norm(h)
-    if (n === 'birim') { // Türkçe tablolarda "Birim" çoğu zaman ölçüdür (adet, kg); değerlere bakılarak karar verilir
+    if (n === 'birim' || n === 'birimi') { // Türkçe tablolarda "Birim" çoğu zaman ölçüdür (adet, kg); değerlere bakılarak karar verilir
       const o = ornek(c); const alan: Alan = o.filter((x) => olcuBul(x)).length >= o.filter((x) => birimBul(x)).length ? 'olcu' : 'birim'
       if (e[alan] === undefined) e[alan] = c; return
     }
-    const a = ALANLAR.find(([al, , k]) => e[al] === undefined && k.includes(n))
-    if (a) e[a[0]] = c
+    const a = alanBul(h, (al) => e[al] !== undefined)
+    if (a) e[a] = c
   })
+  const sutunlar = Array.from({ length: genis }, (_, i) => i)
   // Başlık tanınmadıysa ilk metin sütunu ad, ilk sayı sütunu miktar sayılır
-  if (e.ad === undefined) { const c = baslik.findIndex((_, i) => Object.values(e).every((x) => x !== i) && ornek(i).some((x) => typeof x === 'string' && x.length > 2)); if (c >= 0) e.ad = c }
-  if (e.miktar === undefined) { const c = baslik.findIndex((_, i) => Object.values(e).every((x) => x !== i) && ornek(i).length > 0 && ornek(i).every((x) => typeof x === 'number')); if (c >= 0) e.miktar = c }
+  if (e.ad === undefined) { const c = sutunlar.find((i) => bos(i) && !YOKSAY.includes(norm(baslik[i])) && ornek(i).some((x) => typeof x === 'string' && x.length > 2)); if (c !== undefined) e.ad = c }
+  if (e.miktar === undefined) { const c = sutunlar.find((i) => bos(i) && !YOKSAY.some((k) => norm(baslik[i]).startsWith(k)) && ornek(i).length > 0 && ornek(i).every((x) => typeof x === 'number') && !siraMi(i)); if (c !== undefined) e.miktar = c }
   return e
 }
 
@@ -127,7 +148,18 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
   const aktar = satirlar.filter((x) => !x.atla)
   const yeniSay = aktar.filter((x) => !x.eslesen).length, gunSay = aktar.length - yeniSay
   const botSay = satirlar.filter((x) => x.bot && !x.atla && !botRed.has(x.i) && !adDuzen[x.i] && x.ad === x.bot.ad).length
-  const kolonlar = (sy?.satirlar[bas] ?? []).map((h, c) => ({ id: c, ad: yazi(h) || `Sütun ${String.fromCharCode(65 + (c % 26))}` }))
+  const harf = (c: number) => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + (c % 26))
+  const kolonlar = sy ? Array.from({ length: sutunSay(sy) }, (_, c) => ({ id: c, harf: harf(c) })) : []
+  // Ham önizleme: başlık satırı ve altındaki 5 satır (başlığın üstündeki satırlar da görünür ki yanlış başlık düzeltilebilsin)
+  const hamSatirlar = sy ? Array.from({ length: Math.min(sy.satirlar.length, bas + 6) }, (_, i) => i).filter((i) => i >= bas - 2 && (i <= bas || (sy.satirlar[i] ?? []).some((h) => yazi(h) !== ''))) : []
+  const alanKolon = (c: number) => (Object.keys(es) as Alan[]).find((a) => es[a] === c)
+  /** Bir sütuna alan atar: aynı alan başka sütundaysa oradan kalkar, bu sütunun eski alanı boşalır */
+  const kolonAta = (c: number, a: Alan | undefined) => setEs((x) => {
+    const y: Partial<Record<Alan, number>> = {}
+    for (const k of Object.keys(x) as Alan[]) if (x[k] !== c && k !== a) y[k] = x[k]
+    if (a) y[a] = c
+    return y
+  })
 
   const uygula = () => {
     const z = (() => { const n = new Date(); return `${bugunStr()}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` })()
@@ -177,16 +209,32 @@ export default function MalzemeIceAktar({ b, kapat }: { b: BirimId; kapat: () =>
       <div className="etk" style={{ marginBottom: 12 }}>{dosyaAd} · {birim(ben.birim).kisa} listesine</div>
       <div className="ml-ice-ust">
         {sayfalar.length > 1 && <div className="form-satir"><label>Sayfa</label><Secici<number> kucuk genislik={180} deger={sayfa} degis={(i) => secSayfa(sayfalar, i)} secenekler={sayfalar.map((x, i) => ({ id: i, ad: x.ad }))} /></div>}
-        <div className="form-satir"><label>Başlık satırı</label><Secici<number> kucuk genislik={110} deger={bas} degis={(i) => { setBas(i); setEs(eslestirmeTahmin(sy!, i)) }} secenekler={sy!.satirlar.slice(0, 10).map((_, i) => ({ id: i, ad: `${i + 1}. satır` }))} /></div>
         <div className="form-satir"><label>Var olan malzemenin miktarı</label><Sekme secenek={[['degistir', 'Excel\'dekiyle değiştir (sayım)'], ['ekle', 'Üstüne ekle (gelen malzeme)']]} deger={mod} degis={setMod} /></div>
         <button className="btn ince" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={() => setSayfalar(null)}>Başka dosya</button>
       </div>
-      <div className="tg-form-bas">Sütunlar</div>
-      <div className="ml-eslesme">
-        {ALANLAR.map(([a, ad]) => (
-          <div key={a}><span>{ad}{a === 'ad' ? ' *' : ''}</span><Secici<number> kucuk genislik="100%" deger={es[a] ?? -1} degis={(c) => setEs((x) => ({ ...x, [a]: c < 0 ? undefined : c }))} secenekler={[{ id: -1, ad: '(yok)' }, ...kolonlar]} /></div>
-        ))}
+      <div className="ml-adim-bas"><b>Sütunları eşleştir</b><span className="etk">Excel'in ilk satırları aşağıda. Her sütunun üstündeki kutudan o sütunda ne yazdığını seç; işine yaramayan sütunu "Kullanma" bırak.</span></div>
+      <div className="ml-ham">
+        <table>
+          <thead><tr>
+            <th className="ml-ham-no" />
+            {kolonlar.map((k) => { const a = alanKolon(k.id); return (
+              <th key={k.id} className={a ? 'esli' : ''}>
+                <Secici<string> kucuk genislik={124} deger={a ?? ''} degis={(x) => kolonAta(k.id, x ? (x as Alan) : undefined)} secenekler={[{ id: '', ad: 'Kullanma' }, ...ALANLAR.map(([al, ad]) => ({ id: al, ad: ad + (al === 'ad' ? ' *' : ''), alt: es[al] !== undefined && es[al] !== k.id ? `şu an ${kolonlar[es[al]!]?.harf} sütununda` : undefined }))]} />
+              </th>) })}
+          </tr></thead>
+          <tbody>
+            {hamSatirlar.map((i) => (
+              <tr key={i} className={i === bas ? 'baslik' : ''}>
+                <td className="ml-ham-no">{i === bas ? <span title="Sütun adlarının olduğu satır">Başlık</span> : <button title="Sütun adları bu satırda" onClick={() => { setBas(i); setEs(eslestirmeTahmin(sy!, i)) }}>{i + 1}</button>}</td>
+                {kolonlar.map((k) => <td key={k.id} className={alanKolon(k.id) ? 'esli' : ''}>{yazi(sy!.satirlar[i]?.[k.id]) || <span className="etk">·</span>}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <div className="etk" style={{ fontSize: 12, margin: '6px 0 0' }}>Sütun adları yanlış satırdan okunduysa doğru satırın numarasına tıkla.</div>
+      {es.ad === undefined && es.kod === undefined && <div className="ml-hata"><I n="alert" s={14} /> Malzeme adının (ya da kodunun) yazdığı sütunu seç, yoksa aktarılamaz.</div>}
+      <div className="ml-adim-bas" style={{ marginTop: 16 }}><b>Aktarılınca böyle görünecek</b><span className="etk">Yanlış görünen bir şey varsa yukarıdaki eşleştirmeyi değiştir; tablo hemen güncellenir.</span></div>
       {botSay > 0 && <div className="ml-bot-not"><span className="am-bot-av"><img src="/zeta-logo.webp" alt="ZETA" /></span><span><b>ZETA</b> {botSay} satırdaki kodu ya da takma adı tanıdı ve tam adını yazdı. Yanlış olanın yanındaki ✕ ile öneriyi geri al ya da adın üstüne tıklayıp düzelt; kısa ad takma ad olarak saklanır.</span>
         <button className="btn ince" onClick={() => setBotRed(new Set(satirlar.filter((x) => x.bot).map((x) => x.i)))}>Hiçbirini kullanma</button></div>}
       <div className="ml-onizleme">

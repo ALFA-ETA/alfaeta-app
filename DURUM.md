@@ -10,12 +10,54 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
 - 23.12.2026 (Enes istedi, Claude yazdı; sürüm numarası değişmedi): Kaptan Paneli'ne sitenin paneliyle ortak iki sekme (`src/pages/SitePaneli.tsx`): Başvurular (`site_basvurular`, yalnız kaptan okur; başvuru dönemi aç/kapa) ve Sponsorlar (`tekil/site_sponsorlar`, logo `site-medya` kovasına). Migration gerekmedi. Sitede kayıt yokken görünen hazır liste iki repoda ayrı duruyor (`src/data/sponsorlar.ts`); birinde değişirse diğeri de güncellenmeli.
 - 24.12.2026 (Enes kararı): sitenin bütün ayarları uygulamada, Kaptan Paneli > Web sitesi (`src/pages/WebSitesi.tsx`): başvurular, sponsorlar, haberler/geri sayım, ana ekran (`tekil/site_hero`), araçlar (`tekil/site_araclar`), takım bilgileri; `tekil/site_adres` "Sitede gör" için. Hazır içerik kopyası `src/data/siteIcerik.ts`. İletişim, sponsor sayfası, birimler, geçmiş ve sorular da buradan değişir (`src/pages/SiteSayfalari.tsx`, kayıtlar `tekil/site_iletisim`, `site_sponsor_sayfasi`, `site_birimler`, `site_gecmis`, `site_sorular`); sitenin bunları okuması web projesinde, okumadan birleştirme. KVKK metni henüz panelde değil. Sitedeki /admin, bunlar yayınlanınca web projesinde kaldırılacak.
 - 23.12.2026 (site planı, Enes onayladı): Kaptan Paneli > Site haberleri. Haberler `tekil/site_haberler` (yalnız bu liste sitede yayımlanır, takım duyuruları gitmez). Yarış geri sayımı aktif sezonun `yaris: true` teslimi. Sitenin bunları okuması için `alfaeta-web/supabase/site_verisi.sql` içine `haberler` ve `yaris` anahtarları eklenip canlıda çalıştırılmalı (web projesinde).
+- 22.12.2026 (iki adımlı giriş, Enes istedi, Claude yazdı; sürüm numarası değişmedi, Enes 23.12'de v0.7.0'a aldı):
+  - Ayarlar > Hesabım > İki adımlı giriş (`src/ikiAdim.tsx`), varsayılan kapalı. Açıkken şifreden sonra maile kod gider. Açmak ve kapatmak da kod ister.
+  - Kuralı veritabanı uygular (`0024_iki_adimli_giris.sql`): açıksa yalnız mail koduyla kurulan oturum veriye ulaşır. YENİ TABLO ekleyen migration'a `iki_adim_siniri` politikasını da ekle.
+  - Sunucu tarafı CANLIDA (23.12, Enes onayladı): `0024` ve `mail-degistir` (v2). Uygulama v0.7.0 ile çıkar. İki adımı açan üye eski sürümle giremez: bütün cihazları güncellendikten sonra açsın.
+  - Ekranlar demo modunda, veritabanı kuralı yerel Postgres'te denendi; gerçek mailli uçtan uca giriş denenmedi.
+- 29.12.2026 (dosya ve önizlemeler, Enes istedi, Claude yazdı; 0.7.0 dalının üstünde, sürüm numarası değişmedi):
+  - Tam ekran görüntüleyici `src/DosyaOnizleme.tsx` (Enes eski pencereyi beğenmedi): arşiv, bütün ekler (rapor, sohbet, test) ve TTR dosyaları indirilmeden açılır: resim, video, PDF, Word (yalnız metin), Excel/CSV (tablo) ve düz metin. Ok tuşlarıyla komşu dosyalara geçilir. Üstte yükleyenin fotoğrafı, adı ve tarihi görünür (eski test eklerinde kayıt olmadığı için yalnız dosya adı). Video `src/VideoOynatici.tsx`: 10 sn geri ve ileri, ses, hız, tam ekran. TTR'deki uydurma örnek önizleme kaldırıldı. Galeri penceresi ve taahhütname önizlemesi aynı kaldı.
+  - Küçük görsel: yüklemede üretilir (`src/medya.ts`, kayıtta `kucuk`). Eski resimler kartta asıl dosyayla, eski videolar simgeyle görünür.
+  - iPhone fotoğrafı (HEIC) yüklenirken JPEG'e çevrilir (`heic-to`, LGPL-3.0, yalnız gerekince iner).
+  - Video sınırı 25 MB (`VIDEO_SINIR`, rakamı Claude seçti: ücretsiz depo toplam 1 GB).
+  - Arşivde "Fotoğraflar" klasörü: dosyalar çekim (dosya değiştirme) gününe göre alt klasöre düşer. Yalnız takım kaptanı yükler. Drive'daki takım fotoğrafları yayından sonra aktarılacak; videoların yeri (Azure PR #185 ya da Drive) Enes'e soruldu.
+  - Arşiv listesinde uzun adların sütunları itmesi ve profil fotoğrafında iki parmakla/tekerlekle yakınlaştırma düzeltildi.
+  - Demo modunda Chromium'da denendi. Gerçek Supabase, gerçek telefon ve Safari ile denenmedi.
+- 29.12.2026 (takvimde bütün birimler, çalışma bildirimi; Enes istedi, Claude yazdı; v0.7.0 dalına dayanır, sürüm numarası değişmedi):
+  - Takvim'de çalışma ve etkinlikleri bütün üyeler görür, başka birimlerinki sönük durur. Toplantı eskisi gibi yalnız katılımcılarına ve kaptanlara görünür. "Bu hafta" şeridi, rapor formu ve yanıt düğmeleri kendi birimi + genel ile sınırlı kalır. Kime ait kuralı: `etkinlikBenim` (`src/hesap.ts`), sunucudaki karşılığı `0028`.
+  - Bildirim: yeni çalışma ve saat değişikliği genelse herkese, birimse yalnız o birime. Serinin yalnız ilk kaydı bildirir.
+  - "Gelemem": genel çalışmada bütün kaptanlara, birim çalışmasında o birimin kaptanına, takım kaptanına ve düzenleyen kaptana bildirim gider. Neden bildirime yazılmaz (kilit ekranı), uygulamada okunur.
+  - KALAN: `0028_takvim_ve_calisma_bildirimi.sql` canlıya uygulanmalı (Enes'in onayıyla; uygulamadan önce ya da sonra olabilir). Uygulanmadan üyeler başka birimleri görmez ve yeni bildirimler gitmez.
+- 29.12.2026 (Enes istedi): rapor takviminde güne tek tık tarihi seçer; Görevlerim'de "Sonra" → "İleri tarihli"; Test Günlüğü'ndeki CSV analizi ve `TelemetriAnalizModal.tsx` kaldırıldı.
+- v0.7.0 (26.12.2026 cumartesi için hazırlanan toplu sürüm, Enes istedi; HENÜZ YAYINDA DEĞİL):
+  - İçinde: PR #168 (hızlı arıza), #170 (TTR takibi), #171 (takvim), #172 (malzeme), #175 (telefon), #178 (ZETA), #179 ve #180 (gizlilik, mail değiştirme, ZETA izni), #177 (canlıdaki 0017'nin kaydı). Bildirimler (#169) web'de zaten canlı, masaüstüne bu sürümle gelir. Üye kartı (#167) yalnız web sitesi biterse eklenir, Pist Günü (#173) girmez.
+  - ZETA (22.12, Enes istedi): kaynak bağlantıları, 👍/👎, onaylı arıza/görev/malzeme taslağı (`src/ZetaKayit.tsx`), fotoğraf ve uzun PDF, adların Google'a kodla gitmesi (`functions/zeta/gizlilik.ts`), kural kitapçığı özetlerinin otomatik dolması. Sunucu kısmı CANLIDA (22.12, Enes onayladı): `0021`, `zeta` (v9), `teknofest-kural-takip` (v3); yedi kitapçığın özeti gerçek Gemini ile doldu. ZETA sohbeti gerçek Gemini ile henüz bir üye sorusuyla denenmedi. İki işlevin canlıdaki `index.ts`'i repodaki dosyayı commit numarasıyla (`a32e9c5`) içe aktarır: bu commit geçmişte kalmalı (squash ya da dal geçmişini yeniden yazma yok); işlev kodu değişirse numara güncellenip yeniden yayınlanır.
+  - Yayın sırası (Enes'in onayıyla): 0) `0028_takvim_ve_calisma_bildirimi.sql` canlıya uygula (Enes: 0.7.0 ile birlikte), 1) toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), 2) aynı commit'e `v0.7.0` etiketi. Sunucu adımları tamam (0022 dahil canlıda). Üç derleme geçerse masaüstü kendiliğinden yayınlanır. Otomatik yayının ilk gerçek denemesi bu sürüm: `yayinla` işini izle.
+- 22.12.2026 (üye verileri ve gizlilik, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - `src/gizlilik.tsx`: girişten sonra bir kez gösterilen aydınlatma metni ("Okudum, anladım" kaydı `uye.aydinlatma`), Ayarlar > Gizlilik ve verilerim, "Verilerimi indir". Metnin anlamı değişirse `AYDINLATMA_SURUM` artırılır. Metin bilgilendirmedir, onay değildir; site onayı ayrı kalır, taahhütnameye KVKK onayı eklenmez.
+  - Ayrılan üye: Sezon ayarları > Üyeler'de "Verilerini sil" 14 gün sonrası için silme başlatır, "Geri al" iptal eder.
+  - Hesabı olmayan eski üyenin adı sitede yalnız kaptan "Adı web sitesinde görünsün"ü açtıysa yer alır (`kadro[].siteOnay`).
+  - Doğum yılı istenmez. Demo kişileri uydurmadır: repo herkese açık, gerçek üye adı yazılmaz.
+  - Sunucu tarafı CANLIDA (22.12, Enes onayladı): `0018_uye_verileri.sql` ve `dosya-temizle` işlevi (verify_jwt kapalı). KALAN: veri sorumlusunun kim olduğu GTÜ'ye sorulacak, cevaba göre metin güncellenir.
+  - E-posta değiştirme (Enes istedi): Ayarlar > Hesabım > E-posta. Yeni maile giriş kodu gider, `mail-degistir` işlevi (verify_jwt açık) şifreyi ve yeni kutunun sahipliğini denetleyip giriş mailini ve `uye.mail`'i değiştirir. Eski kutuya erişim gerekmez. İşlev CANLIDA (22.12, Enes onayladı).
+  - Son tarama (22.12, Enes: "atlanmış nokta olmasın"): giriş ekranında üye olmadan önce okunabilen aydınlatma metni; ZETA için ayrı açık rıza (`uye.zetaIzin`, ilk soruda sorulur, Ayarlar'dan geri alınır, izin yoksa sunucuya hiçbir şey gitmez); saklama süreleri (`0022_saklama_sureleri.sql`, her gece); Hakkında > Açık kaynak lisansları (`public/lisanslar.txt`, bağımlılık değişince `node scripts/lisans-topla.mjs`).
 - 22.12.2026 (gerçek bildirimler, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Kime ne gideceğine veritabanı karar verir (`0015_bildirimler.sql`: tetikleyiciler + 5 dakikada bir `hatirlatma_uret`). Telefon ve tarayıcıya `bildirim-gonder` işlevi Web Push ile yollar (uygulama kapalıyken de gelir), masaüstü uygulaması `bildirimler` tablosunu canlı dinler (yalnız açıkken). Cihaz tarafı `src/bildirim.tsx` ve `public/sw.js`.
   - Gidenler: görev (yeni, hatırlatma, geri gönderme, onay bekleyen), etiket, duyuru, toplantı, kritik arıza. Zamanlı: toplantıdan 15 dk önce ve başlarken, son günden bir gün önce 10.00, raporu olmayana pazar 20.00.
   - Yeni bir bildirim türü eklerken istemciye değil 0015'teki kalıba (yeni migration ile) ekle. Tetikleyici hatası asıl kaydı engellememeli.
   - VAPID anahtarı elle girilmez: işlev ilk çalışmada üretir, gizli yarısı Supabase Vault'ta durur.
   - CANLIDA (22.12, Enes onayladı): `bildirim-gonder` işlevi (verify_jwt kapalı), `0015` ve VAPID anahtarı hazır; web PR #169 birleşince yayınlanır. KALAN: masaüstü için yeni sürüm etiketi. Gerçek telefonda ve Mac/Windows'ta henüz denenmedi.
+- 22.12.2026 (hızlı arıza kaydı, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Bugün ve Test Günlüğü'nde "Arıza bildir" (`src/hizliAriza.tsx`): fotoğraf çek, bir cümle yaz, kaydet. Kayıt `testler` tablosuna `eksik: true` ile düşer.
+  - Eksik kayıt bildirenin "Senden beklenenler" listesinde "Tamamla" düğmesiyle durur; alt sistemi seçilip kaydedilince tamamlanır.
+  - Fotoğraf yüklenemezse form açık kalır (tekrar dene ya da fotoğrafsız kaydet). Test Günlüğü ayrıntısında fotoğraflar artık doğrudan görünür.
+- 22.12.2026 (TTR takibi, fikir 18-19; migration gerekmez, sürüm numarası değişmedi):
+  - "Bu hızla yetişmez": `ttrHiz` (`src/data/ttr.ts`) son 4 haftanın puan ağırlıklı ilerlemesini teslim gününe uzatır. İlk yüklemeden 14 gün geçmeden hüküm vermez. Uyarı TTR sayfasında herkese, Bugün bildirimlerinde kaptanlara haftada bir çıkar. Durum geçişleri artık `Bolum.gecmis` alanında tutulur.
+  - Kanıtlar: bölümün sorumlusu ve kaptanlar test/arıza kaydı ve arşiv dosyası bağlar (`Bolum.testler`, `Bolum.dosyalar`); test kaydından bölüme geri dönülür. Bölümün puanına düşen yaklaşık sayfa da görünür (200 sayfa puana göre bölünür).
+- 22.12.2026 (Malzeme Excel içe aktarma ve çoklu seçim, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
+  - İçe aktarmada ayrı açılır kutu ızgarası kaldırıldı: Excel'in ilk satırları tablo olarak görünür, her sütunun üstünden "bu sütunda ne var" seçilir. Başlık satırı satır numarasına tıklanarak değiştirilir. Altta aktarılınca nasıl görüneceği.
+  - Sütun tahmini düzeldi: "Stok Miktarı", "Raf No" gibi başlıklar içinde geçen kelimeyle de tanınır; "Sıra No", "Birim Fiyat", "Tutar" hiçbir alana düşmez (önce sıra no kod ya da miktar sanılıyordu); başlığı boş sütunlar da seçilebilir.
+  - Malzeme listesinde görünür "Seç" düğmesi, Shift ile aralık seçimi; seçilenlere toplu sil, kategori değiştir, QR etiketi. Toplu silme kaydı silmez, arşive alır ve geçmişe yazar (önceden listeden düşürüyordu).
 - 22.12.2026 (yeni ekranlar, Enes istedi, Claude yazdı; sürüm numarası değişmedi):
   - Bugün: en üstte "Senden beklenenler" (görev, TTR, onay, çalışma yanıtı), hafta şeridi, yaklaşan teslimler.
   - Çalışmaya "Geliyorum / Gelemem" (`src/yanit.tsx`, tablo `calisma_yanitlari`). Gelemem'de neden zorunlu; nedeni yalnız yazan kişi ve bütün kaptanlar görür, Yoklama'ya önceden işlenir.
@@ -23,6 +65,15 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Malzeme: Stok / Siparişler sekmeleri (`src/pages/MalzemeSiparis.tsx`): istek, kaptan onayı, sipariş, geldi (stoğa eklenir).
   - Sezon çizelgesi İSTENMİYOR (Enes): mevcut Takvim kalıyor.
   - SIRA ÖNEMLİ: `0013_gorev_akisi_ve_yanitlar.sql` canlıya PR birleştirilmeden ÖNCE uygulanır (birleşince web kendiliğinden yayınlanır). Uygulanmazsa yanıt düğmeleri gizli kalır, ortak görevde ekip güncellemesi reddedilir. 0013 uygulandıktan sonra eski sürümde üyenin "Bitti"si reddedilir; masaüstü de aynı gün güncellenmeli.
+- 22.12.2026 (telefon arayüzü düzeltmeleri, Enes istedi, Claude yazdı; sürüm numarası değişmedi, 26.12 toplu sürümüne girecek):
+  - Fotoğraf ve PDF önizlemesi telefonda ve tablette tam ekran açılır, ekrandan taşmaz. İki parmakla ve çift dokunuşla büyür, parmakla gezilir. Ortak bileşen `src/GorselGoruntuleyici.tsx` (Arşiv, profil fotoğrafı); PDF `src/PdfGoruntuleyici.tsx`.
+  - Pencere, açılır liste, menü ve formlardaki taşmalar `src/styles.css` içinde "Telefon ve tablet düzeltmeleri" bölümünde.
+  - Yalnız Chromium'da telefon/tablet boyutlarıyla denendi; gerçek iPhone'da (Safari) denenmedi.
+- 22.12.2026 (tekrarlayan takvim, Enes istedi, Claude yazdı; sürüm numarası değişmedi, migration yok):
+  - Takvim > Ekle: "Tekrar" (her hafta / iki haftada bir, son tarih). Her tarih ayrı `etkinlikler` kaydıdır, ortak `seri` alanıyla bağlanır (`src/tekrar.tsx`); yoklama, yanıtlar ve toplantı hatırlatması (0015) her tarihte ayrı çalışır. Düzenle ve Sil "yalnız bu" ya da "bu ve sonrakiler" diye sorar, geçmiş kayıtlara dokunmaz.
+  - Serinin yalnız ilk toplantısında `hatirlat.simdi` açıktır: 12 toplantı eklenince 12 değil bir bildirim gider. Bu kuralı bozma.
+  - Sınav haftaları aktif sezonun kaydında (`sezon.sinavlar`), kaptan Takvim > Ekle > Sınav haftası ile girer; tekrarlayan kayıtlar bu haftaları atlayabilir.
+  - `zeta` işlevi artık takvimi bugünden itibaren sırayla okur (önceden rastgele 40 kayıt); canlıya almak için işlev yeniden yayınlanmalı.
 - 21.12.2026 (kod incelemesi, Claude; sürüm numarası değişmedi): v0.5.5 ile v0.6.4 arasında gelen kod tek tek gözden geçirildi.
   - Eşitleme: tam okuma 30 sn yerine canlı bağlantı varken 15 dk'da, yokken 60 sn'de bir. Okuma sırasında gelen canlı değişiklikler kaybolmaz.
   - Giriş ve cihazlar: "Çıkış yap" yalnız bu cihazı kapatır (önceden bütün cihazları kapatıyordu), "Kaldır" o cihazın oturumunu gerçekten kapatır (0012 gerekir), üyeliği olmayan hesap davet kodu adımına gider.
@@ -48,6 +99,8 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Enes'in giriş testi için ana kaptan davet kodu üretildi (gmail adresine). KALAN: yeni derlemeyle uçtan uca giriş testi (Enes "birleştir" deyince), sonra kaptanlara `ilk_kaptan_daveti` ile yeni davet.
 - ESKİ proje `ALFAETAGH's Project` (Mumbai, ref qwietswgpuppsddjanxh): deneme kayıtları var (Yusuf ve Cengiz 12.12'de katıldı). Giriş testi geçince Enes'in kararıyla silinecek; ona dokunulmadı.
 - service_role / secret anahtarları ASLA repoya ya da uygulamaya girmez.
+- **Mesaj ve dosya yetkileri (22.12.2026, `0017_mesaj_ve_dosya_yetkileri.sql`, CANLIDA):** mesajın yazarı ve kanalı sonradan değişmez; tepki, oy ve "gördüm" kişi başına sunucuda birleştirilir; kanal dosyası ve sesli mesajı kanalı görenler açar. Yeni bir depo klasörü eklerken iki `dosyalar` politikasındaki listeye bak. Rapor ekleri Dosya Arşivi'ne düştüğü için bütün üyelere açıktır.
+- **Ana dal ve sürüm etiketi koruması (23.12.2026, GitHub > Settings > Rulesets):** "Ana dal": `main` silinemez, zorla itilemez, değişiklik yalnız PR ile ve 1 onayla girer; yeni commit gelirse onay düşer. Depo yöneticisi onay beklemeden birleştirebilir ama o da PR açar. "Sürüm etiketleri": `v*` etiketini yalnız depo yöneticisi oluşturur, değiştirir, siler. Cloudflare denetimi PR'larda hep kırmızı olduğu için zorunlu denetim eklenmedi.
 
 ## Sıradaki işler (Enes 15.12 onayladı)
 1. PR #1'i ana dala al; GitHub Actions ile Mac/Windows/Linux derleme + Windows/Linux açılış testi (sadece sürümde).

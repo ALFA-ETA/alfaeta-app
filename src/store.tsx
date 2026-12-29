@@ -3,7 +3,7 @@ import { aktifSezon, bosVeri, demoVeri, malzemeOrnek, type BirimId, type DemoVer
 import { rollerAyarla } from './roller'
 import { kanalGorur, kanalListesi } from './hesap'
 import { ceviri, type Dil } from './i18n'
-import { canliBagli, canliBirak, canliDinle, farkGonder, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
+import { canliBagli, canliBirak, canliDinle, farkGonder, ikiAdimDurum, mobilCihazMi, ONLINE, onlineBaglan, sb, satirIsle, bekleyenleriGonder, varlikBaglan, varlikBirak, varlikGuncelle, veriYukle, yazmaVar, type VarlikBilgi } from './online'
 import { varsayilanRoller } from './roller'
 import { domCeviriBaslat, domCeviriDurdur } from './ceviriDom'
 import { cihazCikis, cihazKaydet } from './cihaz'
@@ -170,6 +170,8 @@ export function suresiDolanlariSil(v: DemoVeri): DemoVeri {
     ...(yoklamaDetay ? { yoklamaDetay } : {}),
     ...(v.yanitlar ? { yanitlar: v.yanitlar.filter((y) => kal(y.uye)) } : {}),
     duyurular: v.duyurular.map((x) => ({ ...x, gordum: x.gordum.filter(kal) })),
+    kayitlar: v.kayitlar.filter((k) => kal(k.kisi)),
+    sezonlar: v.sezonlar.map((z) => (z.kadro ? { ...z, kadro: z.kadro.map((k) => (k.uye && !kal(k.uye) ? { id: k.id, ad: 'Eski üye', birim: k.birim, rol: k.rol, durum: k.durum } : k)) } : z)),
     kurallarOkuyan: v.kurallarOkuyan.filter(kal),
     ...(v.roller ? { roller: v.roller.map((r) => (r.uyeler ? { ...r, uyeler: r.uyeler.filter(kal) } : r)) } : {}),
   }
@@ -302,6 +304,9 @@ export function Saglayici({ children }: { children: ReactNode }) {
     const uid = data.session?.user.id ?? null
     if (!uid) { canliBirak(); setVeri(bosOnline()); setOturum(null); setBaglanti('giris'); return }
     try {
+      // İki adımlı giriş açılmış ama bu oturumda kod girilmemiş: sunucu veriyi vermez, baştan kodla girilir
+      const iki = await ikiAdimDurum()
+      if (iki?.acik && !iki.kodlu) { await sb.auth.signOut({ scope: 'local' }); return }   // SIGNED_OUT burayı yeniden çalıştırır
       await bekleyenleriGonder(uid)   // önceki oturumdan (bağlantısız) kalan değişiklikler önce gider
       // Hesabını kendisi devre dışı bıraktıysa tekrar girişte açılır (sunucu işi; sezon sonunda ayrılanlar açamaz)
       const { data: acildi } = await sb.rpc('hesabimi_ac')
