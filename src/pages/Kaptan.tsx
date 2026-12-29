@@ -1,5 +1,5 @@
 import { izinVar } from '../roller'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, ETKINLIK_RENK, gorevAnahtar, gorevAsama, gorevBitisTarihi, gorevBittiMi, gun, KADRO_DURUM, KURALLAR, mezunMu, sezonBasYil, sezonKimlik, sezonYili, type Gorev, type GorevAsama, type KadroDurum, type Sezon, TAKIM_BILGI, type BirimId, type DemoVeri, type Etkinlik, type KadroKisi, type KuralBolum, type TakimBilgi, type Uye } from '../data/demo'
 import { ttrBos } from '../data/ttr'
 import { davetKodu, katilim, siraliEtkinlik, yeniId } from '../hesap'
@@ -692,9 +692,9 @@ function Gorevler({ birimde }: { birimde: (u: Uye) => boolean }) {
 }
 
 /** Kaptan hatırlatması: çevrimiçide veritabanı (kaptan_hatirlat) bildirimi gönderir. Demoda gönderilmez. */
-async function hatirlatGonder(anahtar: string, tur: 'rapor' | 'duyuru', baslik: string, metin: string, hedef: Record<string, string>, uyeler: string[]): Promise<number> {
+async function hatirlatGonder(tur: 'rapor' | 'duyuru', kayit: string, baslik: string, metin: string, hedef: Record<string, string>, uyeler: string[]): Promise<number> {
   if (!ONLINE || !sb) throw new Error('Hatırlatma yalnız çevrimiçi sürümde gönderilir')
-  const { data, error } = await sb.rpc('kaptan_hatirlat', { p_anahtar: anahtar, p_tur: tur, p_baslik: baslik, p_metin: metin, p_hedef: hedef, p_uyeler: uyeler })
+  const { data, error } = await sb.rpc('kaptan_hatirlat', { p_tur: tur, p_kayit: kayit, p_baslik: baslik, p_metin: metin, p_hedef: hedef, p_uyeler: uyeler })
   if (error) throw new Error(error.message)
   return typeof data === 'number' ? data : uyeler.length
 }
@@ -704,7 +704,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
   const { veri } = s
   const hatirlatRapor = async (liste: Uye[]) => {
     try {
-      await hatirlatGonder(`hatirlat-rapor-${bugunStr()}`, 'rapor', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
+      await hatirlatGonder('rapor', '', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
       s.tost(`${liste.length} kişiye rapor hatırlatması gönderildi`)
     } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
   }
@@ -815,7 +815,7 @@ function SonDuyurular() {
   const gormeyen = (d: DemoVeri['duyurular'][number]) => s.veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u) && u.id !== d.yazar && (d.hedef === 'genel' || u.rol !== 'uye' || u.birim === d.hedef) && !d.gordum.includes(u.id))
   const hatirlat = async (d: DemoVeri['duyurular'][number], liste: Uye[]) => {
     try {
-      await hatirlatGonder(`hatirlat-duyuru-${d.id}-${bugunStr()}`, 'duyuru', `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
+      await hatirlatGonder('duyuru', d.id, `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
       s.tost(`${liste.length} kişiye hatırlatma gönderildi`)
     } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
   }
@@ -825,11 +825,14 @@ function SonDuyurular() {
       {l.map((d) => {
         const bekleyen = gormeyen(d)
         return (
-          <div key={d.id} className="satir">
+          <Fragment key={d.id}>
+          <div className="satir">
             <div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div>
             <span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span>
             {bekleyen.length > 0 && <button type="button" className="btn ince kucuk" onClick={() => void hatirlat(d, bekleyen)}><I n="bell" s={12} /> {bekleyen.length} görmeyene hatırlat</button>}
           </div>
+          {bekleyen.length > 0 && <div className="etk" style={{ fontSize: 12, marginTop: -4, marginBottom: 8 }}>Görmeyenler: {bekleyen.map((u) => u.ad).join(', ')}</div>}
+          </Fragment>
         )
       })}
     </div>

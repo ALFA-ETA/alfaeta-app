@@ -39,6 +39,8 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
   const [ekran, setEkran] = useState<string | null>(ilkEkran)
   const [gonderiliyor, setGonderiliyor] = useState(false)
   const dosya = useRef<HTMLInputElement>(null)
+  // Telefon ve birçok tarayıcıda ekran okuma yok: düğme gösterilmez, galeriden dosya seçilir
+  const ekranYakalanabilir = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia
   const dosyaSec = (f: File | undefined) => {
     if (!f || !f.type.startsWith('image/')) return
     const okuyucu = new FileReader()
@@ -74,7 +76,7 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
           <div className="satir" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span className="etk" style={{ flex: 1 }}>Ekran görüntüsü yok.</span>
             <button type="button" className="btn ince kucuk" onClick={() => dosya.current?.click()}><I n="image" s={12} /> Dosyadan seç</button>
-            <button type="button" className="btn ince kucuk" onClick={() => void ekranAl().then((v) => v && setEkran(v))}><I n="eye" s={12} /> Ekranı yakala</button>
+            {ekranYakalanabilir && <button type="button" className="btn ince kucuk" onClick={() => void ekranAl().then((v) => v && setEkran(v))}><I n="eye" s={12} /> Ekranı yakala</button>}
             <input ref={dosya} type="file" accept="image/*" hidden onChange={(e) => dosyaSec(e.target.files?.[0])} />
           </div>
         )}
