@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, KURALLAR, mezunMu, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
+import { aktifSezon, ALT_SISTEMLER, birim, bugunStr, mezunMu, type BirimId, type RolTanim, type Duyuru, type Ek, type Mesaj, type Uye } from '../data/demo'
 import { duyuruGorur, kanalGorenleri, kanalGorur, kanalIzin, kanalListesi, yeniId } from '../hesap'
 import KanalAyar from './KanalAyar'
 import { useS } from '../store'
@@ -41,28 +41,11 @@ function KanalUst({ id, children }: { id: string; children?: ReactNode }) {
 }
 
 function Kurallar() {
-  const s = useS()
-  const { veri } = s
-  const sablonVar = Boolean(aktifSezon(veri).taahhutnameSablon)
   return (
     <>
       <KanalUst id="kurallar" />
       <div className="icerik">
         <div style={{ maxWidth: 780, margin: '0 auto' }}>
-          <div className="kural-giris">
-            <h2>Takım kuralları ve taahhütname</h2>
-            <p>Kuralları oku, en altta taahhütnameyi imzala.</p>
-          </div>
-          {!sablonVar && (
-            <div className="blok kural-belge">
-              {(veri.kurallar ?? KURALLAR).map((b, i) => (
-                <section key={i}>
-                  <h3>{b.baslik}</h3>
-                  <ul>{b.maddeler.map((m, j) => <li key={j}>{m}</li>)}</ul>
-                </section>
-              ))}
-            </div>
-          )}
           <TaahhutnameImza />
         </div>
       </div>

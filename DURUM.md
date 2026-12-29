@@ -68,6 +68,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
     - ZETA (PR #191, #184): `zeta` işlevi yeni commit ile yeniden yayınlanır; gerçek yapay zekâ ve telefon kamerası yayın günü denenir.
     - Sponsor sistemi (PR #184): `0025_sponsor_adaylari.sql`, `0026_sponsor_gonderim.sql` da birleştirmeden önce uygulanır (0025 olmadan sayfa kimseye görünmez). İlk mail gitmeden önce hazır maillerdeki sözlere (logo, fotoğraf, test sonucu) kaptan onayı alınır.
     5. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
+    - Kaptan, taahhütname PDF'ini yükler (Sezon ayarları > Takım kuralları); yüklenmeden üyeler kuralları görmez ve imza atamaz.
     - Site ile uygulama birlikte çıkacak (Enes, 29.12).
 - 22.12.2026 (üç adımlı taahhütname imzası, Enes istedi, Claude yazdı; HENÜZ CANLIDA DEĞİL; 29.12: metin kapalı halde v0.7.0'a alınacak):
   - Üye Takım kuralları'nda art arda taahhütnameyi imzalar, aydınlatma metnini okur, üç açık rızayı ayrı ayrı seçer (boş bırakılabilir), mailine gelen kodla onaylar (`src/TaahhutnameAdimlar.tsx`). İmzalı PDF'in kopyası yalnız üyenin kendi mailine gider; belge bugünkü ortak arşive düşer, kaptanlardan biri onaylar.

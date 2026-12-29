@@ -128,8 +128,7 @@ export const SAYFA_TURLARI: Record<string, { ad: string; adimlar: TurAdim[] }> =
     { hedef: dugme('Gördüm'), baslik: 'Gördüm', metin: 'Duyuruyu okuduğunu belirtir. Kaptanlar kimin gördüğünü takip eder.' },
   ] },
   kurallar: { ad: 'Takım kuralları', adimlar: [
-    { baslik: 'Takım kuralları', metin: 'Takımın çalışma kuralları: yoklama, rapor, atölye güvenliği, dosyalar ve iletişim. Takıma katılan herkes bir kez okur.' },
-    { hedef: { s: '.ana h3' }, baslik: 'Bölümler', metin: 'Kurallar başlıklara ayrılmış. Takım kaptanı Sezon ayarları > Takım kuralları\'ndan düzenler.' },
+    { baslik: 'Takım kuralları', metin: 'Kaptanın yüklediği taahhütnameyi burada oku ve imzala. Belgeyi kaptan Sezon ayarları > Takım kuralları\'ndan yükler.' },
   ] },
 }
 
