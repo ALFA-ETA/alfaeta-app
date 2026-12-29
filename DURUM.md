@@ -178,3 +178,9 @@ Her iş ayrı ve kısa bir thread'de yürüsün; her thread işe başlarken bu d
 - Kenar çubuğunda "Hata bildir": ekran görüntüsü denenir (tarayıcının ekran izni), önizleme silinebilir, sürüm ve sayfa eklenir. Kayıt `hata_bildirimleri` tablosunda; kaptan ve ana Kaptan Paneli > Hata bildirimleri'nde görür. GitHub'a gitmez.
 - Migration 0032: hatırlatma alıcısını ve günlük sınırı sunucu belirler; görüntüler `hata/<üye>/` klasöründe, yükleyen ve kaptanlar açar. Yerel PostgreSQL'de denendi.
 - Migration 0032 UYGULANMADI: canlıya alma öncesi Enes onayı gerekir. 0031 davet yetkisi için ayrıldı.
+
+## 29.12: arama, açılış hızı, kaptan depo göstergesi (dal claude/arama-acilis-depo-29-12)
+- Arama (Ctrl+K): mesajlar (görülebilen kanallar, son 3000 mesajda en yeni 8), görevler (üye yalnız kendi görevlerini, kaptan hepsini), raporlar (aynı kural), malzemeler (ad, kod, takma ad, kategori, yer) eklendi.
+- Açılış: sayfalar gerektikçe yüklenir (src/tembel.ts). Ana paket 1,62 MB → 649 KB (ham). Yeni sürüm yayınlanınca eski parça adı bulunamazsa sayfa bir kez yenilenir.
+- Kaptan depo göstergesi: migration 0034 `depo_durumu()` (veritabanı boyutu + 'dosyalar' kovası toplamı; sınırlar 500 MB ve 1 GB, Supabase ücretsiz plan). Yerel PostgreSQL'de denendi; canlıya alınmadı, Enes onayı bekler.
+- Karar: Enes 29.12 21:41 (öneriler 3, 4, 5). Sürüme (0.7.0) girmesi koordinatör kararı.

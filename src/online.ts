@@ -378,3 +378,13 @@ export function varlikGuncelle(bosta: boolean, gorunur: boolean, zorla = false) 
   else void varlik.track({ bosta, mobil: mobilCihazMi(), ts: Date.now() })
 }
 export function varlikBirak() { if (varlik && sb) void sb.removeChannel(varlik); varlik = null }
+
+/** Kaptan depo doluluğu (0034): veritabanı ve dosya toplamı, ücretsiz sınırlarla birlikte. Demoda ya da yetkisizse null. */
+export interface DepoDurumu { veritabani: number; dosya: number; veritabaniSiniri: number; dosyaSiniri: number }
+export async function depoDurumu(): Promise<DepoDurumu | null> {
+  if (!sb) return null
+  const { data, error } = await sb.rpc('depo_durumu')
+  if (error || !data) return null
+  const d = data as { veritabani: number; dosya: number; veritabani_siniri: number; dosya_siniri: number }
+  return { veritabani: Number(d.veritabani), dosya: Number(d.dosya), veritabaniSiniri: Number(d.veritabani_siniri), dosyaSiniri: Number(d.dosya_siniri) }
+}
