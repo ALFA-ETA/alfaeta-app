@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react'
 import { resimYukle } from './depo'
 import { useS } from './store'
-import { DepoImg, I, Pencere } from './ui'
+import { heicCevir } from './medya'
+import { DepoImg, I, kucult, Pencere } from './ui'
 import { yeniId } from './hesap'
 import type { SayfaId } from './store'
 import type { HataBildirimi } from './data/demo'
@@ -41,8 +42,10 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
   const dosya = useRef<HTMLInputElement>(null)
   // Telefon ve birçok tarayıcıda ekran okuma yok: düğme gösterilmez, galeriden dosya seçilir
   const ekranYakalanabilir = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia
-  const dosyaSec = (f: File | undefined) => {
-    if (!f || !f.type.startsWith('image/')) return
+  const dosyaSec = async (secilen: File | undefined) => {
+    if (!secilen) return
+    const f = await heicCevir(secilen).then(kucult, () => null)
+    if (!f?.type.startsWith('image/')) return s.tost('Bu dosya açılamadı, başka bir görsel seç')
     const okuyucu = new FileReader()
     okuyucu.onload = () => setEkran(typeof okuyucu.result === 'string' ? okuyucu.result : null)
     okuyucu.readAsDataURL(f)
@@ -51,7 +54,7 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
     if (!s.ben || metin.trim().length < 5 || gonderiliyor) return
     setGonderiliyor(true)
     try {
-      const ref = ekran ? await resimYukle(ekran, 'hata', 'hata') : undefined
+      const ref = ekran ? await resimYukle(ekran, 'hata', `hata/${s.ben.id}`) : undefined
       const kayit: HataBildirimi = { id: yeniId('h'), yazar: s.ben.id, zaman: new Date().toISOString(), metin: metin.trim(), sayfa: SAYFA_AD[sayfa] ?? sayfa, surum: __SURUM__, ekran: ref }
       s.guncelle((v) => ({ ...v, hataBildirimleri: [kayit, ...(v.hataBildirimleri ?? [])] }))
       s.tost('Hata bildirimi gönderildi, teşekkürler')
@@ -64,11 +67,11 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
     <Pencere kapat={kapat} genislik={520}>
       <h3 style={{ margin: '0 0 4px' }}>Hata bildir</h3>
       <div className="etk" style={{ marginBottom: 12 }}>Ne oldu, ne bekliyordun? Sürüm ({__SURUM__}) ve açık sayfa kendiliğinden eklenir. Yalnız takımın kaptanları görür.</div>
-      <textarea className="alan" rows={4} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Örnek: Rapor kaydedince sayfa boş kalıyor" style={{ width: '100%', boxSizing: 'border-box' }} />
+      <textarea className="alan" rows={4} maxLength={4000} value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Örnek: Rapor kaydedince sayfa boş kalıyor" style={{ width: '100%', boxSizing: 'border-box' }} />
       <div style={{ margin: '12px 0' }}>
         {ekran ? (
           <div>
-            <DepoImg src={ekran} alt="Ekran görüntüsü önizlemesi" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--cizgi)' }} />
+            <DepoImg src={ekran} alt="Ekran görüntüsü önizlemesi" style={{ display: 'block', maxWidth: '100%', maxHeight: '38vh', borderRadius: 8, border: '1px solid var(--cizgi)' }} />
             <div className="etk" style={{ marginTop: 6, fontSize: 12 }}>Ekran görüntüsü gönderilecek. Üstünde kişisel bilgi varsa kaldır.</div>
             <button type="button" className="btn ince kucuk" style={{ marginTop: 6 }} onClick={() => setEkran(null)}><I n="x" s={12} /> Görüntüyü kaldır</button>
           </div>
@@ -77,7 +80,7 @@ export function HataBildirPencere({ ilkEkran, sayfa, kapat }: { ilkEkran: string
             <span className="etk" style={{ flex: 1 }}>Ekran görüntüsü yok.</span>
             <button type="button" className="btn ince kucuk" onClick={() => dosya.current?.click()}><I n="image" s={12} /> Dosyadan seç</button>
             {ekranYakalanabilir && <button type="button" className="btn ince kucuk" onClick={() => void ekranAl().then((v) => v && setEkran(v))}><I n="eye" s={12} /> Ekranı yakala</button>}
-            <input ref={dosya} type="file" accept="image/*" hidden onChange={(e) => dosyaSec(e.target.files?.[0])} />
+            <input ref={dosya} type="file" accept="image/*" hidden onChange={(e) => void dosyaSec(e.target.files?.[0])} />
           </div>
         )}
       </div>

@@ -21,8 +21,9 @@ import { yanitBul, YanitOzeti } from '../yanit'
 import { OnayDurumu, TaahhutnameMetinKarti, TaahhutnameSablonKarti } from '../TaahhutnamePanel'
 import { useBasvurular } from './SitePaneli'
 import { WebSitesi } from './WebSitesi'
+import { BirimSunumlari } from '../SponsorTanitim'
 
-type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar' | 'hatalar'
+type Sk = 'yoklama' | 'gorevler' | 'raporlar' | 'aktiflik' | 'takvim' | 'duyuru' | 'uyeler' | 'kurallar' | 'takim' | 'sezon' | 'emoji' | 'site' | 'onaylar' | 'sponsor' | 'hatalar'
 
 export default function Kaptan() {
   const s = useS()
@@ -32,9 +33,8 @@ export default function Kaptan() {
   const [kap, setKap] = useState<BirimId | 'hepsi'>(ana ? 'hepsi' : ben!.birim)
   const basvurular = useBasvurular()
   const yeni = basvurular.liste?.filter((x) => x.durum === 'yeni').length
-  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
-  if (ana) secenek.splice(-3, 3) // kaptanlarda yönetim Sezon ayarları'nda
-  if (ana || ben!.rol === 'kaptan') secenek.push(['hatalar', 'Hata bildirimleri'])
+  const secenek: [Sk, string][] = [['yoklama', t('Yoklama')], ['gorevler', t('Görevler')], ['raporlar', t('Raporlar')], ['aktiflik', t('Aktiflik')], ['takvim', t('Takvim')], ['duyuru', t('Duyuru')], ['onaylar', 'Onaylar'], ['site', t('Web sitesi') + (yeni ? ` (${yeni})` : '')], ...(s.veri.sponsorAdaylari ? [['sponsor', t('Sponsor mailleri')] as [Sk, string]] : []), ['uyeler', t('Üyeler')], ['kurallar', t('Kurallar')], ['takim', t('Takım bilgileri')]]
+  if (ana) secenek.splice(-3, 3, ['hatalar', 'Hata bildirimleri']) // kaptanlarda yönetim Sezon ayarları'nda
   else {   // kaptan olmayan yalnız rolünün izin verdiği sekmeleri görür
     secenek.push(['emoji', t('Emojiler')])
     const gerek: Partial<Record<Sk, string>> = { yoklama: 'yoklama', gorevler: 'gorev', raporlar: 'rapor', takvim: 'takvim', duyuru: 'duyuru', uyeler: 'uye', emoji: 'emoji' }
@@ -63,6 +63,7 @@ export default function Kaptan() {
         {sekme === 'onaylar' && <OnayDurumu birimde={birimde} />}
         {sekme === 'hatalar' && <HataListesi />}
         {sekme === 'site' && <WebSitesi basvurular={basvurular} />}
+        {sekme === 'sponsor' && <BirimSunumlari />}
         {sekme === 'uyeler' && <Uyeler birimde={birimde} />}
         {sekme === 'kurallar' && <KurallarDuzenle />}
         {sekme === 'takim' && <TakimDuzenle />}
@@ -696,16 +697,18 @@ async function hatirlatGonder(tur: 'rapor' | 'duyuru', kayit: string, baslik: st
   if (!ONLINE || !sb) throw new Error('Hatırlatma yalnız çevrimiçi sürümde gönderilir')
   const { data, error } = await sb.rpc('kaptan_hatirlat', { p_tur: tur, p_kayit: kayit, p_baslik: baslik, p_metin: metin, p_hedef: hedef, p_uyeler: uyeler })
   if (error) throw new Error(error.message)
-  return typeof data === 'number' ? data : uyeler.length
+  return data as number
 }
+
+const hatirlatSonuc = (n: number) => n ? `${n} kişiye hatırlatma gönderildi` : 'Yeni hatırlatma gitmedi: bugün zaten hatırlatıldı ya da bildirimleri kapalı'
 
 function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
   const s = useS()
   const { veri } = s
   const hatirlatRapor = async (liste: Uye[]) => {
     try {
-      await hatirlatGonder('rapor', '', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
-      s.tost(`${liste.length} kişiye rapor hatırlatması gönderildi`)
+      const n = await hatirlatGonder('rapor', '', 'Rapor hatırlatması', 'Son bir haftadır rapor yazmadın. Raporlar sayfasından ekleyebilirsin.', { sayfa: 'raporlar' }, liste.map((u) => u.id))
+      s.tost(hatirlatSonuc(n))
     } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
   }
   const tr = useTarih()
@@ -734,7 +737,7 @@ function Raporlar({ birimde }: { birimde: (u: Uye) => boolean }) {
         <h3>Bu hafta yazmayanlar <span className="a">{yazmayan.length}</span></h3>
         {yazmayan.map((u) => <div key={u.id} className="satir"><Av u={u} s={24} /><span style={{ fontSize: 13 }}>{u.ad}</span></div>)}
         {yazmayan.length > 0 && <div className="etk" style={{ marginTop: 8, fontSize: 12 }}>Raporu eksik olanlara pazar 20.00'de bildirim gider.</div>}
-        {yazmayan.length > 0 && <button type="button" className="btn ince kucuk" style={{ marginTop: 8 }} onClick={() => void hatirlatRapor(yazmayan)}><I n="bell" s={12} /> {yazmayan.length} kişiye şimdi hatırlat</button>}
+        {s.kaptan && yazmayan.length > 0 && <button type="button" className="btn ince kucuk" style={{ marginTop: 8 }} onClick={() => void hatirlatRapor(yazmayan)}><I n="bell" s={12} /> {yazmayan.length} kişiye şimdi hatırlat</button>}
       </div>
     </div>
   )
@@ -815,8 +818,8 @@ function SonDuyurular() {
   const gormeyen = (d: DemoVeri['duyurular'][number]) => s.veri.uyeler.filter((u) => !u.ayrildi && !mezunMu(u) && u.id !== d.yazar && (d.hedef === 'genel' || u.rol !== 'uye' || u.birim === d.hedef) && !d.gordum.includes(u.id))
   const hatirlat = async (d: DemoVeri['duyurular'][number], liste: Uye[]) => {
     try {
-      await hatirlatGonder('duyuru', d.id, `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
-      s.tost(`${liste.length} kişiye hatırlatma gönderildi`)
+      const n = await hatirlatGonder('duyuru', d.id, `Duyuru: ${d.baslik}`, 'Bu duyuruyu henüz görmedin. Kanal duyurular bölümünden okuyabilirsin.', { sayfa: 'kanal', kanal: 'duyurular' }, liste.map((u) => u.id))
+      s.tost(hatirlatSonuc(n))
     } catch (e) { s.tost(e instanceof Error ? e.message : 'Hatırlatma gönderilemedi') }
   }
   return (
@@ -829,7 +832,7 @@ function SonDuyurular() {
           <div className="satir">
             <div style={{ flex: 1 }}><b>{d.baslik}</b><div className="etk">{tr.goreli(d.zaman)}</div></div>
             <span className="etk"><I n="eye" s={12} /> {d.gordum.length} kişi gördü</span>
-            {bekleyen.length > 0 && <button type="button" className="btn ince kucuk" onClick={() => void hatirlat(d, bekleyen)}><I n="bell" s={12} /> {bekleyen.length} görmeyene hatırlat</button>}
+            {s.kaptan && bekleyen.length > 0 && <button type="button" className="btn ince kucuk" onClick={() => void hatirlat(d, bekleyen)}><I n="bell" s={12} /> {bekleyen.length} görmeyene hatırlat</button>}
           </div>
           {bekleyen.length > 0 && <div className="etk" style={{ fontSize: 12, marginTop: -4, marginBottom: 8 }}>Görmeyenler: {bekleyen.map((u) => u.ad).join(', ')}</div>}
           </Fragment>
@@ -844,7 +847,7 @@ function HataListesi() {
   const s = useS()
   const tr = useTarih()
   const [acik, setAcik] = useState<string | null>(null)
-  const liste = (s.veri.hataBildirimleri ?? []).filter((h) => !h.arsiv)
+  const liste = s.veri.hataBildirimleri ?? []
   if (liste.length === 0) return <div className="bos">Hata bildirimi yok.</div>
   return (
     <div className="blok" style={{ maxWidth: 760 }}>
@@ -855,7 +858,7 @@ function HataListesi() {
           <div className="secilebilir" style={{ fontSize: 13.5, whiteSpace: 'pre-wrap' }}>{h.metin}</div>
           {h.ekran && <button type="button" className="btn ince kucuk" onClick={() => setAcik(acik === h.id ? null : h.id)}><I n="image" s={12} /> {acik === h.id ? 'Görüntüyü gizle' : 'Ekran görüntüsünü göster'}</button>}
           {h.ekran && acik === h.id && <HataEkran ref_={h.ekran} />}
-          <button type="button" className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, hataBildirimleri: (v.hataBildirimleri ?? []).map((x) => (x.id === h.id ? { ...x, arsiv: true } : x)) }))}><I n="check" s={12} /> Tamam, kapat</button>
+          <button type="button" className="btn ince kucuk" onClick={() => s.guncelle((v) => ({ ...v, hataBildirimleri: v.hataBildirimleri?.filter((x) => x.id !== h.id) }))}><I n="check" s={12} /> Tamam, kapat</button>
         </div>
       ))}
     </div>

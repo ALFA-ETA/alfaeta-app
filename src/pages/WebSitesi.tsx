@@ -14,7 +14,7 @@ const BOLUMLER: [Bolum, string][] = [['basvuru', 'Başvurular'], ['sponsor', 'Sp
 
 export function WebSitesi({ basvurular }: { basvurular: ReturnType<typeof useBasvurular> }) {
   const s = useS()
-  const [bolum, setBolum] = useState<Bolum>('basvuru')
+  const [bolum, setBolum] = useState<Bolum>((s.konum.kayit as Bolum) ?? 'basvuru')
   const kayitli = s.veri.site_adres ?? ''
   const [adres, setAdres] = useState<string>()
   const adresYaz = () => {

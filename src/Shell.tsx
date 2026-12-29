@@ -26,6 +26,8 @@ import Arsiv from './pages/Arsiv'
 import Sezonlar, { SezonSayfasi } from './pages/Sezonlar'
 import Kanal from './pages/Kanal'
 import Kaptan from './pages/Kaptan'
+import Sponsorlar from './pages/Sponsorlar'
+import { sponsorBekleyen } from './sponsor'
 import AyarlarPenceresi from './pages/Ayarlar'
 import { panelGorur } from './roller'
 import SezonAyar from './pages/SezonAyar'
@@ -108,7 +110,7 @@ export default function Shell() {
         {mobilMenu && <div className="mobil-ortu" onClick={() => setMobilMenu(false)} />}
         {ayar.yanGizli && <div className="yan-kenar" onMouseEnter={kaydirAc} />}
         {ayar.yanGizli && <button className="yan-ac-btn" onClick={yanDegis} data-ipucu={kisayolYazi(kisayolAl(ayar.kisayollar, 'yan')) ? `Kenar çubuğunu göster (${kisayolYazi(kisayolAl(ayar.kisayollar, 'yan'))})` : 'Kenar çubuğunu göster'}><I n="panel-left-open" s={17} /></button>}
-        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} hataBaslat={() => { void ekranAl().then((ekran) => setHata({ ekran })) }} />
+        <Yan gizliDegis={yanDegis} uzerinde={ayar.yanGizli ? kaydirAc : undefined} ayrildi={ayar.yanGizli ? kaydirKapat : undefined} hataBaslat={() => { setMobilMenu(false); void ekranAl().then((ekran) => setHata({ ekran })) }} />
         {hata && ben && <HataBildirPencere ilkEkran={hata.ekran} sayfa={s.konum.sayfa} kapat={() => setHata(null)} />}
         <main className="ana"><Icerik /></main>
         {katman === 'zeta' && <ZetaAsistan kapat={() => s.katmanAc(null)} zoom={zoom} />}
@@ -139,7 +141,8 @@ export default function Shell() {
 }
 
 function Icerik() {
-  const { ben, konum, sezon, aktifSezonId } = useS()
+  const s = useS()
+  const { ben, konum, sezon, aktifSezonId } = s
   if (mezunMu(ben)) {
     if (konum.sayfa === 'ekip') return <Ekip />
     if (konum.sayfa === 'kartlar') return <UyeKartlari />
@@ -162,6 +165,7 @@ function Icerik() {
     case 'sezonlar': return <Sezonlar />
     case 'kanal': return <Kanal key={konum.kanal} />
     case 'kaptan': return panelGorur(ben) ? <Kaptan /> : <Bugun />
+    case 'sponsor': return s.veri.sponsorAdaylari ? <Sponsorlar key={konum.sekme} /> : <Bugun />
     case 'sezon': return <SezonSayfasi />
     default: return <Bugun />
   }
@@ -193,7 +197,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi, hataBaslat }: { gizliDegis: () => 
       ? [['', [['bugun', 'sun', 'Bugün']]],
         ['İşlerim', [['gorevler', 'list-checks', 'Görevlerim', bekleyen], ['raporlar', 'file-text', 'Raporlarım', 0, raporYok]]],
         ['Takım Çalışması', [['takvim', 'calendar', 'Takvim'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['ttr', 'bar-chart', 'TTR İlerleyişi']]],
-        ['Takım', [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
+        ['Takım', [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar', sponsorBekleyen(veri, ben!).length] as MOge] : [])]]]
       : [['', [['sezon', 'flag', 'Sezon sayfası'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]]]
   const [kapali, setKapali] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('alfaeta-menu-kapali') ?? '[]') } catch { return [] } })
   const katla = (g: string) => { const n = kapali.includes(g) ? kapali.filter((x) => x !== g) : [...kapali, g]; setKapali(n); try { localStorage.setItem('alfaeta-menu-kapali', JSON.stringify(n)) } catch { /* yok */ } }
@@ -302,7 +306,7 @@ function Yan({ gizliDegis, uzerinde, ayrildi, hataBaslat }: { gizliDegis: () => 
           <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}><b>{ben!.ad}</b><div className="etk" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{DURUM[ben!.durum][0]}</div></div>
         </button>
         <button className="ikon-btn tur-yardim" data-ipucu="Bu sayfanın eğitimini başlat" onClick={() => { const k = sayfaTurAnahtari(konum.sayfa, konum.kanal); if (SAYFA_TURLARI[k]) s.turTekrar(`${ben!.id}:${k}`) }}><I n="help" s={16} /></button>
-        <button className="ikon-btn" data-ipucu="Hata bildir: ekran görüntüsü ve sürüm eklenir" onClick={hataBaslat} aria-label="Hata bildir"><I n="alert" s={16} /></button>
+        {!mezun && <button className="ikon-btn" data-ipucu="Hata bildir: ekran görüntüsü ve sürüm eklenir" onClick={hataBaslat} aria-label="Hata bildir"><I n="alert" s={16} /></button>}
         <button className="ikon-btn" onClick={() => katmanAc('ayarlar')} title={ayarKisayol ? `${t('Ayarlar')} (${ayarKisayol})` : t('Ayarlar')}><I n="settings" s={16} /></button>
       </div>
     </aside>
@@ -351,7 +355,7 @@ function AraPenceresi() {
     const k = q.trim().toLocaleLowerCase('tr')
     const sayfalar: [SayfaId, string, string][] = mezun
       ? [['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
-      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri']]
+      : [['bugun', 'sun', 'Bugün'], ['gorevler', 'list-checks', 'Görevlerim'], ['raporlar', 'file-text', 'Raporlarım'], ['ttr', 'bar-chart', 'TTR İlerleyişi'], ['test', 'flask', 'Test Günlüğü'], ['malzeme', 'package', 'Malzeme Listesi'], ['takvim', 'calendar', 'Takvim'], ['ekip', 'users', 'Ekip'], ['kartlar', 'id-card', 'Üye Kartları'], ['arsiv', 'layers', 'Dosya Arşivi'], ['sezonlar', 'images', 'Sezonlar ve Galeri'], ...(s.veri.sponsorAdaylari ? [['sponsor', 'handshake', 'Sponsorlar'] as [SayfaId, string, string]] : [])]
     const l: { ik: string; ad: string; alt: string; git: () => void }[] = []
     const uy = (x: string) => !k || x.toLocaleLowerCase('tr').includes(k)
     sayfalar.filter(([, , a]) => uy(a)).forEach(([id, ik, a]) => l.push({ ik, ad: a, alt: 'Sayfa', git: () => s.git({ sayfa: id }) }))
