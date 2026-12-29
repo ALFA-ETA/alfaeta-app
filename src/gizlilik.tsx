@@ -22,10 +22,11 @@ export const METIN: { baslik: string; maddeler: string[] }[] = [
     'Hesap: adın, e-postan, birimin, rolün ve katılış yılın. Şifren okunamaz biçimde saklanır, kimse göremez.',
     'Senin eklediklerin: fotoğraf, doğum günün (yıl tutulmaz), bölümün, bağlantıların, mesajların, ses kayıtların, raporların ve dosyaların.',
     'Takım çalışması: görevlerin, yoklama kayıtların, imzaladığın taahhütname (adın, imzan, verdiğin izinler ve yazarsan öğrenci numaran), giriş yaptığın cihazlar ve yaptığın işlemlerin kaydı.',
+    'Hata bildirirsen yazdığın metin, sayfa adı, uygulama sürümü ve eklediğin ekran görüntüsü kaydedilir; yalnız sen ve kaptanlar görür.',
   ] },
   { baslik: 'Neden ve hangi dayanakla?', maddeler: [
     'Takımın işini yürütmek, görev dağıtmak, güvenliği sağlamak ve sezon arşivini tutmak için. Bilgiler uygulamaya senin girmenle ve uygulamayı kullanmanla otomatik toplanır.',
-    'Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Adının web sitesinde görünmesi, fotoğrafının sitede görünmesi, fotoğraf ve videolarının sosyal medyada paylaşılması ve ZETA\'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.',
+    `Dayanak: üyelik ilişkisinin yürütülmesi ve takımın meşru menfaati (KVKK madde 5/2-c ve 5/2-f). Sezon kadrolarında yalnız adın da bu dayanakla web sitesinde yayınlanabilir; kaldırılmasını istersen ${ILETISIM} adresine yazabilirsin. Fotoğrafının ve profilinin sitede görünmesi, fotoğraf ve videolarının sosyal medyada paylaşılması ve ZETA'ya yazdıklarının yapay zekâ hizmetlerine gitmesi yalnız açık rızana bağlıdır (madde 5/1 ve 9). İzni istediğin an geri alırsın, vermezsen uygulamanın geri kalanı aynı çalışır.`,
   ] },
   { baslik: 'Kim görebilir?', maddeler: [
     'Profilini ve e-postanı takım üyeleri, mesajları o kanalı görebilenler görür.',
@@ -61,10 +62,11 @@ const METIN_EN: typeof METIN = [
     'Account: your name, email, unit, role and joining year. Your password is stored in unreadable form and nobody can see it.',
     'What you add: photo, birthday (no year), department, links, messages, voice recordings, reports and files.',
     'Team work: your tasks, attendance records, the commitment form you sign (your name, signature, the permissions you give and, if you enter it, student number), the devices you sign in on and a log of your actions.',
+    'If you report a problem, your text, the page name, the app version and any screenshot you attach are stored; only you and the captains can see them.',
   ] },
   { baslik: 'Why, and on what legal basis?', maddeler: [
     'To run the team, assign tasks, keep things secure and maintain the season archive. Data is collected when you enter it and automatically as you use the app.',
-    'Basis: carrying out the membership relationship and the team\'s legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Showing your name on the website, showing your photo there, sharing your photos and videos on social media and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.',
+    `Basis: carrying out the membership relationship and the team's legitimate interest (Turkish Law No. 6698, Articles 5/2-c and 5/2-f). Your name alone, as part of a season roster, may also be published on the website on this basis; you can ask for it to be removed by writing to ${ILETISIM}. Showing your photo and profile there, sharing your photos and videos on social media and sending what you write to ZETA to AI services rely only on your explicit consent (Articles 5/1 and 9). You can withdraw consent at any time; if you don\'t give it, the rest of the app works the same.`,
   ] },
   { baslik: 'Who can see it?', maddeler: [
     'Team members can see your profile and email. Messages are seen by those who can see that channel.',

@@ -47,6 +47,7 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
+  overflow-wrap: break-word;
   font: 14px/1.45 -apple-system, 'SF Pro Text', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--yazi);
   background: var(--zemin) linear-gradient(135deg, var(--zemin) 0%, var(--zemin2) 100%) fixed;
