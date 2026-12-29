@@ -229,6 +229,12 @@ function RaporTakvimPencere({
   const isoGun = (g: number) => `${yil}-${String(ayNo + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`
   const gunEtkinlikleri = (iso: string) => tumCalismalar.filter((e) => e.tarih === iso)
   const seciliGunCalismalari = gunEtkinlikleri(gunSec)
+  // Güne tıklamak yeter: tek çalışma (ya da hiç) varsa hemen seçilir, birden çoksa aşağıdan sorulur
+  const gunTikla = (iso: string) => {
+    const l = gunEtkinlikleri(iso)
+    if (l.length > 1) return setGunSec(iso)
+    sec(iso, l[0]?.id ?? ''); kapat()
+  }
 
   return (
     <Pencere kapat={kapat} genislik={600}>
@@ -238,7 +244,7 @@ function RaporTakvimPencere({
           <button type="button" className="ikon-btn" aria-label="Önceki ay" onClick={() => setAy(new Date(yil, ayNo - 1, 1))}><I n="chevron-left" s={16} /></button>
           <b style={{ minWidth: 118, textAlign: 'center', fontSize: 13.5 }}>{RAPOR_AYLAR[ayNo]} {yil}</b>
           <button type="button" className="ikon-btn" aria-label="Sonraki ay" onClick={() => setAy(new Date(yil, ayNo + 1, 1))}><I n="chevron-right" s={16} /></button>
-          <button type="button" className="btn ince kucuk" onClick={() => { const simdi = new Date(`${bugun}T12:00`); setAy(new Date(simdi.getFullYear(), simdi.getMonth(), 1)); setGunSec(bugun) }}>Bugün</button>
+          <button type="button" className="btn ince kucuk" onClick={() => { const simdi = new Date(`${bugun}T12:00`); setAy(new Date(simdi.getFullYear(), simdi.getMonth(), 1)); gunTikla(bugun) }}>Bugün</button>
         </div>
       </div>
 
@@ -257,8 +263,8 @@ function RaporTakvimPencere({
               role="button"
               tabIndex={gelecek ? -1 : 0}
               className={`rt-hucre ${secili ? 'secili' : ''} ${bugunMu ? 'bugun' : ''} ${gelecek ? 'pasif' : ''}`}
-              onClick={() => { if (!gelecek) setGunSec(iso) }}
-              onKeyDown={(e) => { if (!gelecek && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setGunSec(iso) } }}
+              onClick={() => { if (!gelecek) gunTikla(iso) }}
+              onKeyDown={(e) => { if (!gelecek && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gunTikla(iso) } }}
             >
               <span className="rt-no">{g}</span>
               {liste.slice(0, 2).map((ev) => {
@@ -282,7 +288,7 @@ function RaporTakvimPencere({
         })}
       </div>
 
-      <div className="rt-alt">
+      {seciliGunCalismalari.length > 1 && <div className="rt-alt">
         <div className="etk" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
           {tr.kisaGun(gunSec)} {tr.kisa(gunSec)} · Çalışma seç
         </div>
@@ -319,7 +325,7 @@ function RaporTakvimPencere({
             {seciliTarih === gunSec && !seciliCalisma && <I n="check" s={15} c="var(--ton-yazi)" />}
           </button>
         </div>
-      </div>
+      </div>}
     </Pencere>
   )
 }
