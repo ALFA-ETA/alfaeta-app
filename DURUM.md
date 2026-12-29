@@ -16,6 +16,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
   - Kuralı veritabanı uygular (`0024_iki_adimli_giris.sql`): açıksa yalnız mail koduyla kurulan oturum veriye ulaşır. YENİ TABLO ekleyen migration'a `iki_adim_siniri` politikasını da ekle.
   - Sunucu tarafı CANLIDA (23.12, Enes onayladı): `0024` ve `mail-degistir` (v2). Uygulama v0.7.0 ile çıkar. İki adımı açan üye eski sürümle giremez: bütün cihazları güncellendikten sonra açsın.
   - Ekranlar demo modunda, veritabanı kuralı yerel Postgres'te denendi; gerçek mailli uçtan uca giriş denenmedi.
+- 29.12.2026 (ZETA, Enes istedi, Claude yazdı): malzeme eklerken "Fotoğraftan doldur (ZETA)" (taslak; "Ekle"ye basmadan kayıt açılmaz), Malzeme/Raporlar/Test Günlüğü'nde "ZETA'ya sor", ZETA rapor yazarını ve (sorulunca) başkalarının açık görevlerini görür. Arayüz yalnız tip kontrolü ve derlemeyle denendi. `zeta` işlevi yayında yeniden yayınlanmalı.
 - 29.12.2026 (dosya ve önizlemeler, Enes istedi, Claude yazdı; 0.7.0 dalının üstünde, sürüm numarası değişmedi):
   - Tam ekran görüntüleyici `src/DosyaOnizleme.tsx` (Enes eski pencereyi beğenmedi): arşiv, bütün ekler (rapor, sohbet, test) ve TTR dosyaları indirilmeden açılır: resim, video, PDF, Word (yalnız metin), Excel/CSV (tablo) ve düz metin. Ok tuşlarıyla komşu dosyalara geçilir. Üstte yükleyenin fotoğrafı, adı ve tarihi görünür (eski test eklerinde kayıt olmadığı için yalnız dosya adı). Video `src/VideoOynatici.tsx`: 10 sn geri ve ileri, ses, hız, tam ekran. TTR'deki uydurma örnek önizleme kaldırıldı. Galeri penceresi ve taahhütname önizlemesi aynı kaldı.
   - Küçük görsel: yüklemede üretilir (`src/medya.ts`, kayıtta `kucuk`). Eski resimler kartta asıl dosyayla, eski videolar simgeyle görünür.
@@ -51,6 +52,7 @@ Yeni Claude projesi bu dosyadan devam eder. Kurallar: Türkçe yaz, soru sormada
     2. `site_verisi()` içinde `0018`'deki ad onayı koşulları (`site_kadro_onayli`, `site_kaptan_onayli`) duruyor mu bak; yoksa `0018`'in son bloğunu yeniden çalıştır.
     3. `0014_uye_karti.sql`, `0023_taahhutname_uc_adim.sql` (site SQL'i ve 0014'ten sonra; `taahhutname-imzala` işlevi ve SMTP secret'ları olmadan metin üyelere açılmaz), `0028_takvim_ve_calisma_bildirimi.sql`, `0029_test_galeri_rozet_yetkileri.sql`, `0030_basvuru_bildirimi.sql` (site SQL'inden sonra), sonra `0023_taahhutname_uc_adim.sql` (site SQL'i ve `0014`'ten SONRA; fotoğraf izni açmayan üye sitede fotoğrafsız görünür). Taahhütname metni, `taahhutname-imzala` işlevi ve mail secret'ları kurulmadan açılmaz (uygulama engeller).
     4. Depolama (Azure): Enes'in kararı bekleniyor.
+    - ZETA (PR #191): `zeta` işlevi yeni commit ile yeniden yayınlanır; gerçek yapay zekâ ve telefon kamerası yayın günü denenir.
     5. Toplu PR'ı `main`'e merge commit ile birleştir (web yayınlanır), aynı commit'e `v0.7.0` etiketi. Üç derleme geçerse masaüstü kendiliğinden yayınlanır; otomatik yayının ilk denemesi, `yayinla` işini izle.
     - Site ile uygulama birlikte çıkacak (Enes, 29.12).
 - 22.12.2026 (üç adımlı taahhütname imzası, Enes istedi, Claude yazdı; HENÜZ CANLIDA DEĞİL; 29.12: metin kapalı halde v0.7.0'a alınacak):

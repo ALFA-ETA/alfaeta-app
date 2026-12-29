@@ -1,6 +1,7 @@
 import { useS } from '../store'
 import { EkKart, I, Ust, useTarih } from '../ui'
 import { RaporFormu } from './Bugun'
+import { ZetaSorDugme } from '../ZetaMetin'
 
 export default function Raporlar() {
   const s = useS()
@@ -9,7 +10,9 @@ export default function Raporlar() {
   const benim = veri.raporlar.filter((r) => r.uye === ben!.id).sort((a, b) => b.tarih.localeCompare(a.tarih))
   return (
     <>
-      <Ust baslik={t('Raporlarım')} alt={`${benim.length} rapor`} />
+      <Ust baslik={t('Raporlarım')} alt={`${benim.length} rapor`}>
+        <div className="sag"><ZetaSorDugme soru="Son haftalık raporlardan yapılan işleri ve açık kalanları özetle." /></div>
+      </Ust>
       <div className="icerik">
         <div className="izgara" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <RaporFormu />

@@ -1,3 +1,4 @@
+import { ONLINE } from '../online'
 // Malzeme Listesi (Enes 03.12.2026): atölyedeki malzemeler, her birimin kendi listesi.
 // Herkes tüm birimlerin listesini görür. Bir birimin listesini SADECE o birimin üyeleri değiştirir (Enes 11.12.2026; takım kaptanı da yalnız okur).
 // Excel'den içe aktarma (MalzemeIceAktar) ve AlfaEta bot (kod/takma ad tanıma, "Bota sor") 11.12.2026.
@@ -9,7 +10,8 @@ import { yeniId } from '../hesap'
 import { useS } from '../store'
 import { Av, DepoImg, EkKart, ekleriYukle, I, KucukGorsel, MenuOge, Pencere, Rozet, SagMenu, Secici, Sekme, useTarih, Ust } from '../ui'
 import Siparisler, { MalzemeIste, miktarYaz, OLCU, siparisAsama, SiparisEylem, type Talep } from './MalzemeSiparis'
-import { zetaSor } from '../zeta'
+import { zetaFotoTani, zetaSor } from '../zeta'
+import { fotoKucult, ZetaSorDugme } from '../ZetaMetin'
 
 const BIRIMLER_M: BirimId[] = ['elektronik', 'mekanik', 'kompozit', 'sosyal']
 const DURUM: Record<'bitti' | 'az' | 'yeterli' | 'siparis' | 'talep', [string, string]> = {
@@ -194,6 +196,7 @@ export default function MalzemeSayfasi() {
       <Ust baslik={t('Malzeme Listesi')} alt={sekme === 'siparis' ? (sipBirim === 'hepsi' ? 'Tüm birimler' : birim(sipBirim).ad) : `${birimin.length} kalem · ${say_(alinacak) ? `${say_(alinacak)} alınacak` : 'eksik yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn ince" aria-label="Diğer işlemler" title="Diğer işlemler" aria-haspopup="menu" onClick={(e) => { const k = e.currentTarget.getBoundingClientRect(); setMenu({ x: k.right - 250, y: k.bottom + 6 }) }}><I n="more" s={17} /></button>
+          <ZetaSorDugme soru="Malzeme listesinde eksik ve az kalan kalemler neler?" />
           {sekme === 'stok' && duzenler(b) && <button className="btn ince" onClick={() => setYeni(true)}>Malzeme ekle</button>}
           {BIRIMLER_M.includes(ben!.birim) && <button className="btn" onClick={() => setIste(true)}><I n="plus" s={15} /> Malzeme iste</button>}
         </div>
@@ -400,6 +403,23 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
     setYukluyor(false)
   }
   const katlar = useMemo(() => [...new Set([...kategoriler, f.kategori])], [kategoriler, f.kategori])
+  /** Fotoğraftan taslak: yalnız boş alanları doldurur, kayıt "Ekle" denince açılır */
+  const [taniyor, setTaniyor] = useState(false)
+  const fototanDoldur = async (dosya?: File) => {
+    if (!dosya) return
+    setTaniyor(true)
+    try {
+      const resim = await fotoKucult(dosya)
+      if (!resim) { s.tost('Fotoğraf açılamadı. JPG ya da PNG dene.'); return }
+      const yukleme = fotoSec(dosya)
+      const r = await zetaFotoTani(resim, kategoriler, s.veri, b, s.ben!.id)
+      await yukleme
+      if (!r.ok) { s.tost(r.hata); return }
+      const t = r.taslak
+      setF((x) => ({ ...x, ad: x.ad || t.ad, kategori: x.kategori === (kategoriler[0] ?? 'Sarf') && kategoriler.includes(t.kategori) ? t.kategori : x.kategori, kod: x.kod || t.kod, takmaAd: x.takmaAd || t.takmaAd, not: x.not || t.not }))
+    } catch { s.tost('ZETA fotoğrafa bakamadı. Bilgileri elle yazabilirsin.') }
+    finally { setTaniyor(false) }
+  }
   const tamam = () => {
     if (!f.ad.trim()) { s.tost('Malzeme adı yaz'); return }
     kaydet({ ...f, ad: f.ad.trim(), kategori: yeniKat.trim() || f.kategori, yer: f.yer?.trim() || undefined, not: f.not?.trim() || undefined, tedarikci: f.tedarikci?.trim() || undefined, kod: f.kod?.trim() || undefined, takmaAd: f.takmaAd?.trim() || undefined })
@@ -409,6 +429,12 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
     <Pencere kapat={kapat} genislik={520}>
       <h2 style={{ margin: '0 0 4px' }}>{ilk ? 'Malzemeyi düzenle' : 'Malzeme ekle'}</h2>
       <div className="etk" style={{ marginBottom: 14 }}>{birim(b).ad} listesi</div>
+      {!ilk && ONLINE && (
+        <div className="form-satir">
+          <label className="btn ince" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}><I n="camera" s={14} /> {taniyor ? 'ZETA bakıyor…' : 'Fotoğraftan doldur (ZETA)'}<input type="file" accept="image/*,.heic,.heif" hidden disabled={taniyor || yukluyor} onChange={(e) => { void fototanDoldur(e.target.files?.[0]); e.target.value = '' }} /></label>
+          <div className="etk" style={{ fontSize: 11.5 }}>Fotoğraf yapay zekâ sağlayıcısına gönderilir; yüz ya da kişisel bilgi girmesin. Bilgileri kontrol edip Ekle'ye basmadan kayıt açılmaz.</div>
+        </div>
+      )}
       <div className="form-satir"><label>Malzeme adı *</label><input className="alan" autoFocus value={f.ad} onChange={(e) => set({ ad: e.target.value })} placeholder="Ör. XT90 konnektör, M6 × 20 cıvata, epoksi reçine" /></div>
       <div className="yan-yana">
         <div className="form-satir"><label>Kod</label><input className="alan" value={f.kod ?? ''} onChange={(e) => set({ kod: e.target.value })} placeholder="İsteğe bağlı, ör. E-ALT-01" /></div>
@@ -436,7 +462,7 @@ function Form({ b, ilk, kategoriler, kapat, kaydet }: { b: BirimId; ilk?: Malzem
           {f.foto && <button type="button" className="btn ince" onClick={() => set({ foto: undefined })}>Fotoğrafı kaldır</button>}
         </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={yukluyor} onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}><button className="btn ince" onClick={kapat}>Vazgeç</button><button className="btn" disabled={yukluyor || taniyor} onClick={tamam}>{ilk ? 'Kaydet' : 'Ekle'}</button></div>
     </Pencere>
   )
 }

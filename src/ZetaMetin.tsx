@@ -1,3 +1,6 @@
+import { mezunMu } from './data/demo'
+import { useS } from './store'
+import { zetaSoruBirak } from './zeta'
 // ZETA zengin Markdown yanıt oluşturucu: başlıklar, listeler, tablolar, alıntılar, kalın/italik/satır içi kod,
 // bağlantılar ve tek tıkla kopyalanabilen dil başlıklı kod blokları.
 import { useState, type ReactNode } from 'react'
@@ -327,4 +330,15 @@ export async function dosyaMetinCikar(file: File): Promise<string> {
     }
   }
   return `(İkili/görsel dosya: ${file.name}, ${Math.round(file.size / 1024)} KB)`
+}
+
+/** Sayfalardaki "ZETA'ya sor": paneli hazır soruyla açar; göndermek kullanıcıya kalır. Mezunlarda görünmez. */
+export function ZetaSorDugme({ soru }: { soru: string }) {
+  const s = useS()
+  if (!s.ben || mezunMu(s.ben)) return null
+  return (
+    <button type="button" className="btn ince" onClick={() => { zetaSoruBirak(soru); s.katmanAc('zeta') }}>
+      <img src="/zeta-logo.webp" alt="" style={{ width: 16, height: 16, borderRadius: '50%' }} /> ZETA&#39;ya sor
+    </button>
+  )
 }

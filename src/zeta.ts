@@ -93,6 +93,28 @@ function yerelGenelCevap(soru: string, veri: DemoVeri, aktifBirim?: BirimId, ben
   return botCevap(soru, aktifBirim ?? 'elektronik', malzemeler)
 }
 
+/** Başka sayfadaki "ZETA'ya sor" düğmesinin paneli açarken bıraktığı soru */
+let bekleyenSoru = ''
+export function zetaSoruBirak(soru: string) { bekleyenSoru = soru; window.dispatchEvent(new Event('alfaeta-zeta-soru')) }
+export function zetaSoruAl(): string { const q = bekleyenSoru; bekleyenSoru = ''; return q }
+
+export interface MalzemeTaslak { ad: string; kategori: string; kod: string; takmaAd: string; not: string }
+
+/** Fotoğraftan malzeme kaydı taslağı çıkarır. Kayıt açmaz; kullanıcı formda kontrol edip kaydeder. */
+export async function zetaFotoTani(resim: string, kategoriler: string[], veri: DemoVeri, birim: BirimId, benId: string): Promise<{ ok: true; taslak: MalzemeTaslak } | { ok: false; hata: string }> {
+  const soru = `Ekteki fotoğraftaki atölye malzemesini tanımla. Yalnız tek bir JSON nesnesi döndür, başka hiçbir şey yazma: {"ad":"","kategori":"","kod":"","takmaAd":"","not":""}. ad: Türkçe kısa ve açık ad. kategori: şunlardan biri: ${kategoriler.join(', ')}. kod: yalnız fotoğrafta okunan parça kodu. takmaAd: atölyede kullanılan yaygın ad. not: ne işe yarar, tek cümle. Emin olmadığın alanı boş bırak.`
+  const r = await zetaSor(soru.slice(0, 1000), 'malzeme', veri, birim, [], benId, [{ ad: 'malzeme.jpg', icerik: '', resim }])
+  if (r.hata) return { ok: false, hata: r.hata }
+  if (r.kaynak !== 'ai') return { ok: false, hata: 'Fotoğraftan tanıma için çevrimiçi ZETA gerekli.' }
+  try {
+    const d = JSON.parse(r.cevap.slice(r.cevap.indexOf('{'), r.cevap.lastIndexOf('}') + 1)) as Record<string, unknown>
+    const al = (k: string, n = 120) => (typeof d[k] === 'string' ? (d[k] as string).trim().slice(0, n) : '')
+    const taslak = { ad: al('ad'), kategori: al('kategori', 60), kod: al('kod', 40), takmaAd: al('takmaAd', 60), not: al('not', 200) }
+    if (taslak.ad) return { ok: true, taslak }
+  } catch { /* JSON değil */ }
+  return { ok: false, hata: 'ZETA fotoğraftaki parçayı tanıyamadı. Daha yakından, sade zeminde çek.' }
+}
+
 /** Edge Function 2xx dışı döndüğünde supabase-js gövdeyi error.context içinde (Response) verir */
 async function hataGovdesi(data: unknown, error: unknown): Promise<Record<string, unknown> | null> {
   if (data && typeof data === 'object') return data as Record<string, unknown>

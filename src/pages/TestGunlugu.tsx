@@ -7,6 +7,7 @@ import { yeniId } from '../hesap'
 import DosyaOnizleme from '../DosyaOnizleme'
 import HizliAriza from '../hizliAriza'
 import { useS } from '../store'
+import { ZetaSorDugme } from '../ZetaMetin'
 import { Av, BirimRozet, birimSecenek, DepoImg, ekleriYukle, EkKart, I, kisiSecenek, Pencere, Rozet, Secici, Sekme, useTarih, Ust } from '../ui'
 
 export const SONUC: Record<Test['sonuc'], [string, string]> = {
@@ -70,6 +71,7 @@ export default function TestGunlugu() {
     <>
       <Ust baslik={t('Test Günlüğü')} alt={`${veri.testler.filter((x) => x.tur === 'test').length} test · ${acikAriza ? `${acikAriza} açık arıza` : 'açık arıza yok'}`}>
         <div className="sag" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <ZetaSorDugme soru="Test ve arıza günlüğünde açık kalan sorunları listele." />
           <Sekme secenek={[['hepsi', t('Tümü')], ['test', t('Testler')], ['ariza', t('Arızalar')]]} deger={tur} degis={setTur} />
           <button type="button" className="btn ince" onClick={() => setHizli(true)}><I n="camera" s={15} /> Arıza bildir</button>
           <button className="btn" onClick={() => setYeni({ ilk: {} })}><I n="plus" s={15} /> {t('Yeni kayıt')}</button>
