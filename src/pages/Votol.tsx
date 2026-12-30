@@ -1,6 +1,8 @@
 // Votol sürücüleri (02.12.2026): takımın VotolStudio aracının uygulama içindeki karşılığı.
 // Alanlar, açıklamalar ve arıza kodları VotolStudio'dan (ui/schema.py, backend/protocol.py) alındı.
 // Kural: yarışta pit araca veri gönderemez. Yazma sadece garajda USB kabloyla ve yetkili kişiyle.
+// Enes, 30.12.2026: "Sürücüye yaz" şimdilik gizli (uygulamadan araca komut yok). Açmak için true yap.
+const YAZMA_DUGMESI: boolean = false
 // DEMO: bağlantı "Sanal sürücü" ile benzetilir. Gerçek seri port (Tauri eklentisi + protokol) sonraki sürümde.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as L from 'lucide-react'
@@ -219,7 +221,7 @@ export default function Votol() {
           <span className="vs-mesaj">{mesaj}</span>
           <span className="vs-bosluk" />
           <span className="vs-sayac">TX {tx} · RX {bagli ? tx + t : tx} · Hata 0</span>
-          <button className="vs-yaz" disabled={!yazilabilir || !degisen.length} onClick={() => setYazPencere(true)}><L.ArrowUpToLine size={15} />Sürücüye yaz</button>
+          {YAZMA_DUGMESI && <button className="vs-yaz" disabled={!yazilabilir || !degisen.length} onClick={() => setYazPencere(true)}><L.ArrowUpToLine size={15} />Sürücüye yaz</button>}
         </footer>
       </div>
       {yazPencere && okunan && <YazPencere surucu={surucu} degisen={degisen.map((a) => [a, okunan[a.k], duzen[a.k]] as [Alan, number, number])} kapat={() => setYazPencere(false)} bitti={() => {

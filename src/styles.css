@@ -2141,6 +2141,7 @@ button.pit-satir, button.pit-ad { text-align: left; }
   .ayar-sol .oge { width: auto; flex-shrink: 0; padding: 6px 10px; font-size: 13px; }
   .ayar-sag { padding: 16px !important; }
   .zeta-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  body:has(.zeta-fab) .icerik { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .mesaj-alan { padding: 10px 12px; }
   .ses { min-width: 0; width: 100%; max-width: 270px; }
   /* Malzeme, Test, Takvim ve Yoklama mobil uyumu */
