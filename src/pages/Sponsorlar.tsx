@@ -35,7 +35,8 @@ function FirmaPencere({ a, birimi, ac, kapat }: { a?: SponsorAday; birimi: Birim
   const ben = s.ben!, onayci = sponsorOnayci(ben)
   const degistir = useDegistir()
   const tr = useTarih()
-  const [f, setF] = useState({ firma: '', birim: birimi, sorumlu: ben.id, durum: 'yazilacak' as SponsorAday['durum'], destek: '', temas: '', ilgili: '', eposta: '', telefon: '', web: '', istek: '', kullanim: '', neden: '', not: '', ...a })
+  // boş alanlar kayıtta undefined durur; yayılınca '' varsayılanını ezmesin
+  const [f, setF] = useState({ firma: '', birim: birimi, sorumlu: ben.id, durum: 'yazilacak' as SponsorAday['durum'], destek: '', temas: '', ilgili: '', eposta: '', telefon: '', web: '', istek: '', kullanim: '', neden: '', not: '', ...(a && (JSON.parse(JSON.stringify(a)) as SponsorAday)) })
   const [cikar, setCikar] = useState(false)
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }))
   const duzenler = !a || sponsorDuzenler(a, ben)

@@ -665,7 +665,7 @@ function Hakkinda() {
         <div className="satir"><span className="etk" style={{ width: 110 }}>Kurum</span>Gebze Teknik Üniversitesi</div>
         {!ONLINE && <div className="satir"><span className="etk" style={{ width: 110 }}>Demo verisi</span>İsimler temsilidir, sayılar örnektir.</div>}
       </div>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 16 }}>
         <button className="btn ince" onClick={() => s.turYeniden()}><I n="help" s={14} /> Tanıtım turunu yeniden başlat</button>
         <button className="btn ince" onClick={() => { s.katmanAc(null); s.git({ sayfa: 'kanal', kanal: 'kurallar' }) }}><I n="scroll-text" s={14} /> Takım kuralları</button>
       </div>

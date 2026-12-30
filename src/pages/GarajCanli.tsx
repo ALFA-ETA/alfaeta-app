@@ -149,7 +149,7 @@ export default function GarajCanli({ aktif, ses, selamSay }: { aktif: boolean; s
             <radialGradient id="bolme-isik"><stop stopColor="#a9dfff" stopOpacity=".12" /><stop offset="1" stopColor="#82caff" stopOpacity="0" /></radialGradient>
           </defs>
 
-          <g className={`far-grup ${etkin && farAnim ? `far-${farAnim.tur}` : ''}`} key={farAnim?.id ?? 0}>
+          <g className={`far-grup ${etkin && farAnim ? `far-${farAnim.tur}` : ''}`} key={`far-${farAnim?.id ?? 0}`}>
             <polygon className="far-hale far-sol-hale" points="1177,865 1185,862 1297,900 1383,946 1358,965 1290,960 1227,942 1198,898" filter="url(#garaj-isima)" />
             <polygon className="far-lens far-sol-lens" points="1177,865 1185,862 1297,900 1383,946 1358,965 1290,960 1227,942 1198,898" filter="url(#garaj-yumusak)" />
             <path className="far-cizgi far-sol-ust" d="M1190 872 L1363 943" />
@@ -162,12 +162,12 @@ export default function GarajCanli({ aktif, ses, selamSay }: { aktif: boolean; s
             <ellipse className="far-yansi-sag" cx="1636" cy="966" rx="72" ry="13" fill="url(#far-yerde)" />
           </g>
 
-          <g className={`lamba-grup ${etkin && lambaTitresim ? 'lamba-titrek' : ''}`} key={lambaTitresim}>
+          <g className={`lamba-grup ${etkin && lambaTitresim ? 'lamba-titrek' : ''}`} key={`lamba-${lambaTitresim}`}>
             <path className="lamba-hale" d="M245 420 Q395 404 553 455 L534 472 Q385 440 250 448Z" />
             <path className="lamba-duvar" d="M235 444 Q385 434 565 486 L565 650 Q385 586 225 573Z" />
           </g>
 
-          <g className={`on-bolme-isik ${etkin && kivilcimSay ? 'atla' : ''}`} key={kivilcimSay}>
+          <g className={`on-bolme-isik ${etkin && kivilcimSay ? 'atla' : ''}`} key={`isik-${kivilcimSay}`}>
             <ellipse cx="1370" cy="875" rx="95" ry="65" fill="url(#bolme-isik)" />
             <path className="elektrik-atla" d="M1343 858 l-5 -8 8 -3 -5 -9 11 -11 -3 10 8 2 -10 9 2 10Z" />
           </g>
@@ -194,7 +194,7 @@ export default function GarajCanli({ aktif, ses, selamSay }: { aktif: boolean; s
           <text x="330" y="705" className="multimetre-rakam">{multimetre}</text>
           <text x="351" y="705" className="multimetre-birim">V</text>
 
-          <g className={`kivilcim-zemin-grup ${etkin && kivilcimSay ? 'aktif' : ''}`} key={kivilcimSay}>
+          <g className={`kivilcim-zemin-grup ${etkin && kivilcimSay ? 'aktif' : ''}`} key={`zemin-${kivilcimSay}`}>
             <ellipse className="kivilcim-zemin" cx="1470" cy="1025" rx="75" ry="22" fill="url(#bolme-isik)" />
           </g>
         </svg>
